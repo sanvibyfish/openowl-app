@@ -113,14 +113,17 @@ macOS 有两条路径将 Cmd+C/V 送到终端视图：
 
 **粘贴实现**
 
-使用 `ghostty_surface_text(surface, ptr, len)` 直接向 PTY 注入文本。不能使用 `ghostty_surface_binding_action("paste_from_clipboard")` 因为它触发 `read_clipboard_cb`，其 async 延迟会导致 `state` 指针 use-after-free。
+走 libghostty 自己的 paste 管道：`ghostty_surface_binding_action("paste_from_clipboard")`，失败时兜底 `ghostty_surface_paste_text`。
+
+> 1.3.x 时代这里写的是「必须用 `ghostty_surface_text` 直接注入，不能用 `paste_from_clipboard`，因为异步完成会让 `state` 指针 use-after-free」。**这条已经作废**：1.4 把 `read_clipboard_cb` 的返回值改成 `ghostty_clipboard_read_result_e`，只有返回 `STARTED` 时 core 才把 state 留着（`embedded.zig` 里 `if (result != .started) alloc.destroy(state_ptr);`），异步完成后由 `complete_clipboard_request` 释放。也就是说异步完成现在是官方支持的语义，`paste_from_clipboard` 可以安全使用。
 
 ```swift
-// 粘贴：直接读剪贴板 → ghostty_surface_text
-ghostty_surface_set_focus(surface, true)
-let value = NSPasteboard.general.string(forType: .string) ?? ""
-value.withCString { ptr in
-    ghostty_surface_text(surface, ptr, UInt(value.utf8.count))
+// 粘贴：交给 libghostty 的 paste 管道（bracketed paste + paste 保护 + 图片/5522 支持）
+let action = "paste_from_clipboard"
+if !ghostty_surface_binding_action(surface, action, UInt(action.utf8.count)) {
+    let value = GhosttyAppManager.readPasteboardContent()
+    guard !value.isEmpty else { return }
+    value.withCString { ghostty_surface_paste_text(surface, $0, UInt(value.utf8.count)) }
 }
 ```
 
@@ -301,11 +304,15 @@ cd .. && ./scripts/setup.sh                # 重建 xcframework（按 commit SHA
 ### 1.4 增强落地
 
 - **`ghostty_surface_set_occlusion`（新增）**：之前只把 `metalLayer.isHidden = true`，那只挡住 WindowServer 合成，GPU 资源仍然被 renderer 线程占着。现在 `TerminalNSView.syncSurfaceOcclusion()` 把「宿主可见性（后台 tab / 被最大化的兄弟 pane / right dock 全屏）+ `window.occlusionState`」合并后上报，后台 pane 会被 Ghostty 1.4 park 掉（上游实测 20 个后台 tab 385MiB → 18MiB），同时驱动终端 mode 2033 可见性上报，让 TUI 在隐藏时停止重绘。窗口遮挡通过 `NSWindow.didChangeOcclusionStateNotification` 监听（AppKit 没有 per-view 的遮挡回调）
-- **`ghostty_surface_paste_text`（替换 Cmd+V 实现）**：原来 Cmd+V 走 `ghostty_surface_text` 直接注入字节，绕过 bracketed paste（多行粘贴在 zsh/vim 里会逐行执行）和 paste 保护。改用 `paste_text` 后走 libghostty 的 paste 管道：自动加 bracketed paste 框架，不安全内容会路由到 `confirm_read_clipboard_cb`
+- **`paste_from_clipboard` binding（Cmd+V 最终实现）**：原来 Cmd+V 走 `ghostty_surface_text` 直接注入字节，绕过 bracketed paste（多行粘贴在 zsh/vim 里会逐行执行）、paste 保护和图片粘贴。现在点一次 Cmd+V 交给 libghostty 的 paste 管道：它按当前程序支持的 MIME 类型来取剪贴板（普通程序要 `text/plain`；开了 Kitty paste events / mode 5522 的程序只取 MIME 列表，随后用 kitty_read 要 `image/png` 之类），`paste_text` 只作为 action 不可用时的兜底
+- **剪贴板确认弹窗（安全）**：`confirm_read_clipboard_cb` 从「自动 confirmed = true」改成真的弹 NSAlert（sheet 优先，无窗口时 modal）。paste 保护命中时显示内容预览 + Paste/Cancel；程序请求读剪贴板（`clipboard-read` 默认 ask，OSC 52 / Kitty read）时显示 Allow/Cancel；客户端带了凭据时（`can_remember`）多一个「Remember for this terminal」勾选框；拒绝走新增的 `ghostty_surface_deny_clipboard_request`
+- **OSC 8 / 链接安全（安全）**：移植 Ghostty 1.4 的 `macos/sources/Helpers/UntrustedURL.swift` → `openOwl/Security/UntrustedURL.swift`，并把 `GHOSTTY_ACTION_OPEN_URL` 改成「宿主先认领（文件 → 我们的编辑器），没认领就自己按策略处理，**永远 return true**」。这样 libghostty 的兜底裸 opener（`internal_os.open`）再也不会拿到终端里的字符串。策略：控制符/双向覆盖字符/零宽字符直接拒；`http(s)` 必须有 host；`file` 走真实路径校验（应用包、脚本、可执行位、设备文件全部拒）；自定义 scheme 先弹窗显示目标 + 会启动哪个 App
+- **`ghostty_surface_has_selection`（Copy 菜单校验）**：`TerminalNSView` 实现 `NSMenuItemValidation`，用 libghostty 的权威答案决定 Edit > Copy 是否可用，不再自己从 NSScrollView 推测
+- **前台进程显示**：`ghostty_surface_foreground_pid` + `proc_pidpath` 得到前台进程名，状态栏在路径/分支后面显示一个安静的小 chip（`claude`、`vim`、`docker`…）。空闲 shell 不显示（zsh/bash/fish 等过滤掉），2s 轮询 + 聚焦 pane 变化时刷新。单测覆盖 pid→名字解析与 shell 过滤
 
-### 仍待处理（已知缺口）
+### 仍待处理
 
-- `confirm_read_clipboard_cb` 目前仍然自动 `confirmed = true`，即 paste 保护与 clipboard 读取确认实际不生效。1.4 已修好「`\r` 不算行尾」的绕过漏洞，但需要接真实确认弹窗（用 `ghostty_clipboard_confirm_s.name` / `can_remember`）才有意义
-- 1.4 的 OSC 8 链接安全校验（`macos/sources/Helpers/UntrustedURL.swift`）在 Ghostty 的 macOS app 层，不在 libghostty 核心里，openOwl 的 `GHOSTTY_ACTION_OPEN_URL` 需要自己移植同样的白名单 + 自定义 scheme 二次确认
-- `copy-on-select` 在 macOS 上的默认值从 `true` 变成 `none`，依赖「选中即复制」的交互要显式配 `primary`
+- `copy-on-select` 在 macOS 上的默认值从 `true` 变成 `none`，依赖「选中即复制」的交互要显式配 `primary`（openOwl 目前跟随上游默认）
+- `GHOSTTY_ACTION_SELECTION_CHANGED` 没接：Copy 菜单校验用 `has_selection` 在菜单打开时查询即可，不需要维护选中状态副本
+- 新配置项（`vt-window-resize-allowed`、`vt-xt-checksum-report`、`clipboard-write-limit-bytes`、`scrollback-limit-lines`）没做 UI 开关：前两个 1.4 默认就是安全侧（关），用户可直接写 `~/Library/Application Support/com.openowl.app/config` 覆盖
 

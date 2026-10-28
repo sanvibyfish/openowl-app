@@ -138,30 +138,44 @@ final class GhosttyAppManager {
             )
         }
 
-        // Reached only when libghostty decides the pending read needs explicit
-        // confirmation (clipboard-read policy, paste protection).
-        runtime.confirm_read_clipboard_cb = { userdata, confirm, state, _ in
+        // Reached only when libghostty decides the pending operation needs
+        // explicit confirmation: paste protection tripped, or a program asked to
+        // read the clipboard (`clipboard-read` defaults to ask).
+        runtime.confirm_read_clipboard_cb = { userdata, confirm, state, kind in
             guard let userdata else { return }
             let manager = Unmanaged<GhosttyAppManager>.fromOpaque(userdata).takeUnretainedValue()
             // Same surface-bound `state` constraint as read_clipboard_cb above:
             // capture sync, verify alive async.
             guard let triggeringSurface = manager.activeSurface else { return }
             // Copy the payload before async dispatch — libghostty frees it once
-            // this callback returns.
+            // this callback returns. `state` stays valid until we answer, which
+            // is exactly what the confirmation flow is designed for.
             let pending = GhosttyAppManager.pendingConfirmation(from: confirm)
+            let request = GhosttyAppManager.confirmationRequest(
+                from: confirm,
+                kind: kind,
+                contents: pending.contents
+            )
             DispatchQueue.main.async {
                 guard manager.isSurfaceAlive(triggeringSurface) else { return }
-                // openOwl approves automatic checks here (as it did pre-1.4).
-                // TODO: surface a real confirmation sheet using
-                // ghostty_clipboard_confirm_s.name / can_remember.
-                GhosttyAppManager.completeClipboardRequest(
-                    surface: triggeringSurface,
-                    contents: pending.contents,
-                    available: pending.available,
-                    state: state,
-                    confirmed: true,
-                    remember: false
-                )
+                manager.presentClipboardConfirmation(request) { confirmed, remember in
+                    guard manager.isSurfaceAlive(triggeringSurface) else { return }
+                    if confirmed {
+                        GhosttyAppManager.completeClipboardRequest(
+                            surface: triggeringSurface,
+                            contents: pending.contents,
+                            available: pending.available,
+                            state: state,
+                            confirmed: true,
+                            remember: remember
+                        )
+                    } else {
+                        GhosttyAppManager.denyClipboardRequest(
+                            surface: triggeringSurface,
+                            state: state
+                        )
+                    }
+                }
             }
         }
 
@@ -380,6 +394,42 @@ final class GhosttyAppManager {
         paneSurfaceMap.values.contains(where: { $0 == surface })
     }
 
+    // MARK: - Foreground Process
+
+    /// Login shells and their friends. Showing one next to an idle prompt is
+    /// noise, so the status bar treats them as "nothing running".
+    private static let idleShellNames: Set<String> = [
+        "zsh", "bash", "fish", "sh", "dash", "ksh", "mksh", "tcsh", "csh",
+        "nu", "elvish", "xonsh", "pwsh"
+    ]
+
+    /// Name of the process running in the foreground of a pane's PTY, or nil when
+    /// nothing but the shell is running. Backed by Ghostty 1.4's
+    /// `ghostty_surface_foreground_pid`, so it follows job control correctly
+    /// (no ps scraping).
+    func foregroundProcessName(for paneID: UUID) -> String? {
+        guard let surface = paneSurfaceMap[paneID] else { return nil }
+        let pid = ghostty_surface_foreground_pid(surface)
+        guard pid > 0 else { return nil }
+        return Self.displayName(forForegroundPID: pid_t(pid))
+    }
+
+    /// Resolves a foreground pid to the name the status bar shows, treating a
+    /// bare shell as "nothing running".
+    static func displayName(forForegroundPID pid: pid_t) -> String? {
+        guard let name = processName(pid: pid) else { return nil }
+        return idleShellNames.contains(name) ? nil : name
+    }
+
+    private static func processName(pid: pid_t) -> String? {
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
+        guard length > 0 else { return nil }
+        let path = String(cString: buffer)
+        let name = (path as NSString).lastPathComponent
+        return name.isEmpty ? nil : name
+    }
+
     private func handleAction(target: ghostty_target_s, action: ghostty_action_s) -> Bool {
         // All callbacks are called synchronously — tick() already runs on the main
         // thread (via Timer or wakeup_cb). Using DispatchQueue.main.async would cause
@@ -402,10 +452,24 @@ final class GhosttyAppManager {
 
         case GHOSTTY_ACTION_OPEN_URL:
             guard let raw = action.action.open_url.url else { return false }
-            let urlString = String(cString: raw)
+            // `len` is explicit: the payload is not guaranteed NUL-terminated.
+            let urlString = String(
+                decoding: UnsafeRawBufferPointer(
+                    start: raw,
+                    count: Int(action.action.open_url.len)
+                ),
+                as: UTF8.self
+            )
             // If host claims it (file path → file explorer), tell ghostty
             // we handled it so it doesn't also fire NSWorkspace.open.
-            return onOpenUrl?(urlString) ?? false
+            if onOpenUrl?(urlString) ?? false { return true }
+
+            // The host declined, so libghostty would fall back to its bare OS
+            // opener. Terminal output is untrusted input: screen it (invisible
+            // and bidi characters, executable local files, custom schemes) and
+            // always claim the action so that fallback can never run.
+            GhosttyOpenURLPolicy.handleUntrusted(urlString)
+            return true
 
         case GHOSTTY_ACTION_SCROLLBAR:
             guard let paneID = paneID(for: target) else { return false }

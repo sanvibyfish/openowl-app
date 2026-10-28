@@ -33,7 +33,7 @@ enum TerminalFocusPolicy {
 ///
 /// Known workaround:
 /// - Composing keyAction skipped: key encoder leaks first character during composition.
-class TerminalNSView: NSView {
+class TerminalNSView: NSView, NSMenuItemValidation {
     private var surface: ghostty_surface_t?
     private var surfaceCreationFailed = false
     private var failureNotice: NSView?
@@ -392,15 +392,33 @@ class TerminalNSView: NSView {
             NSLog("openOwl: paste skipped — surface is nil for pane %@", paneID.uuidString.prefix(8) as CVarArg)
             return
         }
+        // Let libghostty drive pasting instead of injecting text ourselves. Its
+        // paste path asks us for the clipboard with the MIME types the current
+        // program can use (plain text normally, a MIME listing when the program
+        // enabled Kitty paste events, i.e. mode 5522), applies bracketed paste
+        // framing, and routes unsafe content through paste protection.
+        let action = "paste_from_clipboard"
+        if ghostty_surface_binding_action(surface, action, UInt(action.utf8.count)) {
+            return
+        }
+        // Fallback for the unlikely case the action isn't performable.
         let value = GhosttyAppManager.readPasteboardContent()
         guard !value.isEmpty else { return }
-        // `paste_text` (1.4) runs the data through libghostty's paste pipeline
-        // instead of injecting raw keystrokes: multi-line pastes get bracketed
-        // paste framing (so zsh/vim don't execute line by line) and paste
-        // protection applies. Unsafe content routes through
-        // confirm_read_clipboard_cb before it reaches the shell.
         value.withCString { ptr in
             ghostty_surface_paste_text(surface, ptr, UInt(value.utf8.count))
+        }
+    }
+
+    /// Copy only makes sense with a selection, and libghostty owns the
+    /// authoritative answer (1.4 exposes it directly instead of us inferring it
+    /// from the scroll view).
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.action {
+        case #selector(copy(_:)):
+            guard let surface else { return false }
+            return ghostty_surface_has_selection(surface)
+        default:
+            return true
         }
     }
 

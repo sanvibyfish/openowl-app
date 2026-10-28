@@ -162,6 +162,16 @@ enum GhosttyClipboard {
 
 // MARK: - libghostty clipboard completion
 
+/// A clipboard confirmation the host has to answer: either paste protection
+/// fired, or a program asked to read the clipboard (OSC 52 / Kitty clipboard).
+struct GhosttyClipboardConfirmation {
+    let title: String
+    let message: String
+    let allowButtonTitle: String
+    let canRemember: Bool
+}
+
+
 extension GhosttyAppManager {
     /// Contents captured from a confirmation request before it goes async.
     /// libghostty frees the callback payload once the callback returns.
@@ -309,5 +319,100 @@ extension GhosttyAppManager {
     /// Declines a pending clipboard read (permission denied by the user).
     static func denyClipboardRequest(surface: ghostty_surface_t, state: UnsafeMutableRawPointer?) {
         ghostty_surface_deny_clipboard_request(surface, state)
+    }
+
+    /// Builds the alert copy for a confirmation request.
+    ///
+    /// `confirm.name` is the credential name a Kitty clipboard client supplied;
+    /// `can_remember` is only true when that client sent a password, which is the
+    /// only case where "remember for this session" is meaningful.
+    static func confirmationRequest(
+        from confirm: UnsafePointer<ghostty_clipboard_confirm_s>?,
+        kind: ghostty_clipboard_request_e,
+        contents: [GhosttyClipboardRepresentation]
+    ) -> GhosttyClipboardConfirmation {
+        let clientName: String? = confirm.flatMap { pointer in
+            guard let name = pointer.pointee.name else { return nil }
+            let value = String(cString: name)
+            return value.isEmpty ? nil : value
+        }
+        let canRemember = confirm?.pointee.can_remember ?? false
+
+        let preview: String? = contents
+            .first { GhosttyClipboard.plainTextMimeTypes.contains($0.mime) }
+            .flatMap { entry in String(data: entry.data, encoding: .utf8) }
+            .map(Self.clipboardPreview)
+
+        switch kind {
+        case GHOSTTY_CLIPBOARD_REQUEST_PASTE:
+            var message = "This text looks like it could run a command when pasted."
+            if let preview, !preview.isEmpty {
+                message += "\n\n" + preview
+            }
+            return GhosttyClipboardConfirmation(
+                title: "Paste potentially dangerous text?",
+                message: message,
+                allowButtonTitle: "Paste",
+                canRemember: canRemember
+            )
+
+        default:
+            let requester = clientName.map { "\"\($0)\"" } ?? "A program in this terminal"
+            return GhosttyClipboardConfirmation(
+                title: "Allow clipboard access?",
+                message: "\(requester) is asking to read the contents of your clipboard.",
+                allowButtonTitle: "Allow",
+                canRemember: canRemember
+            )
+        }
+    }
+
+    /// Trims a clipboard preview to something an alert can render.
+    private static func clipboardPreview(_ text: String) -> String {
+        let limit = 400
+        var trimmed = text.count > limit ? String(text.prefix(limit)) : text
+        if text.count > limit { trimmed += "…" }
+        return trimmed
+    }
+
+    /// Asks the user and reports the answer asynchronously.
+    ///
+    /// Runs as a sheet on the key window when there is one, so a background
+    /// window can never swallow the prompt.
+    func presentClipboardConfirmation(
+        _ request: GhosttyClipboardConfirmation,
+        completion: @escaping (_ confirmed: Bool, _ remember: Bool) -> Void
+    ) {
+        let alert = NSAlert()
+        alert.messageText = request.title
+        alert.informativeText = request.message
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: request.allowButtonTitle)
+        alert.addButton(withTitle: "Cancel")
+
+        var rememberButton: NSButton?
+        if request.canRemember {
+            let checkbox = NSButton(
+                checkboxWithTitle: "Remember for this terminal",
+                target: nil,
+                action: nil
+            )
+            checkbox.state = .off
+            alert.accessoryView = checkbox
+            rememberButton = checkbox
+        }
+
+        let finish: (NSApplication.ModalResponse) -> Void = { response in
+            completion(
+                response == .alertFirstButtonReturn,
+                rememberButton?.state == .on
+            )
+        }
+
+        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+            alert.beginSheetModal(for: window, completionHandler: finish)
+        } else {
+            finish(alert.runModal())
+        }
     }
 }

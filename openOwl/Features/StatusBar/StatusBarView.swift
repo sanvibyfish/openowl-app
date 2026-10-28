@@ -7,8 +7,19 @@ struct StatusBarView: View {
     @Environment(RightDockStore.self) private var rightDockStore
     @Environment(ProjectStore.self) private var projectStore
     @Environment(FileExplorerStore.self) private var fileExplorerStore
+    @Environment(TerminalWorkspaceStore.self) private var workspaceStore
+    @Environment(GhosttyAppManager.self) private var ghosttyManager
+
+    /// Foreground process of the focused pane (claude, vim, docker…). Polled
+    /// because libghostty has no "job changed" signal for embedders; the call is
+    /// a pid lookup plus proc_pidpath, so a slow interval is enough.
+    @State private var foregroundProcess: String?
 
     static let height: CGFloat = AppSpacing.statusBarHeight
+
+    private let foregroundPoller = Timer
+        .publish(every: 2, on: .main, in: .common)
+        .autoconnect()
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
@@ -18,6 +29,10 @@ struct StatusBarView: View {
                 branch: gitStore.statusSnapshot?.branch,
                 changesCount: totalChangesCount
             )
+
+            if let foregroundProcess {
+                StatusBarProcessChip(name: foregroundProcess)
+            }
 
             Spacer(minLength: 8)
 
@@ -37,6 +52,26 @@ struct StatusBarView: View {
             Rectangle()
                 .fill(AppPalette.border)
                 .frame(height: 1)
+        }
+        .onReceive(foregroundPoller) { _ in
+            refreshForegroundProcess()
+        }
+        .onChange(of: workspaceStore.activeFocusedPaneID) { _, _ in
+            refreshForegroundProcess()
+        }
+        .onAppear {
+            refreshForegroundProcess()
+        }
+    }
+
+    private func refreshForegroundProcess() {
+        guard let paneID = workspaceStore.activeFocusedPaneID else {
+            foregroundProcess = nil
+            return
+        }
+        let name = ghosttyManager.foregroundProcessName(for: paneID)
+        if name != foregroundProcess {
+            foregroundProcess = name
         }
     }
 
@@ -72,6 +107,28 @@ struct StatusBarView: View {
 }
 
 // MARK: - Location (left)
+
+/// Chip naming the process currently in the foreground of the focused pane.
+/// Deliberately quiet: it only appears when something other than the shell runs.
+private struct StatusBarProcessChip: View {
+    let name: String
+
+    var body: some View {
+        Text(name)
+            .font(.system(size: 10, weight: .medium, design: .monospaced))
+            .foregroundStyle(AppPalette.textSecondary)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .fill(AppPalette.surface.opacity(0.7))
+            )
+            .help("Foreground process in the focused pane")
+            .accessibilityLabel("Foreground process \(name)")
+    }
+}
 
 private struct StatusBarLocationLabel: View {
     let path: String?
