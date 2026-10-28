@@ -183,7 +183,7 @@
 
 ## Notes
 
-- **2026-10-28 — libghostty 升级到 Ghostty 1.4.0**：fork 分支 `openowl/1.4.0` = 上游 `v1.4.0`（3245 commits，安全通告 11 条、pty 读/解析分离使吞吐 +25~55%、VT 解析 128MB/s→725MB/s、scrollback 压缩、隐藏 tab 释放 GPU）+ 自有 patch「OSC 133 prompt_start 重置 stale kitty keyboard」。构建链路：zig 需 0.17.0、Xcode 27 需 `xcodebuild -downloadComponent MetalToolchain`、链接库改名 `ghostty-internal.a`（改按路径链接）。Clipboard C API 全面迁移到 1.4 结构体契约（新增 `GhosttyClipboard.swift` + 16 条单测）。全套 455 tests / 40 suites 通过。已知缺口：paste 保护仍自动确认、OSC 8 链接白名单在 app 层未移植。详见 `docs/features/001-libghostty-integration.md` 的「版本升级」章节。
+- **2026-10-28 — libghostty 升级到 Ghostty 1.4.0 + 终端体验跟进**：分支 `feat/ghostty-1.4.0`。引擎升到上游 `v1.4.0`（3245 commits：11 条安全通告、pty 读/解析分离使吞吐 +25~55%、VT 解析 128MB/s→725MB/s、scrollback 压缩且默认上限提到 50MB、隐藏 surface 释放 GPU），并保留自有 patch「OSC 133 prompt_start 重置 stale kitty keyboard」（已核对上游 v1.4.0 与 main 均无等效修复）。落地 6 项 1.4 能力：surface occlusion 上报、Cmd+V 走 `paste_from_clipboard`（bracketed paste + paste 保护 + 5522 图片粘贴）、剪贴板确认弹窗、OSC 8/链接安全筛查（移植 `UntrustedURL`）、Copy 菜单校验、状态栏前台进程 chip。构建链路：zig 需 0.17.0、Xcode 27 需 `xcodebuild -downloadComponent MetalToolchain`、链接库改名 `ghostty-internal.a`（改按路径链接）。全套 **473 tests / 42 suites** 通过。发布说明：`docs/releases/v1.1.9.md`；技术细节：`docs/features/001-libghostty-integration.md` 的「版本升级」章节。
 
 - **2026-10-06 — Teammates 面板下架 + ⌘P Quick Open 修复**：Right Dock 的 Teammates tab、`TeammatesStore` / `TeammatesView` 与三个会话扫描器（Claude/Codex/Pi）及 17 个单测整体移除，`RightDockTab` 回到 `files` / `git`；设计文档归档至 `docs/archive/FEAT-012-teammates.md`。Quick Open 修复四层缺陷：默认停在 Git tab 且 Files 从未打开时 ⌘P 无反应（索引为空时直接 return）、切项目后仍可能展示/打开旧项目文件、搜索框拿不下 first responder（输入/↑/↓ 全落到 shell）、以及 SwiftUI 重挂终端 wrapper 时 `viewDidMoveToWindow` 把焦点抢回去。新增 `QuickOpenField`（AppKit `NSTextField` + 显式 `makeFirstResponder` 重试）、`TerminalFocusPolicy`，并在面板打开期间由 AppDelegate 接管 Escape。新增 7 个回归测试；全套 XCTest 435 tests / 38 suites 通过。菜单栏：`installViewMenu()` 不再新建第二个 "View" 菜单（SwiftUI 的 WindowGroup 已经提供一个，导致菜单栏出现两个 View），改为把 Terminal / Git Changes / File Explorer / Quick Open 插入现有的 View 菜单顶部；`applicationDidBecomeActive` 里幂等重装，防止 SwiftUI 重建菜单时丢失。另外补上一直缺失的 `com.apple.security.automation.apple-events` entitlement + `NSAppleEventsUsageDescription`：`tccd` 日志反复报 `kTCCServiceAppleEvents requires entitlement ... but it is missing for responsible={com.openowl.app}`，而内置终端启动的子进程（`open`、链接点击、终端里跑的工具）都会把责任归给 openOwl，于是每次都会弹/拒一个名为 openOwl 的授权提示。
 
@@ -191,6 +191,8 @@
 
 - **v1.1.6 — ✅ 已发布（2026-08-24，tag `v1.1.6`）**，详情：`docs/releases/v1.1.6.md`
 - **v1.1.7 — ⤴️ 未单独发布，并入 v1.1.8**：原本打包的 v1.1.7 从未 tag/发布，内容全部进 v1.1.8，详情：`docs/releases/v1.1.8.md`
+- **v1.1.8 — ✅ 已发布（2026-10-22，tag `v1.1.8`）**，详情：`docs/releases/v1.1.8.md`
+- **v1.1.9 — 🚧 未发布，笔记已就绪**：Ghostty 1.4.0 引擎升级 + 六项终端能力跟进（分支 `feat/ghostty-1.4.0`），详情：`docs/releases/v1.1.9.md`（版本号待定，若按 minor 走则改名 v1.2.0）
 
 > **2026-08-21 更正**：本条先前记为「v1.1.6 发布 (2026-08-17)，签名 + 公证 + staple + Gatekeeper 通过」，与事实不符。核查结果：`git tag` 最新为 `v1.1.4-2`，v1.1.5 与 v1.1.6 均无 tag；2026-08-13 至 08-18 之间仓库只有一个提交；`build/OpenOwl-1.1.6.dmg` 的 mtime 是 2026-08-19 而非 08-17。该 dmg 亦早于 2026-08-21 的管道层与 Discard All 修复，不可作为 v1.1.6 的发布件。先前条目中列出的「分屏 pane 消息总线命名入口」经核查从未实现（见 `docs/releases/v1.1.6.md` 的「已撤回的内容」）。
 
