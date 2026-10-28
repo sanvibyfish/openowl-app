@@ -37,6 +37,13 @@ check_prerequisites() {
         error "git not found"
         exit 1
     fi
+
+    # Xcode 27+ ships the Metal compiler as a downloadable component. Without it
+    # the libghostty build fails while compiling src/renderer/shaders/shaders.metal.
+    if ! xcrun -sdk macosx metal --version &>/dev/null; then
+        error "Metal Toolchain missing. Install with: xcodebuild -downloadComponent MetalToolchain"
+        exit 1
+    fi
 }
 
 # ─── Initialize submodule ───

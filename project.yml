@@ -59,7 +59,10 @@ targets:
         LIBRARY_SEARCH_PATHS:
           - "$(PROJECT_DIR)/GhosttyKit.xcframework/macos-arm64_x86_64"
         OTHER_LDFLAGS:
-          - "-lghostty"
+          # Ghostty 1.4 renamed the embedder static library to ghostty-internal.a
+          # and the xcframework ships it without the `lib` prefix, so it is
+          # passed by path instead of `-lghostty-internal`.
+          - "$(PROJECT_DIR)/GhosttyKit.xcframework/macos-arm64_x86_64/ghostty-internal.a"
           - "-framework Metal"
           - "-framework MetalKit"
           - "-framework AppKit"

@@ -234,8 +234,63 @@ scripts/
 
 ## 注意事项
 
-- libghostty 的 C API 目前不是公开稳定 API，可能随 Ghostty 版本变化
+- libghostty 的 C API 目前不是公开稳定 API，可能随 Ghostty 版本变化（1.4 起官方把它标注为 "internal embedder API"，对外推荐 `libghostty-vt`）
 - 需要 Zig 编译器来构建（不需要 Zig 开发经验，只是构建工具）
 - cmux 使用 Ghostty fork (manaflow-ai/ghostty)，可能需要我们也 fork 一份
 - 性能敏感路径不要加额外 allocation（cmux 特别强调 typing latency）
 - Kitty keyboard 状态只能在 shell integration 的明确 `prompt_start` 边界恢复；不要在 focus、隐藏/显示或 reattach 生命周期中重置
+
+## 版本升级：Ghostty 1.3.1 → 1.4.0（2026-10-28）
+
+### 版本与分支
+
+| 项 | 值 |
+|---|---|
+| 上游 tag | `v1.4.0`（2026-10-27 发布，含 3245 commits / 1236 files） |
+| fork 分支 | `sanvibyfish/ghostty:openowl/1.4.0` = `v1.4.0` + 1 个自有 patch |
+| 自有 patch | `terminal: reset stale kitty keyboard state at prompt`（OSC 1339 prompt start 时 `kitty_keyboard.reset()`，上游没有） |
+| xcframework | `~/.cache/openowl/ghosttykit/<sha>-ReleaseFast`，当前 symlink 指向该 commit |
+
+升级流程（下次升级照抄）：
+
+```bash
+cd ghostty
+git fetch --tags https://github.com/ghostty-org/ghostty 'refs/tags/vX.Y.Z:refs/tags/vX.Y.Z'
+git checkout -b openowl/X.Y.Z vX.Y.Z
+git cherry-pick <自有 patch commit>        # 冲突时优先手抄，patch 语义见下
+cd .. && ./scripts/setup.sh                # 重建 xcframework（按 commit SHA 缓存）
+```
+
+自有 patch 的语义（不要丢）：终端里跑的前台程序（如 opentui/tui 应用）退出时可能不 pop Kitty keyboard 协议栈，导致回到 shell 后按键编码仍是应用模式。修复把它挂到 OSC 133 的 `prompt_start` 边界上（而不是 `end_command`，因为那时输出可能还在继续）。
+
+### 构建前置条件变化
+
+- **zig 0.17.0**（`build.zig.zon` 的 `minimum_zig_version`；1.3.1 是 0.15.2）。升级后 1.3.1 就无法再重建，旧缓存仍可用
+- **Metal Toolchain 组件**：Xcode 27 起 `metal` 编译器不在默认安装里，缺了会在编译 `src/renderer/shaders/shaders.metal` 时报 `cannot execute tool 'metal'`。修复：`xcodebuild -downloadComponent MetalToolchain`（约 839MB）。`scripts/setup.sh` 已加前置检查
+- xcframework 产物路径从 `zig-out/macos/` 变为源码树 `ghostty/macos/GhosttyKit.xcframework`（setup.sh 本来就有 fallback）
+- 链接库改名：`libghostty.a` → `ghostty-internal.a`，且 xcframework 里不带 `lib` 前缀，所以 `project.yml` 的 `OTHER_LDFLAGS` 改成直接引用 `.a` 路径（不再用 `-lghostty`）
+
+### C API 变更（我们用到的那部分）
+
+| 1.3.1 | 1.4.0 |
+|---|---|
+| `read_clipboard_cb(userdata, clipboard, state) -> bool` | `(userdata, clipboard, state, mimes, mimesLen, list) -> ghostty_clipboard_read_result_e`（STARTED / UNAVAILABLE / UNSUPPORTED） |
+| `confirm_read_clipboard_cb(userdata, const char*, state, request)` | `(userdata, const ghostty_clipboard_confirm_s*, state, request)` |
+| `ghostty_surface_complete_clipboard_request(surface, const char*, state, bool)` | `(surface, const ghostty_clipboard_complete_s*, state)` + 新增 `ghostty_surface_deny_clipboard_request` |
+| `ghostty_clipboard_content_s {mime, data}` | `{mime, data, len}`（二进制安全，不要假设 NUL 结尾） |
+| `ghostty_input_trigger_key_u.translated` | 删除（只剩 `physical` / `unicode`），我们没用到 |
+
+新增可选 API：`ghostty_surface_paste_text`（走 libghostty 的 paste 链路，含 bracketed paste / paste 保护）、`ghostty_surface_foreground_pid`、`ghostty_surface_tty_name`、`ghostty_config_key_is_binding`、`GHOSTTY_ACTION_SELECTION_CHANGED`。
+
+### openOwl 侧实现
+
+- 新增 `openOwl/Ghostty/GhosttyClipboard.swift`：`NSPasteboard` ↔ MIME 桥接（`text/plain`、`text/uri-list`、UTType 映射、available mimes 只读声明的类型）+ `GhosttyAppManager.completeClipboardRequest` / `denyClipboardRequest` 的 C 结构体封送
+- `GhosttyApp.swift` 的 4 个 runtime callback 全部迁到新签名；`write_clipboard_cb` 改用 `len` 而不是 `strlen`
+- `openOwlTests/GhosttyClipboardTests.swift`：16 个单测覆盖 MIME 映射 / 纯文本与文件路径 / 表示顺序与去重 / available mimes
+
+### 仍待处理（已知缺口）
+
+- `confirm_read_clipboard_cb` 目前仍然自动 `confirmed = true`，即 paste 保护与 clipboard 读取确认实际不生效。1.4 已修好「`\r` 不算行尾」的绕过漏洞，但需要接真实确认弹窗（用 `ghostty_clipboard_confirm_s.name` / `can_remember`）才有意义
+- 1.4 的 OSC 8 链接安全校验（`macos/sources/Helpers/UntrustedURL.swift`）在 Ghostty 的 macOS app 层，不在 libghostty 核心里，openOwl 的 `GHOSTTY_ACTION_OPEN_URL` 需要自己移植同样的白名单 + 自定义 scheme 二次确认
+- `copy-on-select` 在 macOS 上的默认值从 `true` 变成 `none`，依赖「选中即复制」的交互要显式配 `primary`
+

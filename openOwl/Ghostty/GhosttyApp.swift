@@ -104,60 +104,89 @@ final class GhosttyAppManager {
             return manager.handleAction(target: target, action: action)
         }
 
-        runtime.read_clipboard_cb = { userdata, clipboard, state in
-            guard let userdata else { return false }
+        // libghostty 1.4 clipboard contract: the read callback receives the MIME
+        // types the terminal wants plus a `list` flag (Kitty clipboard mode 5522),
+        // and must report whether the request is unsupported, unsatisfiable, or
+        // started (completion deferred to `completeClipboardRequest`).
+        runtime.read_clipboard_cb = { userdata, location, state, mimes, mimesLen, listOnly in
+            guard let userdata else { return GHOSTTY_CLIPBOARD_READ_UNSUPPORTED }
             let manager = Unmanaged<GhosttyAppManager>.fromOpaque(userdata).takeUnretainedValue()
+
             // Capture the triggering surface synchronously. `state` is bound to
             // this specific surface — passing it to a different surface (or to
             // a freed one) is a use-after-free. We MUST complete on the same
             // surface that triggered the request, not whichever happens to be
             // active when the async block runs.
-            guard let triggeringSurface = manager.activeSurface else { return false }
+            guard let triggeringSurface = manager.activeSurface else {
+                return GHOSTTY_CLIPBOARD_READ_UNSUPPORTED
+            }
 
-            // Must defer completion to avoid reentrancy crash:
-            // ghostty_surface_key → paste binding → read_clipboard_cb →
-            // ghostty_surface_complete_clipboard_request would crash if synchronous.
-            DispatchQueue.main.async {
-                guard manager.isSurfaceAlive(triggeringSurface) else { return }
-                let value = GhosttyAppManager.readPasteboardContent()
-                value.withCString { ptr in
-                    ghostty_surface_complete_clipboard_request(triggeringSurface, ptr, state, false)
+            var requested: [String] = []
+            if let mimes {
+                for index in 0..<Int(mimesLen) {
+                    guard let ptr = mimes[index] else { continue }
+                    requested.append(String(cString: ptr))
                 }
             }
-            return true
+
+            return manager.beginClipboardRead(
+                surface: triggeringSurface,
+                location: location,
+                state: state,
+                requestedMimes: requested,
+                listOnly: listOnly
+            )
         }
 
-        runtime.confirm_read_clipboard_cb = { userdata, content, state, _ in
-            guard let content, let userdata else { return }
+        // Reached only when libghostty decides the pending read needs explicit
+        // confirmation (clipboard-read policy, paste protection).
+        runtime.confirm_read_clipboard_cb = { userdata, confirm, state, _ in
+            guard let userdata else { return }
             let manager = Unmanaged<GhosttyAppManager>.fromOpaque(userdata).takeUnretainedValue()
             // Same surface-bound `state` constraint as read_clipboard_cb above:
             // capture sync, verify alive async.
             guard let triggeringSurface = manager.activeSurface else { return }
-            // Copy content before async dispatch — libghostty may free the buffer after callback returns.
-            let contentStr = String(cString: content)
+            // Copy the payload before async dispatch — libghostty frees it once
+            // this callback returns.
+            let pending = GhosttyAppManager.pendingConfirmation(from: confirm)
             DispatchQueue.main.async {
                 guard manager.isSurfaceAlive(triggeringSurface) else { return }
-                contentStr.withCString { ptr in
-                    ghostty_surface_complete_clipboard_request(triggeringSurface, ptr, state, true)
-                }
+                // openOwl approves automatic checks here (as it did pre-1.4).
+                // TODO: surface a real confirmation sheet using
+                // ghostty_clipboard_confirm_s.name / can_remember.
+                GhosttyAppManager.completeClipboardRequest(
+                    surface: triggeringSurface,
+                    contents: pending.contents,
+                    available: pending.available,
+                    state: state,
+                    confirmed: true,
+                    remember: false
+                )
             }
         }
 
-        runtime.write_clipboard_cb = { _, clipboard, content, count, _ in
+        runtime.write_clipboard_cb = { _, location, content, count, _ in
             guard let content, count > 0 else { return }
             let buffer = UnsafeBufferPointer(start: content, count: Int(count))
+            let pasteboard = GhosttyClipboard.pasteboard(for: location) ?? NSPasteboard.general
 
-            // Find text/plain content, or fall back to first available
+            func write(_ value: String) {
+                pasteboard.clearContents()
+                pasteboard.setString(value, forType: .string)
+            }
+
+            // Find text/plain content, or fall back to first available.
+            // Contents are binary-safe in 1.4: use the explicit length instead of
+            // assuming a NUL terminator.
             var fallback: String?
             for item in buffer {
                 guard let dataPtr = item.data else { continue }
-                let value = String(cString: dataPtr)
+                let value = String(decoding: Data(bytes: dataPtr, count: Int(item.len)), as: UTF8.self)
 
                 if let mimePtr = item.mime {
                     let mime = String(cString: mimePtr)
                     if mime.hasPrefix("text/plain") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(value, forType: .string)
+                        write(value)
                         return
                     }
                 }
@@ -165,8 +194,7 @@ final class GhosttyAppManager {
             }
 
             if let fallback {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(fallback, forType: .string)
+                write(fallback)
             }
         }
 
@@ -486,7 +514,7 @@ extension GhosttyAppManager {
                 .map { $0.isFileURL ? TerminalNSView.shellEscapedPath($0.path) : $0.absoluteString }
                 .joined(separator: " ")
         }
-        return pb.string(forType: .string) ?? ""
+        return GhosttyClipboard.plainText(from: pb) ?? pb.string(forType: .string) ?? ""
     }
 }
 
