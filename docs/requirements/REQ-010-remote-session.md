@@ -4,6 +4,19 @@
 >
 > 一句话：**桌面是唯一的真相源，手机是它的远程终端。** 用户在 openOwl 里干到一半出门，手机上能看到同一个 pane 的画面、接着敲、收通知。
 
+### 两条客户端路线（共用同一个桌面侧核心）
+
+| | **路线 B：SSH + TUI（v1，推荐）** | **路线 A：原生 iOS 客户端（v2）** |
+|---|---|---|
+| 客户端形态 | 任意 SSH 客户端（手机上 Blink / Termius）+ `openowl` 命令行 / TUI 管理页 | 自建 SwiftUI + libghostty-vt + Metal |
+| 客户端工作量 | ≈1 周（CLI + TUI + attach 中继） | ≈2–3 周（Metal 渲染器是主要不确定性） |
+| 渲染/字体/输入法 | 白送（客户端 App 自己的终端） | 自己做（IME、字体、滚动都要写） |
+| 保真度 | 全屏快照重放（~8fps），无图片 | 同左，后续可演进 |
+| 认证/传输 | 复用 macOS Remote Login（sshd），零自研 | 自研配对 + TLS pin + WS |
+| 分发 | 不需要（用户已有的 SSH 客户端） | TestFlight / App Store |
+
+**结论：先做 B（见 §6.12），桌面侧的控制协议与快照/输入通路一次做对；A 将来只是把同一份 JSON 协议从 unix socket 搬到 WS/TLS 之上。**
+
 ---
 
 ## 1. 需求概述
@@ -251,6 +264,69 @@ WebSocket，JSON 文本帧（图片/大块二进制以后可换 binary frame）�
 | `ghostty` fork | `ghostty_surface_format_vt` |
 | `Packages/OpenOwlRemoteKit`（新 SPM） | 协议模型、版本协商、编解码，macOS/iOS 共用 |
 
+### 6.12 路线 B：SSH + TUI 会话管理（v1 实施路径）
+
+目标：出门在外用手机 SSH 连回 Mac，先看到一个轻量管理界面（项目 / pane / 状态），选中一个 pane 就**接管它的终端**，继续干活。
+
+**不自己写 SSH 服务器**：用 macOS 自带的"远程登录"（sshd），只允许公钥登录、禁用密码。openOwl 只提供本地 CLI + 一个 unix socket。
+
+```
+[手机 Blink/Termius] --ssh(+mosh 可选)--> [macOS sshd]
+                                             │ 登录后跑 `openowl`
+                                             ▼
+                                   ~/Library/Application Support/com.openowl.app/control.sock (0600)
+                                             │ JSON lines（与路线 A 同一套协议）
+                                             ▼
+                                   openOwl.app：SessionRegistry / SnapshotPump / InputRouter
+                                             ▼
+                                   libghostty surface（pane，真相源）
+```
+
+**CLI 子命令（`openowl`，随 app 安装到 `~/.local/bin`）**
+
+| 命令 | 作用 |
+|---|---|
+| `openowl` | 进入 TUI 管理页（默认） |
+| `openowl ls` | 项目 / pane 列表（`--json` 供脚本用） |
+| `openowl attach <name\|id>` | 接管某个 pane（tab 补全可用） |
+| `openowl send <pane> <text>` | 投递文本（等价粘贴，走 paste 保护） |
+| `openowl new [--project X] [--cwd D] [--cmd C]` | 新建 pane |
+| `openowl status` | 前台进程 / 等待输入 / 已退出 汇总 |
+
+**TUI 管理页**
+
+- 两级：项目列表（侧边栏语义）→ pane 列表（标题 · cwd · 前台进程 · 状态徽标）
+- 键位：`j/k` 移动、`⏎` 接管、`n` 新建、`r` 重命名、`o` 打开项目、`q` 退出、`?` 帮助
+- 实现：Swift + ANSI 直绘（不引 ncurses），单文件 ~500 行；尺寸变化靠 `SIGWINCH`
+
+**attach 中继（`openowl attach`）**
+
+- `tcsetattr` raw 模式 + `\e[?1049h` 备用屏；退出时还原
+- 每帧：`\e[H\e[2J` + 服务端下发的 VT 快照（8fps 节流，见 §6.4）；无变化帧不重绘
+- 键输入：**原始字节直送 PTY**（`input_raw`），Ctrl-C/D/Z 由内核行规程处理；粘贴走 `paste_text`（过 paste 保护）
+- 尺寸：客户端 `SIGWINCH` → `resize {cols, rows}`；这就是 §6.6 的 size ownership，只是 owner 换成 SSH 客户端
+- 分离：`Ctrl-A d` 断开但会话继续（等价 tmux detach）；`Ctrl-A Ctrl-A` 发字面 `Ctrl-A`
+
+**为什么这条路便宜**
+
+- 渲染、字体、IME、滚动、OSC 52 剪贴板全部由用户的 SSH 客户端负责，我们不写
+- 认证/加密由 sshd 负责；不需要配对码、TLS pin、Bonjour、TestFlight
+- 客户端零安装：手机、iPad、另一台 Mac、Linux、甚至网页终端都能用
+- 桌面侧的核心（`SessionRegistry` / `SnapshotPump` / `InputRouter` / 协议）与路线 A **完全复用**，A 只是把 transport 从 unix socket 换成 WS+TLS
+
+**诚实的限制**
+
+- 全屏重绘：狂刷输出时会掉帧；需要时可做"整屏 diff 后再发"，或升级到 §6.2 的 B 方案（自持 PTY，增量字节流）
+- 不支持图片 / Kitty graphics（手机终端本身基本也不支持）
+- 没有推送通知：只能在 TUI 里看状态；通知要等路线 A 或 APNs
+- 依赖 Mac 上的"远程登录"开启与网络可达（Tailscale 正好解决）
+
+**安全**
+
+- socket 文件 0600 + 校验对端 uid；任何命令都要在 app 内记审计日志（`AppLogger`）
+- sshd 关密码登录、只留公钥；建议 `AllowUsers <you>` + 关闭端口转发以外的多余功能
+- `openowl send` 等脚本接口默认只允许本机 uid；不提供"以 root 执行"路径
+
 ### 6.11 iOS 端改动清单（新 target）
 
 `openOwlMobile/`（SwiftUI App）：`HostsView` / `PairingView` / `SessionsView` / `TerminalView`（libghostty-vt + `TerminalRenderer`）/ `KeyBar` / `NotificationCenterBridge`。
@@ -259,15 +335,27 @@ WebSocket，JSON 文本帧（图片/大块二进制以后可换 binary frame）�
 
 ## 7. 里程碑与排期（单人估算）
 
+**路线 B（v1，先做）**
+
 | 阶段 | 内容 | 估时 | 可验收产物 |
 |---|---|---|---|
-| M0 | fork 补 `format_vt`；setup.sh 同时产出 `ghostty-vt.xcframework`；tools 脚本 | 0.5 天 | 桌面侧能打印某 pane 的 VT 快照 |
-| M1 | `OpenOwlRemoteKit` + 桌面 server（配对/握手/列表/快照/输入/TLS pin）+ 单测 | 3–4 天 | 用 `wscat`/测试客户端能连上、看到快照、输入文本 |
-| M2 | iOS 客户端：配对 + 会话列表 + 终端渲染 + 键盘条 | 5–7 天 | 真机/模拟器上看到并能操作同一 pane |
-| M3 | 健壮性：重连、后台恢复、通知、history 分页、状态判定、**size ownership + 桌面缩放渲染** | 4–6 天 | 切网恢复、通知触发、手机/桌面尺寸来回切换正常 |
-| M4（可选） | APNs / Relay、多 host、扫码配对、撤销设备 UI | 3 天+ | 桌面关掉也能收通知（需服务端） |
+| B0 | fork 补 `ghostty_surface_format_vt`；`SurfaceSizeOwner`；`ghostty-vt.xcframework` 进构建 | 1 天 | 能在测试里打印某 pane 的 VT 快照并按 owner 改尺寸 |
+| B1 | control socket + `SessionRegistry`/`SnapshotPump`/`InputRouter`（JSON lines）+ 单测 | 2–3 天 | `nc -U control.sock` 或测试客户端能列 pane、拿快照、注入输入 |
+| B2 | `openowl` CLI + TUI 管理页（项目/pane/状态/键位） | 2 天 | SSH 进去能看列表并选中 pane |
+| B3 | `openowl attach` 中继（raw/备用屏/重绘/键/尺寸/`Ctrl-A d`）+ 文档（sshd、Blink、mosh） | 1–2 天 | 手机 SSH 接管同一 pane，`vim`/`claude` 可用，断开后会话存活 |
 
-**合计 v1 ≈ 3–3.5 周**（比初稿 +0.5 周：尺寸所有权与桌面缩放渲染）。iOS Metal 渲染器仍是最大不确定性（若降到"文本网格 + 属性着色"可压缩 3–4 天）。
+**合计 B ≈ 1 周**（6–8 个工作日）。验收标准见 §9 的 1–4、3b、3c、9b。
+
+**路线 A（v2，等 B 跑顺了再做，桌面侧核心复用）**
+
+| 阶段 | 内容 | 估时 | 可验收产物 |
+|---|---|---|---|
+| A0 | `OpenOwlRemoteKit`（协议复用 B，transport 换 WS）+ 配对 + TLS pin | 2–3 天 | `wscat` 能连上并 attach |
+| A1 | iOS 客户端：配对/会话列表/终端渲染（libghostty-vt + Metal）/键盘条 | 5–7 天 | 真机接管同一 pane |
+| A2 | 健壮性：重连、后台恢复、本地通知、history 分页 | 3–4 天 | 切网恢复、通知触发 |
+| A3（可选） | APNs / Relay、多 host、扫码配对 | 3 天+ | 桌面关掉也能收通知 |
+
+**合计 A ≈ 2.5–3 周**。iOS Metal 渲染器仍是最大不确定性（降到"文本网格 + 属性着色"可压缩 3–4 天）。
 
 ## 8. 风险与备选
 
@@ -318,6 +406,14 @@ WebSocket，JSON 文本帧（图片/大块二进制以后可换 binary frame）�
 | 8 | 可见范围 | 所有 pane 默认可远程，另给每个 pane 一个"不参与远程"开关 |
 | 9 | 多客户端 | v1 单客户端（size ownership 只有两个 owner），协议预留 clientId 以便 v2 多端 |
 
+**v1 路线（2026-10-28 追加）**
+
+| # | 决策 | 结论 |
+|---|---|---|
+| 10 | 客户端形态 | **v1 走路线 B：SSH + `openowl` CLI/TUI**（§6.12），原生 iOS 客户端推迟到 v2；桌面侧协议与通路一次做对，两边共用 |
+| 11 | SSH 服务器 | 不自己写，直接用 macOS Remote Login；只允许公钥、禁密码 |
+| 12 | 保真度取舍 | 接受"全屏快照重放 + 无图片"；若日后不够，再升级到自持 PTY（§6.2 方案 B） |
+
 ## 11. 相关文档与参考
 
 - `docs/features/001-libghostty-integration.md`（引擎版本、API 差异、occlusion/paste/clipboard 现状）
@@ -332,3 +428,4 @@ WebSocket，JSON 文本帧（图片/大块二进制以后可换 binary frame）�
 |---|---|
 | 2026-10-28 | 初稿：确定"桌面为真相源 + 快照重放 + libghostty-vt 渲染"路线，列出里程碑与待决策项 |
 | 2026-10-28 | 评审修订：尺寸模型改为**手机主导（size ownership）**+ 桌面缩放渲染（§6.6）；补中文输入法/硬件键盘/选择复制；远程走 Tailscale、分发走 TestFlight；待决策项转为决策记录；v1 估时 3–3.5 周 |
+| 2026-10-28 | 增加路线 B（§6.12）：**v1 = SSH + `openowl` CLI/TUI**，复用同一桌面侧协议；不写 SSH 服务器、不需要 iOS 客户端；B 约 1 周，A（原生客户端）降为 v2 |
