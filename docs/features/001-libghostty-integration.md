@@ -288,6 +288,21 @@ cd .. && ./scripts/setup.sh                # 重建 xcframework（按 commit SHA
 - `GhosttyApp.swift` 的 4 个 runtime callback 全部迁到新签名；`write_clipboard_cb` 改用 `len` 而不是 `strlen`
 - `openOwlTests/GhosttyClipboardTests.swift`：16 个单测覆盖 MIME 映射 / 纯文本与文件路径 / 表示顺序与去重 / available mimes
 
+### 自有 patch 是否已被官方修复？
+
+**没有。** 核对（`v1.4.0` tag 与 `upstream/main` @ `6ba144158`）：
+
+- `FlagStack` 仍然只有 `current` / `set` / `push` / `pop`，**没有 `reset()`**\*
+- `semanticPrompt()` 里没有任何 keyboard 状态清理
+- 上游唯二重置 kitty keyboard 的地方都不是这个场景：`Screen.reset()`（RIS 全量重置）和 `Surface.childExited()`（子进程退出、surface 即将关闭时把编码恢复成普通键盘以便响应“按任意键关闭”）
+
+所以 patch 保留。后续跟进点：盯 `src/terminal/kitty/key.zig` 是否出现 `reset()`，或 `Terminal.zig` 的 prompt 路径是否开始清理 keyboard 状态；一旦上游提供等效修复就删掉 patch。
+
+### 1.4 增强落地
+
+- **`ghostty_surface_set_occlusion`（新增）**：之前只把 `metalLayer.isHidden = true`，那只挡住 WindowServer 合成，GPU 资源仍然被 renderer 线程占着。现在 `TerminalNSView.syncSurfaceOcclusion()` 把「宿主可见性（后台 tab / 被最大化的兄弟 pane / right dock 全屏）+ `window.occlusionState`」合并后上报，后台 pane 会被 Ghostty 1.4 park 掉（上游实测 20 个后台 tab 385MiB → 18MiB），同时驱动终端 mode 2033 可见性上报，让 TUI 在隐藏时停止重绘。窗口遮挡通过 `NSWindow.didChangeOcclusionStateNotification` 监听（AppKit 没有 per-view 的遮挡回调）
+- **`ghostty_surface_paste_text`（替换 Cmd+V 实现）**：原来 Cmd+V 走 `ghostty_surface_text` 直接注入字节，绕过 bracketed paste（多行粘贴在 zsh/vim 里会逐行执行）和 paste 保护。改用 `paste_text` 后走 libghostty 的 paste 管道：自动加 bracketed paste 框架，不安全内容会路由到 `confirm_read_clipboard_cb`
+
 ### 仍待处理（已知缺口）
 
 - `confirm_read_clipboard_cb` 目前仍然自动 `confirmed = true`，即 paste 保护与 clipboard 读取确认实际不生效。1.4 已修好「`\r` 不算行尾」的绕过漏洞，但需要接真实确认弹窗（用 `ghostty_clipboard_confirm_s.name` / `can_remember`）才有意义

@@ -52,6 +52,9 @@ class TerminalNSView: NSView {
     /// Whether the host (TerminalScrollView) considers this surface visible.
     /// Used by viewDidMoveToWindow to avoid briefly un-hiding a paused surface.
     private var hostVisible = true
+    /// Window occlusion observer, so libghostty learns when the whole window is
+    /// covered or miniaturized (AppKit has no per-view occlusion callback).
+    private var occlusionObserver: NSObjectProtocol?
 
     weak var appManager: GhosttyAppManager?
     var onFocus: (() -> Void)?
@@ -102,6 +105,40 @@ class TerminalNSView: NSView {
         guard hostVisible != visible else { return }
         hostVisible = visible
         metalLayer?.isHidden = !visible
+        syncSurfaceOcclusion()
+    }
+
+    /// Report visibility to libghostty.
+    ///
+    /// Hiding the Metal layer only stops WindowServer from compositing; the
+    /// renderer thread still owns this surface's GPU resources. `set_occlusion`
+    /// lets Ghostty 1.4 park a hidden surface: it drops the Metal buffers and
+    /// skips work until the surface is visible again (reported upstream as
+    /// ~385MiB → ~18MiB with 20 background tabs). It also drives the terminal's
+    /// mode 2033 visibility reports, so TUIs can stop redrawing while hidden.
+    ///
+    /// The host owns pane visibility (background tabs/projects stay mounted in
+    /// the ZStack), AppKit owns window occlusion, so both must agree.
+    private func syncSurfaceOcclusion() {
+        guard let surface else { return }
+        let windowVisible = window?.occlusionState.contains(.visible) ?? false
+        ghostty_surface_set_occlusion(surface, hostVisible && windowVisible)
+    }
+
+    /// Track `NSWindow.didChangeOcclusionStateNotification` for the current window.
+    private func updateOcclusionObserver(for window: NSWindow?) {
+        if let occlusionObserver {
+            NotificationCenter.default.removeObserver(occlusionObserver)
+            self.occlusionObserver = nil
+        }
+        guard let window else { return }
+        occlusionObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification,
+            object: window,
+            queue: .main
+        ) { [weak self] _ in
+            self?.syncSurfaceOcclusion()
+        }
     }
 
     override func viewDidMoveToWindow() {
@@ -110,13 +147,17 @@ class TerminalNSView: NSView {
             // View removed from window — pause Metal rendering to prevent
             // GPU/WindowServer stress from orphaned surfaces.
             metalLayer?.isHidden = true
+            updateOcclusionObserver(for: nil)
+            syncSurfaceOcclusion()
             return
         }
+        updateOcclusionObserver(for: window)
         // View (re)attached to a window — only resume rendering if the host
         // considers this surface visible. Without this guard, a brief
         // metalLayer.isHidden=false would occur before updateNSView applies
         // the correct visibility, causing an unnecessary GPU render.
         metalLayer?.isHidden = !hostVisible
+        syncSurfaceOcclusion()
 
         // Reattached to a window with an existing surface (SwiftUI recreated the wrapper).
         // Restore scale/size/focus — the surface and shell process are still alive.
@@ -251,6 +292,7 @@ class TerminalNSView: NSView {
 
         syncSurfaceSize(reason: "create", force: true)
         ghostty_surface_set_content_scale(surface, Double(window.backingScaleFactor), Double(window.backingScaleFactor))
+        syncSurfaceOcclusion()
 
         if let surface {
             appManager?.register(surface: surface, for: paneID, view: self)
@@ -352,8 +394,13 @@ class TerminalNSView: NSView {
         }
         let value = GhosttyAppManager.readPasteboardContent()
         guard !value.isEmpty else { return }
+        // `paste_text` (1.4) runs the data through libghostty's paste pipeline
+        // instead of injecting raw keystrokes: multi-line pastes get bracketed
+        // paste framing (so zsh/vim don't execute line by line) and paste
+        // protection applies. Unsafe content routes through
+        // confirm_read_clipboard_cb before it reaches the shell.
         value.withCString { ptr in
-            ghostty_surface_text(surface, ptr, UInt(value.utf8.count))
+            ghostty_surface_paste_text(surface, ptr, UInt(value.utf8.count))
         }
     }
 
