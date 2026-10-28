@@ -90,7 +90,8 @@
 - **只读/可控**：默认"看"，点一次输入框或按按钮进入可输入（避免误触）；键盘条提供 Esc / Tab / ⇧Tab / Ctrl / ↑↓←→ / Enter
 - **滚动**：`ghostty_terminal_scroll_viewport`（本地滚动，不动桌面视口）；"回到最新"按钮
 - **回滚**：进入时请求最近 200 行；上滑分页拉取更多（协议 `history` 分页，桌面侧用 selection 区间格式化）
-- **尺寸**：显示桌面实际的 cols×rows，等比缩放填满，不做 reflow（见 §6.6）
+- **尺寸**：手机 attach 后**由手机决定 cols×rows**（按手机屏宽 + 字号算），桌面侧按比例缩放显示该 pane（见 §6.6）
+- **输入完整性（手机就是用来干活的）**：文本、中文输入法组字、语义键、硬件键盘（iPad 妙控键盘）、粘贴、长按选择 + 复制、滚动回看
 
 ### 5.4 通知
 
@@ -183,7 +184,8 @@ WebSocket，JSON 文本帧（图片/大块二进制以后可换 binary frame）�
   c→s  history {before:line, count}  → s→c history {vt, eof}
   c→s  input   {text}                       // 文本（等价 paste_text）
   c→s  key     {key:"escape|tab|enter|up|…", mods:["ctrl","shift"]}
-  c→s  resize  ——— v1 不用（见 §6.6）
+  c→s  resize  {cols, rows}                 // 手机接管尺寸所有权（§6.6）
+  s→c  size    {cols, rows, owner:"desktop|remote"}   // owner 变更时下发
   s→c  prompt  {kind:"paste_protection|clipboard_read", preview?, canRemember}
   c→s  prompt_answer {allow, remember}
   s→c  session_closed {}
@@ -192,23 +194,36 @@ WebSocket，JSON 文本帧（图片/大块二进制以后可换 binary frame）�
 
 版本协商：`proto` 不匹配即拒绝并提示升级；消息加 `seq` 便于手机丢弃乱序帧。
 
-### 6.6 尺寸决策（建议：手机不主导尺寸）
+### 6.6 尺寸模型：手机接管期间由手机定尺寸（已定）
 
-- 桌面窗口的 cols/rows 才是真实布局；手机若带 resize，会强制所有 TUI 重新排布（`claude` 的界面在 40 列会崩样式）
-- v1：手机只做等比缩放显示，发送语义键与文本；pane 尺寸仍由桌面决定
-- 例外（v2 可选）：pane 进入"分离模式"（桌面不再显示该 pane）时，允许手机主导尺寸
+手机是手机的尺寸，桌面是桌面的尺寸 —— 两者不可能同时"正确"。v1 采用 **size ownership（尺寸所有权）**：
+
+- **owner = 最近一次 attach/聚焦的客户端**。手机 attach 时发 `resize {cols, rows}`（按手机可用宽高 + 字号算出，例如 48×32），桌面侧把它换算成像素调用 `ghostty_surface_set_size`
+- 桌面侧该 pane 的 metal layer 按"surface 尺寸 → 容器尺寸"做等比缩放显示（`CATransform3D` 缩放容器层），所以桌面上看到的是**手机布局被放大**，不是错位
+- 手机断开 / 桌面窗口重新获得焦点 → size ownership 交回桌面，按窗口尺寸重新计算并 reflow
+- 后果（接受）：手机上 `claude`/`vim` 会按窄屏重新排布，桌面回来后再排一次；这是 tmux 多客户端同款行为
+- **逃生阀**：设置里提供 "Pin desktop size" —— 打开后手机只缩放不 resize（给"某些 TUI 在窄屏下体验差"的场景）
+
+实现要点：
+
+- 桌面侧不能直接用 `bounds` 推尺寸，需要引入 `SurfaceSizeOwner`（`.desktop(bounds)` / `.remote(cols, rows)`）并让 `syncSurfaceSize` 走它
+- reflow 期间要合并事件：切 owner 时先 `set_size` 再触发一次全量快照，避免手机看到中间态
+- 窄屏兜底：cols < 20 时提示"建议横屏"，横屏优先（iPhone 横屏 ≈ 80 列，TUI 友好）
 
 ### 6.7 输入通路
 
 - 文本：桌面侧 `ghostty_surface_text`（等价现在的 `sendText`），或 `paste_text`（带 paste 保护）
 - 语义键：桌面侧构造 `ghostty_input_key_s` 送 `ghostty_surface_key`（复用现有 keycode 映射；手机只发语义 key id + mods）
+- **中文输入法**：手机侧 `markedText`（拼音组字）不进终端，候选上屏后整段作为 `input` 文本发送；组字预览显示在手机自己的输入条里（不改终端画面），避免半成品字符污染 agent 的输入框
+- **硬件键盘**：iPad 外接键盘的 `UIKey` 映射为语义键 + mods；`⌘` 类快捷键在手机端映射为 `ctrl`（终端语境里没有 ⌘）
+- **选择与复制**：长按选择 → `libghostty-vt` selection → 复制到手机剪贴板（本地能力，不需要桌面参与）
 - 剪贴板与确认：**远端 attach 期间，粘贴/读剪贴板确认转发到手机**（`prompt` 消息）；无人应答 10s → deny。避免"弹窗在桌面、人已出门"的死锁
 
 ### 6.8 传输、发现与安全
 
 | 项 | 方案 |
 |---|---|
-| 发现 | Bonjour `_openowl._tcp`（同网段）+ 手填 `host:port`（Tailscale 场景） |
+| 发现 | Bonjour `_openowl._tcp`（同网段）+ 手填 `host:port`（Tailscale 场景；已定：**远程走 Tailscale**，v1 不做云 Relay） |
 | 传输 | `Network.framework` + `NWProtocolWebSocket`（TLS），自签证书；配对二维码里带 SPKI 指纹，手机 pin 住 |
 | 认证 | 配对码 → device token；每连接校验 token；桌面可撤销设备 |
 | 授权粒度 | token 只允许：列会话、attach、输入；**不开放**文件系统、剪贴板读取、Git 操作 |
@@ -240,6 +255,8 @@ WebSocket，JSON 文本帧（图片/大块二进制以后可换 binary frame）�
 
 `openOwlMobile/`（SwiftUI App）：`HostsView` / `PairingView` / `SessionsView` / `TerminalView`（libghostty-vt + `TerminalRenderer`）/ `KeyBar` / `NotificationCenterBridge`。
 
+分发（已定）：**先 TestFlight**。因此 iOS 侧要就位 `NSLocalNetworkUsageDescription` + `NSBonjourServices`（`_openowl._tcp`），并遵守 TestFlight/App Store 的后台限制（不保活，回前台重连）。APNs 留到需要"桌面关掉也能收通知"时再做，届时才需要一个小 relay。
+
 ## 7. 里程碑与排期（单人估算）
 
 | 阶段 | 内容 | 估时 | 可验收产物 |
@@ -247,10 +264,10 @@ WebSocket，JSON 文本帧（图片/大块二进制以后可换 binary frame）�
 | M0 | fork 补 `format_vt`；setup.sh 同时产出 `ghostty-vt.xcframework`；tools 脚本 | 0.5 天 | 桌面侧能打印某 pane 的 VT 快照 |
 | M1 | `OpenOwlRemoteKit` + 桌面 server（配对/握手/列表/快照/输入/TLS pin）+ 单测 | 3–4 天 | 用 `wscat`/测试客户端能连上、看到快照、输入文本 |
 | M2 | iOS 客户端：配对 + 会话列表 + 终端渲染 + 键盘条 | 5–7 天 | 真机/模拟器上看到并能操作同一 pane |
-| M3 | 健壮性：重连、后台恢复、通知、history 分页、状态判定 | 3–4 天 | 飞机模式下切网恢复、通知触发 |
+| M3 | 健壮性：重连、后台恢复、通知、history 分页、状态判定、**size ownership + 桌面缩放渲染** | 4–6 天 | 切网恢复、通知触发、手机/桌面尺寸来回切换正常 |
 | M4（可选） | APNs / Relay、多 host、扫码配对、撤销设备 UI | 3 天+ | 桌面关掉也能收通知（需服务端） |
 
-**合计 v1 ≈ 2.5–3 周。** 其中 iOS Metal 渲染器是最大不确定性（若降到"文本网格 + 属性着色"可压缩到 3–4 天）。
+**合计 v1 ≈ 3–3.5 周**（比初稿 +0.5 周：尺寸所有权与桌面缩放渲染）。iOS Metal 渲染器仍是最大不确定性（若降到"文本网格 + 属性着色"可压缩 3–4 天）。
 
 ## 8. 风险与备选
 
@@ -269,23 +286,37 @@ WebSocket，JSON 文本帧（图片/大块二进制以后可换 binary frame）�
 1. 桌面开 Remote Access，手机扫码配对成功；桌面撤销设备后，手机 10s 内被断开
 2. 手机列表显示所有 pane 的标题/cwd/前台进程，与桌面一致（含 `claude`、`vim`、`sleep`）
 3. attach 后手机画面与桌面逐字符一致（含颜色、光标位置、alt-screen TUI 如 `vim`/`htop`）
+3b. 手机 attach 后 pane 的 cols/rows 变为手机尺寸（`stty size` 验证），`vim`/`claude` 按窄屏重排；断开后桌面自动恢复原尺寸与布局
+3c. 手机中文输入法可用：拼音组字过程中终端不出现半成品字符，上屏后整段进入 pane
 4. 手机输入文本/语义键，桌面 pane 内实际生效（`cat` / `vim` 验证）
 5. 桌面 pane 内 `seq 1 100000` 狂刷时，手机仍可交互（降帧生效，无内存暴涨）
 6. 断网 30s 后恢复：自动重连并补齐到最新画面，不需要人工操作
 7. LAN ↔ Tailscale 切换地址不需要重新配对
 8. 远端触发剪贴板读取 → 手机出现确认；无人应答 10s 后 deny，desktop 无死锁
 9. 关闭桌面 app：手机列表显示 host 离线；重开桌面后自动恢复
+9b. 手机横屏时 pane 宽度 ≥ 70 列，`claude` 界面不塌
 10. 全套单测（协议编解码/配对/节流/状态判定）+ 端到端脚本（测试客户端）全部通过
 
-## 10. 待决策问题（需要拍板）
+## 10. 决策记录
 
-1. **尺寸**：接受"手机不改变终端尺寸、只等比缩放"吗？（建议：接受；否则 TUI 布局会被打乱）
-2. **TLS 强制**：局域网也上自签 TLS + 指纹 pin（建议：要），还是局域网明文 + 只依赖 Tailscale 加密？
-3. **fork 补 API**：同意在 ghostty fork 里加 `ghostty_surface_format_vt`（~40 行）吗？（建议：要，否则手机只能看纯文本）
-4. **可见范围**：所有 pane 默认可见，还是每个 pane 手动开启"允许远程"？（建议：默认可见 + 单独关闭开关）
-5. **分发方式**：App Store 上架 / TestFlight / 自签开发版？（影响 Bonjour 权限声明、后台策略、是否值得做 APNs relay）
-6. **桌面关闭后**：v1 接受"桌面关掉就不可用"吗？（v2 可做常驻 headless host）
-7. **产品边界**：手机端明确不做编辑器/Git/Chat UI（openOwl 不内建 AI），只做"看 + 回"，确认吗？
+**已定（2026-10-28 用户确认）**
+
+| # | 决策 | 结论 |
+|---|---|---|
+| 1 | 尺寸 | **手机就是手机的尺寸**：手机 attach 期间由手机决定 cols/rows，桌面按比例缩放显示（§6.6） |
+| 2 | 远程可达 | **走 Tailscale**（局域网 Bonjour 为同网段快路径）；v1 不做云 Relay |
+| 3 | 分发 | **先 TestFlight**（App Store later）；相应地做局域网权限声明、不保活、APNs 延后 |
+| 4 | 桌面关闭 | 接受 v1 "桌面关掉就不可用"（常驻 headless host 属 v2） |
+| 5 | 产品边界 | 手机端是**完整的终端工作环境**（输入、快捷键、中文输入法、粘贴、选择复制、滚动），但不做编辑器 / Git / Chat UI |
+
+**仍按建议执行（如有异议再说）**
+
+| # | 事项 | 采用方案 |
+|---|---|---|
+| 6 | TLS | 自签 TLS + 配对时固定 SPKI 指纹；局域网与 Tailscale 同一套协议，不区分加密强度 |
+| 7 | fork 补 API | 加 `ghostty_surface_format_vt`（~40 行），补丁保持最小、可 rebase |
+| 8 | 可见范围 | 所有 pane 默认可远程，另给每个 pane 一个"不参与远程"开关 |
+| 9 | 多客户端 | v1 单客户端（size ownership 只有两个 owner），协议预留 clientId 以便 v2 多端 |
 
 ## 11. 相关文档与参考
 
@@ -300,3 +331,4 @@ WebSocket，JSON 文本帧（图片/大块二进制以后可换 binary frame）�
 | 日期 | 变更 |
 |---|---|
 | 2026-10-28 | 初稿：确定"桌面为真相源 + 快照重放 + libghostty-vt 渲染"路线，列出里程碑与待决策项 |
+| 2026-10-28 | 评审修订：尺寸模型改为**手机主导（size ownership）**+ 桌面缩放渲染（§6.6）；补中文输入法/硬件键盘/选择复制；远程走 Tailscale、分发走 TestFlight；待决策项转为决策记录；v1 估时 3–3.5 周 |
