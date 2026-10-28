@@ -268,7 +268,29 @@ WebSocket，JSON 文本帧（图片/大块二进制以后可换 binary frame）�
 
 目标：出门在外用手机 SSH 连回 Mac，先看到一个轻量管理界面（项目 / pane / 状态），选中一个 pane 就**接管它的终端**，继续干活。
 
-**不自己写 SSH 服务器**：用 macOS 自带的"远程登录"（sshd），只允许公钥登录、禁用密码。openOwl 只提供本地 CLI + 一个 unix socket。
+**传输层不自研**。用户已经在用**网易 UU 远程**，它自带「远程终端」功能（App Store 描述原文：*"移动端访问被控端命令行环境（终端 / PowerShell），执行运维命令、部署程序、排查问题，实时查看结果，更省流量"*），也就是手机 → 被控 Mac 的一条纯文本 shell 通道。这正是我们需要的传输层。
+
+| 传输方式 | 地位 | 说明 |
+|---|---|---|
+| **UU 远程 → 远程终端** | ✅ v1 主路径 | 零开发、用户已付费/已装；在其 shell 里直接跑 `openowl` |
+| macOS 远程登录 + ssh/mosh | 备选 | 不想依赖 UU 时用；文档给配置步骤即可，不是 v1 前置 |
+| 本机 Terminal | 开发/自用 | 同一条代码路径，本地就能验完功能 |
+
+**上机前置验证（必须在真机做一次，决定 `openowl` 是全屏 TUI 还是降级行模式）**
+
+```bash
+tput cols && tput lines   # 真实尺寸，还是固定 80x24
+vim /tmp/x                # 能否进 alt-screen、方向键、:q
+htop                      # 颜色 + 连续刷新
+# 再验证：手机横竖屏切换后 tput cols 是否变化（SIGWINCH）；切走 App 再回来 shell 是否还活着
+```
+
+判定与降级：
+
+- 三项全通过 → `openowl` 按标准全屏 TUI 实现（备用屏 + 光标定位）
+- 行式/无 alt-screen → `openowl` 自动降级：不切备用屏、`\r\n` 逐行重绘，功能不减
+- 尺寸固定 80×24 → 不做 size ownership（§6.6 回落到"按 80×24 渲染"）
+- 会话不常驻 → 建议 Mac 侧用 `tmux` 兜底（`openowl` 本身就支持重复 attach，不依赖 tmux）
 
 ```
 [手机 Blink/Termius] --ssh(+mosh 可选)--> [macOS sshd]
@@ -339,10 +361,10 @@ WebSocket，JSON 文本帧（图片/大块二进制以后可换 binary frame）�
 
 | 阶段 | 内容 | 估时 | 可验收产物 |
 |---|---|---|---|
-| B0 | fork 补 `ghostty_surface_format_vt`；`SurfaceSizeOwner`；`ghostty-vt.xcframework` 进构建 | 1 天 | 能在测试里打印某 pane 的 VT 快照并按 owner 改尺寸 |
+| B0 | ✅ **已完成 2026-10-28**：fork 补 `ghostty_surface_format_vt`（VT/ANSI 快照，复用 `ghostty_surface_free_text` 生命周期）；`setup.sh` 支持 `LIBVT=1` 产出并缓存 `ghostty-vt.xcframework`（含 iOS slice）；`SurfaceSizeOwner` 待随 B1 落地 | 1 天 | ✅ 符号已进 `ghostty-internal.a`；libvt xcframework 已缓存 |
 | B1 | control socket + `SessionRegistry`/`SnapshotPump`/`InputRouter`（JSON lines）+ 单测 | 2–3 天 | `nc -U control.sock` 或测试客户端能列 pane、拿快照、注入输入 |
 | B2 | `openowl` CLI + TUI 管理页（项目/pane/状态/键位） | 2 天 | SSH 进去能看列表并选中 pane |
-| B3 | `openowl attach` 中继（raw/备用屏/重绘/键/尺寸/`Ctrl-A d`）+ 文档（sshd、Blink、mosh） | 1–2 天 | 手机 SSH 接管同一 pane，`vim`/`claude` 可用，断开后会话存活 |
+| B3 | `openowl attach` 中继（raw/备用屏/重绘/键/尺寸/`Ctrl-A d`）+ 终端能力探测与降级 + 文档（UU 远程终端用法；ssh/mosh 作为备选） | 1–2 天 | 手机经 UU 远程终端接管同一 pane，`vim`/`claude` 可用，断开后会话存活 |
 
 **合计 B ≈ 1 周**（6–8 个工作日）。验收标准见 §9 的 1–4、3b、3c、9b。
 
@@ -413,6 +435,8 @@ WebSocket，JSON 文本帧（图片/大块二进制以后可换 binary frame）�
 | 10 | 客户端形态 | **v1 走路线 B：SSH + `openowl` CLI/TUI**（§6.12），原生 iOS 客户端推迟到 v2；桌面侧协议与通路一次做对，两边共用 |
 | 11 | SSH 服务器 | 不自己写，直接用 macOS Remote Login；只允许公钥、禁密码 |
 | 12 | 保真度取舍 | 接受"全屏快照重放 + 无图片"；若日后不够，再升级到自持 PTY（§6.2 方案 B） |
+| 13 | v1 传输层 | **用 UU 远程的「远程终端」**（用户已有），不自己写 SSH/中继；macOS 远程登录 + mosh 作为备选 |
+| 14 | 终端能力探测 | 运行时探测（`tput`/alt-screen/尺寸变化），自动选择全屏 TUI 或降级行模式，不要求用户配置 |
 
 ## 11. 相关文档与参考
 
@@ -429,3 +453,4 @@ WebSocket，JSON 文本帧（图片/大块二进制以后可换 binary frame）�
 | 2026-10-28 | 初稿：确定"桌面为真相源 + 快照重放 + libghostty-vt 渲染"路线，列出里程碑与待决策项 |
 | 2026-10-28 | 评审修订：尺寸模型改为**手机主导（size ownership）**+ 桌面缩放渲染（§6.6）；补中文输入法/硬件键盘/选择复制；远程走 Tailscale、分发走 TestFlight；待决策项转为决策记录；v1 估时 3–3.5 周 |
 | 2026-10-28 | 增加路线 B（§6.12）：**v1 = SSH + `openowl` CLI/TUI**，复用同一桌面侧协议；不写 SSH 服务器、不需要 iOS 客户端；B 约 1 周，A（原生客户端）降为 v2 |
+| 2026-10-28 | 传输层改为**用户已有的 UU 远程「远程终端」**（v1 零传输开发，ssh/mosh 降为备选），并加入上机能力探测与降级策略；B0 完成（`ghostty_surface_format_vt` + `LIBVT=1` 构建 libvt xcframework） |

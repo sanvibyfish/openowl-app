@@ -143,6 +143,47 @@ build_ghosttykit() {
     fi
 }
 
+# ─── Build libghostty-vt (opt-in) ───
+
+# The iOS remote client renders with libghostty-vt (the internal embedder
+# xcframework is macOS-only since Ghostty 1.4). Build it with:
+#   LIBVT=1 ./scripts/setup.sh
+# Cached per commit like GhosttyKit so the dev loop stays fast.
+build_libvt() {
+    [ "${LIBVT:-0}" = "1" ] || return 0
+    cd "$GHOSTTY_DIR"
+
+    local sha optimize cache_dir cached_xcframework
+    sha=$(git rev-parse HEAD)
+    optimize="${OPTIMIZE:-ReleaseFast}"
+    cache_dir="$CACHE_BASE/${sha}-libvt-${optimize}"
+    cached_xcframework="$cache_dir/ghostty-vt.xcframework"
+
+    if [ -d "$cached_xcframework" ]; then
+        info "Using cached libghostty-vt for commit ${sha:0:8}"
+    else
+        info "Building libghostty-vt for commit ${sha:0:8}..."
+        zig build \
+            -Demit-lib-vt=true \
+            -Demit-xcframework=true \
+            -Dxcframework-target=universal \
+            "-Doptimize=${optimize}"
+
+        local built_path="$GHOSTTY_DIR/zig-out/lib/ghostty-vt.xcframework"
+        if [ ! -d "$built_path" ]; then
+            error "ghostty-vt.xcframework not found at $built_path"
+            exit 1
+        fi
+
+        mkdir -p "$cache_dir"
+        cp -R "$built_path" "$cached_xcframework"
+        info "Cached to $cache_dir"
+    fi
+
+    ln -sfn "$cached_xcframework" "$PROJECT_DIR/ghostty-vt.xcframework"
+    info "Symlinked ghostty-vt.xcframework → ${sha:0:8}"
+}
+
 # ─── Verify ───
 
 verify() {
@@ -169,6 +210,7 @@ main() {
     check_prerequisites
     init_submodule
     build_ghosttykit
+    build_libvt
     verify
     info "Setup complete! Run 'xcodegen generate' to create the Xcode project."
 }
