@@ -421,6 +421,71 @@ final class GhosttyAppManager {
         return idleShellNames.contains(name) ? nil : name
     }
 
+    // MARK: - Remote Sessions (REQ-010)
+
+    /// Surface geometry in cells, used by the control server to describe panes
+    /// and to honour a remote client's size ownership.
+    func remoteSurfaceSize(for paneID: UUID) -> (cols: Int, rows: Int)? {
+        guard let surface = paneSurfaceMap[paneID] else { return nil }
+        let size = ghostty_surface_size(surface)
+        guard size.columns > 0, size.rows > 0 else { return nil }
+        return (Int(size.columns), Int(size.rows))
+    }
+
+    /// A VT/ANSI rendering of the pane's visible screen, for remote mirrors.
+    /// Nil when the surface is gone or the terminal has nothing to show yet.
+    func remoteSnapshot(for paneID: UUID) -> (vt: String, cols: Int, rows: Int)? {
+        guard let surface = paneSurfaceMap[paneID] else { return nil }
+        let size = ghostty_surface_size(surface)
+        let cols = Int(size.columns)
+        let rows = Int(size.rows)
+        guard cols > 0, rows > 0 else { return nil }
+
+        // Whole active screen. `screen` points are stable across scrollback
+        // movement, unlike `viewport` points.
+        var selection = ghostty_selection_s()
+        selection.rectangle = false
+        selection.top_left = ghostty_point_s(
+            tag: GHOSTTY_POINT_SCREEN,
+            coord: GHOSTTY_POINT_COORD_EXACT,
+            x: 0,
+            y: 0
+        )
+        selection.bottom_right = ghostty_point_s(
+            tag: GHOSTTY_POINT_SCREEN,
+            coord: GHOSTTY_POINT_COORD_EXACT,
+            x: UInt32(cols - 1),
+            y: UInt32(rows - 1)
+        )
+
+        var text = ghostty_text_s()
+        guard ghostty_surface_format_vt(surface, selection, &text) else { return nil }
+        defer { ghostty_surface_free_text(surface, &text) }
+        guard let pointer = text.text else { return nil }
+        let vt = String(decoding: UnsafeRawBufferPointer(start: pointer, count: Int(text.text_len)), as: UTF8.self)
+        return (vt, cols, rows)
+    }
+
+    /// Hand pty size control to a remote client. Returns false when there is no
+    /// view to drive (surface not created yet).
+    @discardableResult
+    func beginRemoteSize(paneID: UUID, cols: Int, rows: Int) -> Bool {
+        guard let view = terminalView(for: paneID) else { return false }
+        return view.beginRemoteSizeOwnership(cols: cols, rows: rows)
+    }
+
+    func endRemoteSize(paneID: UUID) {
+        terminalView(for: paneID)?.endRemoteSizeOwnership()
+    }
+
+    /// Paste text through libghostty's paste pipeline (bracketed paste + paste
+    /// protection). Used by remote clients and by `openowl send`.
+    func pasteText(_ text: String, into surface: ghostty_surface_t) {
+        text.withCString { pointer in
+            ghostty_surface_paste_text(surface, pointer, UInt(text.utf8.count))
+        }
+    }
+
     private static func processName(pid: pid_t) -> String? {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))

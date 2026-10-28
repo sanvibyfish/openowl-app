@@ -10,6 +10,9 @@ struct openOwlApp: App {
     @State private var fileExplorerStore = FileExplorerStore()
     @State private var claudeStatusStore = ClaudeStatusStore()
     @State private var rightDockStore = RightDockStore()
+    /// Remote session control server (REQ-010). Starts with the app; the socket
+    /// is 0600 in Application Support so only this user can attach.
+    @State private var remoteServer: RemoteControlServer?
 
     init() {
         Self.setupEnvironment()
@@ -60,6 +63,16 @@ struct openOwlApp: App {
                             rightDockStore: rightDockStore)
                     }
                     syncActiveProjectContext()
+                    // Only start the control socket once ghostty is ready: the
+                    // server needs surfaces to talk about.
+                    if remoteServer == nil, ghosttyManager.isReady {
+                        let server = RemoteControlServer(
+                            workspace: workspaceStore,
+                            ghostty: ghosttyManager
+                        )
+                        server.start()
+                        remoteServer = server
+                    }
                     UpdateChecker.shared.checkOnLaunchIfNeeded()
                     claudeStatusStore.startPollingIfNeeded()
                 }

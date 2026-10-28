@@ -1,0 +1,93 @@
+# 远程会话：出门在外用手机接着干
+
+> 状态：✅ 已实现（2026-10-28）| 需求与设计：`docs/requirements/REQ-010-remote-session.md`
+>
+> openOwl 的每个 pane 都可以从任意一个 shell 里接管：看画面、接着敲、断开会话继续跑。
+> 手机端不需要装我们的 App —— 用你已有的远程通道（UU 远程的「远程终端」、或 SSH）就够。
+
+## 1. 能做什么
+
+- `openowl` —— 管理页：列出所有 pane（标题、cwd、前台进程、运行状态），选中回车接管
+- `openowl attach <id>` —— 把 pane 的画面镜像到你当前的终端，键盘直接送进去；`Ctrl-A d` 离开但会话继续跑
+- `openowl send <id> --enter "..."` —— 不接管，只往某个 pane 里投一段话（适合脚本/定时任务）
+- `openowl new [--cwd DIR] [--cmd CMD]` —— 新建一个 pane（比如在手机上一键开个 `claude`）
+- `openowl ls` / `--json` / `openowl status` —— 给脚本和 tmux status line 用
+
+## 2. 三条接入路径
+
+| 路径 | 适用 | 前置 |
+|---|---|---|
+| **UU 远程 → 远程终端** | 手机/iPad 出门必用 | 已装 UU 远程；被控 Mac 上 openOwl 在运行 |
+| **SSH（mosh 更佳）** | 不想依赖 UU、或从别的电脑接 | Mac 开「远程登录」，手机装 Termius/Blink 等 |
+| **本机 Terminal** | 桌面自用，比鼠标切窗口快 | 无 |
+
+三者的**流程完全一样**：先拿到一个 Mac 上的 shell，然后 `openowl`。
+
+### 2.1 UU 远程（推荐给手机）
+
+1. 手机 UU 远程连上 Mac，打开「远程终端」
+2. 敲 `openowl`（或 `openowl attach claude`）
+3. 结束用 `Ctrl-A d` 离开；再进去还是同一个画面
+
+### 2.2 SSH / mosh
+
+```bash
+# Mac 侧一次性：系统设置 → 通用 → 共享 → 远程登录（只留公钥登录）
+brew install mosh                      # 想要弱网/切网体验再加
+
+# 手机/别的电脑上
+ssh  you@your-mac  -- openowl          # 或者
+mosh you@your-mac  -- openowl          # 地铁、4G 抖动时明显更稳
+```
+
+远程可达性交给 Tailscale（推荐）或局域网；openOwl 不自己开端口。
+
+### 2.3 本机
+
+```bash
+openowl                     # 管理页
+openowl attach 5F2236AE     # id 前缀够区分就行
+```
+
+## 3. 尺寸：手机接管期间由手机决定
+
+这是刻意的设计：手机就是手机的尺寸。
+
+- `openowl attach` 会把 pane 的 pty 改成**你当前终端的大小**（`stty size` 能看到变化），所以 `vim`/`claude` 会按窄屏重排
+- `Ctrl-A d` 离开后，pty 立刻恢复成桌面窗口的尺寸
+- 桌面上那块 pane 在接管期间显示的是远程尺寸的画面（可能留白），重新聚焦终端窗口后会恢复
+- 手机建议横屏：iPhone 横屏约 80 列，TUI 才舒展
+
+## 4. 限制（有意为之）
+
+- **不是视频流**：每帧是一份 VT 快照（约 8fps，画面没变就不发），所以狂刷输出时会掉帧、按需降级
+- **没有图片**（Kitty graphics 不在镜像里），手机终端一般也不支持
+- **没有推送通知**：要"跑完了提醒我"得靠桌面自己的通知，或把 `openowl status` 塞进 tmux 状态栏
+- **剪贴板**：粘贴进 pane 走 libghostty 的 paste 保护（危险内容会在**桌面**弹确认）；在手机上想稳定用剪贴板，建议 `openowl send <id> "文本"`，它不经过剪贴板
+- **桌面 app 关掉就没有了**（v1 没有常驻 daemon）
+
+## 5. 排障
+
+| 现象 | 处理 |
+|---|---|
+| `cannot reach openOwl at …` | openOwl 没在跑，或看日志 `~/Library/Logs/openOwl/openowl.log` 里的 `remote` 行 |
+| 画面不刷新 | 检查 pane 是否还存在（`openowl ls`）；host 端日志有 `client connected`/断开记录 |
+| 尺寸不跟手 | 手机终端要在横竖屏切换后发 `SIGWINCH`（UU 远程的终端若固定 80×24 就不会变） |
+| 想同时开两个实例调试 | `OPENOWL_CONTROL_SOCKET=/tmp/x.sock` 同时给 app 和 CLI |
+| 键盘某个键不灵 | 键位由手机终端 App 决定；`Ctrl` 类组合建议用 App 的按键条发（`openowl` 只看字节，不做键位映射） |
+
+## 6. 安装 CLI
+
+```bash
+./scripts/install-cli.sh        # 构建 Tools/openowl 并链到 ~/.local/bin/openowl
+```
+
+## 7. 实现位置
+
+| 文件 | 作用 |
+|---|---|
+| `openOwl/Remote/RemoteControlServer.swift` | unix socket（0600）、JSON 行协议、会话列表、快照泵、输入路由 |
+| `openOwl/Ghostty/GhosttyApp.swift` | `remoteSnapshot` / `beginRemoteSize` / `pasteText` 等桥接 |
+| `openOwl/Ghostty/GhosttyTerminal.swift` | size ownership（远程接管期间不让窗口布局抢回尺寸） |
+| `Tools/openowl/` | CLI：管理页、attach 中继、send/new/ls/status |
+| `ghostty`（fork） | `ghostty_surface_format_vt`（VT 快照）、`ghostty_surface_input_raw`（原样按键） |

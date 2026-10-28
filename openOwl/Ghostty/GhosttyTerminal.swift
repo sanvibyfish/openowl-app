@@ -125,6 +125,50 @@ class TerminalNSView: NSView, NSMenuItemValidation {
         ghostty_surface_set_occlusion(surface, hostVisible && windowVisible)
     }
 
+    // MARK: - Remote Size Ownership (REQ-010)
+
+    /// Set while a remote client owns the pty size. The local view keeps its
+    /// bounds; `syncSurfaceSize` stops fighting so the pty stays at the remote
+    /// viewport until ownership is released.
+    private var remoteSizeOwner: (cols: Int, rows: Int)?
+
+    /// Give size control to a remote client and resize the pty to its viewport.
+    @discardableResult
+    func beginRemoteSizeOwnership(cols: Int, rows: Int) -> Bool {
+        guard let surface, cols > 0, rows > 0 else { return false }
+        remoteSizeOwner = (cols, rows)
+        resizeDebounceWork?.cancel()
+        resizeDebounceWork = nil
+        applySurfaceSize(cols: cols, rows: rows)
+        AppLogger.log("remote", "pane=%@ size owner=remote %dx%d", paneID.uuidString.prefix(8) as CVarArg, cols, rows)
+        return true
+    }
+
+    /// Hand size control back to the local viewport.
+    func endRemoteSizeOwnership() {
+        guard remoteSizeOwner != nil else { return }
+        remoteSizeOwner = nil
+        AppLogger.log("remote", "pane=%@ size owner=desktop", paneID.uuidString.prefix(8) as CVarArg)
+        syncSurfaceSize(reason: "remote-detached", force: true)
+    }
+
+    /// Resize the pty to an exact cell grid using the current cell metrics.
+    private func applySurfaceSize(cols: Int, rows: Int) {
+        guard let surface else { return }
+        let size = ghostty_surface_size(surface)
+        let cellWidth = size.cell_width_px > 0
+            ? size.cell_width_px
+            : UInt32(max(1, Int(size.width_px) / max(Int(size.columns), 1)))
+        let cellHeight = size.cell_height_px > 0
+            ? size.cell_height_px
+            : UInt32(max(1, Int(size.height_px) / max(Int(size.rows), 1)))
+        let width = UInt32(cols) * cellWidth
+        let height = UInt32(rows) * cellHeight
+        lastSyncedBackingSize = CGSize(width: CGFloat(width), height: CGFloat(height))
+        ghostty_surface_set_size(surface, width, height)
+        needsDisplay = true
+    }
+
     /// Track `NSWindow.didChangeOcclusionStateNotification` for the current window.
     private func updateOcclusionObserver(for window: NSWindow?) {
         if let occlusionObserver {
@@ -498,6 +542,18 @@ class TerminalNSView: NSView, NSMenuItemValidation {
 
     private func commitSurfaceSize(reason: String) {
         guard let surface else { return }
+        if let owner = remoteSizeOwner {
+            // A remote client owns the pty size; window layout must not override it.
+            AppLogger.log(
+                "resize-diag",
+                "syncSurfaceSize skipped pane=%@ reason=%@ remote-owner=%dx%d",
+                paneID.uuidString.prefix(8) as CVarArg,
+                reason,
+                owner.cols,
+                owner.rows
+            )
+            return
+        }
         let paneTag = paneID.uuidString.prefix(8) as CVarArg
 
         // Expected skips (hidden / zero-size during SwiftUI layout) are silent
