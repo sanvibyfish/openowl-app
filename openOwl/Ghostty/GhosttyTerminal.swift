@@ -362,12 +362,18 @@ class TerminalNSView: NSView, NSMenuItemValidation {
             setEnvironmentVariable(key: "TERMINFO_DIRS", value: terminfoPath)
         }
 
-        // GHOSTTY_SHELL_FEATURES: enables shell integration SSH wrapper
-        // that sets TERM=xterm-256color for remote connections (prevents
-        // garbled output on servers without xterm-ghostty terminfo)
+        // GHOSTTY_SHELL_FEATURES: cursor shape + title + sudo terminfo.
+        //
+        // Deliberately NOT ssh-env / ssh-terminfo: Ghostty 1.4 rewrote SSH
+        // integration so those features define a shell `ssh()` wrapper that
+        // execs "$GHOSTTY_BIN_DIR/ghostty" +ssh. An embedder has no `ghostty`
+        // CLI next to its bundle, so enabling them replaced the user's ssh with
+        // a broken function ("no such file or directory: .../MacOS/ghostty").
+        // Remote terminfo is handled by telling users to install it on the host
+        // (see docs/features/001, "ssh 与 terminfo").
         setEnvironmentVariable(
             key: "GHOSTTY_SHELL_FEATURES",
-            value: "cursor,sudo,title,ssh-env,ssh-terminfo"
+            value: "cursor,sudo,title"
         )
 
         for item in surfaceConfiguration.environmentVariables {

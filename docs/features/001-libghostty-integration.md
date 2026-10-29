@@ -310,6 +310,30 @@ cd .. && ./scripts/setup.sh                # 重建 xcframework（按 commit SHA
 - **`ghostty_surface_has_selection`（Copy 菜单校验）**：`TerminalNSView` 实现 `NSMenuItemValidation`，用 libghostty 的权威答案决定 Edit > Copy 是否可用，不再自己从 NSScrollView 推测
 - **前台进程显示**：`ghostty_surface_foreground_pid` + `proc_pidpath` 得到前台进程名，状态栏在路径/分支后面显示一个安静的小 chip（`claude`、`vim`、`docker`…）。空闲 shell 不显示（zsh/bash/fish 等过滤掉），2s 轮询 + 聚焦 pane 变化时刷新。单测覆盖 pid→名字解析与 shell 过滤
 
+### ssh 与 terminfo（1.4 行为变化）
+
+1.4 把 `ssh-env` / `ssh-terminfo` 从"纯 shell 脚本注入 TERM"改成了**依赖 `ghostty` CLI**：开启这两个 feature 后，zsh/bash/fish 的集成会定义
+
+```zsh
+function ssh() { "$GHOSTTY_BIN_DIR/ghostty" +ssh ... -- "$@" }
+```
+
+embedder 的 `GHOSTTY_BIN_DIR` 是 app 的 `Contents/MacOS`，里面没有 `ghostty` 可执行文件，于是 **ssh 直接坏掉**：
+
+```
+ssh:4: no such file or directory: /Applications/openOwl.app/Contents/MacOS/ghostty
+```
+
+结论：openOwl 注入 `GHOSTTY_SHELL_FEATURES` 时**只给 `cursor,sudo,title`**，不要 `ssh-env`/`ssh-terminfo`。副作用是连到没有 `xterm-ghostty` terminfo 的服务器时可能显示异常，处理方式：
+
+```bash
+TERM=xterm-256color ssh user@host        # 临时
+# 或把 terminfo 装到远端（内置在 app 里）：
+infocmp xterm-ghostty | ssh user@host 'tic -x -'   # 需要远端有 tic
+```
+
+已经跑着的旧 shell 里 `ssh` 仍是坏函数，`exec zsh`（或开新 tab）即恢复。
+
 ### 仍待处理
 
 - `copy-on-select` 在 macOS 上的默认值从 `true` 变成 `none`，依赖「选中即复制」的交互要显式配 `primary`（openOwl 目前跟随上游默认）
