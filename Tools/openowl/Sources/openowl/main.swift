@@ -49,12 +49,12 @@ func resolve(paneID raw: String, in sessions: [[String: Any]]) -> String? {
 let arguments = Array(CommandLine.arguments.dropFirst())
 
 if arguments.isEmpty {
-    exit(ManagerTUI.run())
+    exit(ManagerTUI().run())
 }
 
 switch arguments[0] {
 case "ls", "list":
-    let sessions = ManagerTUI.fetchSessions()
+    let sessions = SessionQuery.list()
     if arguments.contains("--json") {
         let data = try? JSONSerialization.data(
             withJSONObject: sessions,
@@ -64,12 +64,12 @@ case "ls", "list":
     } else if sessions.isEmpty {
         print("no sessions — open a project in openOwl first")
     } else {
-        ManagerTUI.printSessions(sessions)
+        SessionQuery.printTable(sessions)
     }
 
 case "attach":
     guard arguments.count >= 2 else { fail("usage: openowl attach <id|prefix>") }
-    let sessions = ManagerTUI.fetchSessions()
+    let sessions = SessionQuery.list()
     guard let id = resolve(paneID: arguments[1], in: sessions) else {
         fail("no session matching '\(arguments[1])'")
     }
@@ -79,7 +79,7 @@ case "attach":
 case "send":
     guard arguments.count >= 3 else { fail("usage: openowl send <id> [--enter] <text>") }
     let client = connect()
-    let sessions = ManagerTUI.fetchSessions()
+    let sessions = SessionQuery.list()
     guard let id = resolve(paneID: arguments[1], in: sessions) else {
         fail("no session matching '\(arguments[1])'")
     }

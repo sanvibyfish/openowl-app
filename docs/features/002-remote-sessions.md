@@ -107,23 +107,36 @@ openowl attach 5F2236AE     # id 前缀够区分就行
 - **剪贴板**：粘贴进 pane 走 libghostty 的 paste 保护（危险内容会在**桌面**弹确认）；在手机上想稳定用剪贴板，建议 `openowl send <id> "文本"`，它不经过剪贴板
 - **桌面 app 关掉就没有了**（v1 没有常驻 daemon）
 
-## 5. 排障
+## 5. 布局与健壮性（这些坑都踩过）
+
+面板会按**当前终端的真实大小**绘图，几条硬性保证：
+
+- 尺寸取 `TIOCGWINSZ`，stdout / stdin / stderr 依次尝试，再退到 `$COLUMNS`/`$LINES`；**不再假设 80×24**。手机/远端终端的 stdout 常常不是 tty，早期版本因此按 80 列画进 47 列的窗口
+- 每帧行数严格 ≤ 终端行数、每行显示宽度严格 = 终端列数（CJK/emoji 按 2 格算），所以**不会折行、不会滚屏**
+- 绘制期间关闭自动换行（`ESC[?7l`），退出时恢复
+- 监听 `SIGWINCH`：横竖屏切换/窗口缩放后立刻重画
+- 窄屏（< 76 列）自动去掉左侧项目栏，底部键位提示也会缩短；< 24×8 时只提示"终端太小"
+- 画面无变化时不重绘（避免闪烁）；退出时 `tcflush` 丢弃排队的输入，不会把按键漏进 shell
+- **不支持鼠标**：SGR 鼠标上报在手机/远端终端里会疯狂产生事件，退出时残留字节还会被 shell 当成输入（表现为屏幕上出现 `67;85;37M` 之类）。面板只用键盘，方向键和 `j/k` 都行
+
+## 6. 排障
 
 | 现象 | 处理 |
 |---|---|
 | `cannot reach openOwl at …` | openOwl 没在跑，或看日志 `~/Library/Logs/openOwl/openowl.log` 里的 `remote` 行 |
 | 画面不刷新 | 检查 pane 是否还存在（`openowl ls`）；host 端日志有 `client connected`/断开记录 |
 | 尺寸不跟手 | 手机终端要在横竖屏切换后发 `SIGWINCH`（UU 远程的终端若固定 80×24 就不会变） |
+| 面板显示错位/滚屏 | 升级 `openowl`（`./scripts/install-cli.sh`）；老版本按 80×24 假设布局 |
 | 想同时开两个实例调试 | `OPENOWL_CONTROL_SOCKET=/tmp/x.sock` 同时给 app 和 CLI |
 | 键盘某个键不灵 | 键位由手机终端 App 决定；`Ctrl` 类组合建议用 App 的按键条发（`openowl` 只看字节，不做键位映射） |
 
-## 6. 安装 CLI
+## 7. 安装 CLI
 
 ```bash
 ./scripts/install-cli.sh        # 构建 Tools/openowl 并链到 ~/.local/bin/openowl
 ```
 
-## 7. 实现位置
+## 8. 实现位置
 
 | 文件 | 作用 |
 |---|---|

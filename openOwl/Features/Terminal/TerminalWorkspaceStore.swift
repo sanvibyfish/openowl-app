@@ -460,6 +460,12 @@ final class TerminalWorkspaceStore {
     private(set) var activeNamespace: TerminalNamespace?
     private var tabNamespaceMap: [UUID: TerminalNamespace] = [:]
 
+    /// Namespace (project or free terminal) a tab belongs to. Used by the remote
+    /// panel to group sessions the same way the sidebar does.
+    func namespace(forTabID id: UUID) -> TerminalNamespace? {
+        tabNamespaceMap[id]
+    }
+
     /// Backwards-compatible accessor: returns the active project id, or nil when a
     /// free terminal namespace is active.
     var activeProjectID: String? {

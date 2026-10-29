@@ -68,7 +68,8 @@ struct openOwlApp: App {
                     if remoteServer == nil, ghosttyManager.isReady {
                         let server = RemoteControlServer(
                             workspace: workspaceStore,
-                            ghostty: ghosttyManager
+                            ghostty: ghosttyManager,
+                            projects: projectStore
                         )
                         server.start()
                         remoteServer = server

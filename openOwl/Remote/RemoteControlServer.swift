@@ -39,6 +39,7 @@ final class RemoteControlServer {
 
     private weak var workspace: TerminalWorkspaceStore?
     private weak var ghostty: GhosttyAppManager?
+    private weak var projects: ProjectStore?
 
     private var listenFD: Int32 = -1
     private var listenSource: DispatchSourceRead?
@@ -46,9 +47,10 @@ final class RemoteControlServer {
     private var pumpTimer: Timer?
     private var isRunning = false
 
-    init(workspace: TerminalWorkspaceStore, ghostty: GhosttyAppManager) {
+    init(workspace: TerminalWorkspaceStore, ghostty: GhosttyAppManager, projects: ProjectStore) {
         self.workspace = workspace
         self.ghostty = ghostty
+        self.projects = projects
     }
 
     // MARK: - Lifecycle
@@ -56,6 +58,7 @@ final class RemoteControlServer {
     func start() {
         guard !isRunning else { return }
         let path = Self.socketPath
+        AppLogger.log("remote", "start requested path=%@", path)
 
         // A previous instance may have left the socket behind. Only take it over
         // when nothing answers: stealing the socket from a live instance would
@@ -291,6 +294,7 @@ final class RemoteControlServer {
                 "ok": true,
                 "proto": Self.protocolVersion,
                 "app": "openOwl",
+                "host": ProcessInfo.processInfo.hostName,
                 "pid": ProcessInfo.processInfo.processIdentifier
             ], to: client)
 
@@ -438,12 +442,25 @@ final class RemoteControlServer {
     private func sessions() -> [[String: Any]] {
         guard let workspace, let ghostty else { return [] }
         var result: [[String: Any]] = []
-        for tab in workspace.tabs {
+        for (tabIndex, tab) in workspace.tabs.enumerated() {
+            let namespace = workspace.namespace(forTabID: tab.id)
+            let projectName: String
+            switch namespace {
+            case .project(let id):
+                projectName = projects?.projects.first(where: { $0.id == id })?.displayName ?? "Project"
+            case .freeTerminal:
+                projectName = "Terminals"
+            case nil:
+                projectName = "Sessions"
+            }
+
             for paneID in tab.splitTree.allPaneIDs {
                 guard let size = ghostty.remoteSurfaceSize(for: paneID) else { continue }
                 var entry: [String: Any] = [
                     "id": paneID.uuidString,
+                    "project": projectName,
                     "tab": tab.title,
+                    "tabIndex": tabIndex,
                     "cols": size.cols,
                     "rows": size.rows,
                     "active": paneID == workspace.activeFocusedPaneID

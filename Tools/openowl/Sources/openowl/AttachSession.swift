@@ -9,6 +9,9 @@ final class AttachSession {
     private let resizeOnAttach: Bool
 
     private var restoreState: termios?
+    /// Viewport we asked the pty to take. Frames larger than this are the
+    /// pre-resize snapshot and would paint outside the screen.
+    private var viewport = (cols: 0, rows: 0)
     private var pendingPrefix = false
     private var detachRequested = false
     private var receivedFirstFrame = false
@@ -22,6 +25,7 @@ final class AttachSession {
 
     func run() -> Int32 {
         let size = Console.size()
+        viewport = (size.cols, size.rows)
 
         guard client.send([
             "op": "hello"
@@ -37,12 +41,15 @@ final class AttachSession {
         ]) else { return 1 }
 
         restoreState = Console.enableRawMode()
-        Console.write(Console.altScreenEnter + Console.clear + Console.hideCursor)
+        // No autowrap: if the remote viewport and this terminal ever disagree by
+        // a cell, wrapping would scroll the screen instead of overwriting it.
+        Console.write(Console.altScreenEnter + Console.clear + Console.hideCursor + Console.disableAutowrap)
 
         installWindowSignal()
         defer {
-            Console.write(Console.showCursor + Console.altScreenExit)
+            Console.write(Console.enableAutowrap + Console.showCursor + Console.altScreenExit)
             Console.restore(restoreState)
+            tcflush(STDIN_FILENO, TCIFLUSH)
             _ = client.send(["op": "detach"])
         }
 
@@ -100,11 +107,21 @@ final class AttachSession {
     }
 
     private func renderSnapshot(_ vt: String) {
+        // Clamp to the viewport: if the pty hasn't taken our size yet its frames
+        // describe a larger screen, and painting those spills outside the window
+        // (with autowrap off it truncates, but a stale frame still looks garbled).
+        var payload = vt
+        var lines = payload.components(separatedBy: "\n")
+        if lines.count > viewport.rows {
+            lines = Array(lines.prefix(viewport.rows))
+            payload = lines.joined(separator: "\n")
+        }
+
         // The snapshot covers every row (trailing blanks included), so only the
         // first frame needs a full clear; later frames overwrite in place.
         var frame = receivedFirstFrame ? Console.cursorHome : Console.clear
         receivedFirstFrame = true
-        frame += vt
+        frame += payload
         Console.write(frame)
     }
 
