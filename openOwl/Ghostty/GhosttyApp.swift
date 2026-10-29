@@ -532,8 +532,15 @@ final class GhosttyAppManager {
         var lines = raw
             .replacingOccurrences(of: "\r\n", with: "\n")
             .components(separatedBy: "\n")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .map { line -> String in
+                var value = line.replacingOccurrences(of: "\r", with: "")
+                while value.hasSuffix(" ") { value.removeLast() }
+                return value
+            }
+        // Drop only the trailing blank rows the screen always has below the
+        // prompt; interior blanks are part of the layout and must survive.
         while lines.last?.isEmpty == true { lines.removeLast() }
+        while lines.first?.isEmpty == true { lines.removeFirst() }
         return Array(lines.suffix(max(1, lastRows)))
     }
 

@@ -140,6 +140,13 @@ enum Render {
         )
     }
 
+    /// Drops trailing spaces without touching interior whitespace.
+    static func trimmingTrailingSpaces(_ value: String) -> String {
+        var text = value
+        while text.hasSuffix(" ") { text.removeLast() }
+        return text
+    }
+
     /// Terminal cell width of a string (CJK/emoji are double width).
     static func displayWidth(_ value: String) -> Int {
         var width = 0

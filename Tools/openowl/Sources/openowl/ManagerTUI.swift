@@ -338,14 +338,17 @@ final class ManagerTUI {
         let contentInner = sidebarInner > 0 ? width - 3 - sidebarInner : width - 2
         let innerWidth = max(10, width - 2)
         let bodyHeight = max(3, height - 4)
-        previewLines = max(3, bodyHeight / 2)
 
         var out: [String] = []
         out.append(boxTop(width: width, title: "openOwl"))
         out.append("│" + pad("", innerWidth) + "│")
 
-        // Body rows: sidebar | sessions | preview
-        let listHeight = max(2, bodyHeight - previewLines - 2)
+        // Body rows: sidebar | sessions | preview. The list takes only what it
+        // needs so the preview gets the remaining rows instead of a fixed half.
+        let groupRows = sidebarInner > 0 ? 0 : (groups.count * 2)
+        let neededRows = 1 + sessions.count + groupRows
+        let listHeight = min(max(neededRows, 3), max(3, bodyHeight - 6))
+        previewLines = max(3, bodyHeight - listHeight - 2)
         var sidebar: [String] = []
         var content: [String] = []
 
@@ -430,9 +433,9 @@ final class ManagerTUI {
         out.append("├" + String(repeating: "─", count: innerWidth) + "┤")
         out.append("│" + fit(header, width: innerWidth, bold: true) + "│")
 
-        let trimmed = preview
-            .map { Render.plain($0).trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
+        var trimmed = preview.map { Render.trimmingTrailingSpaces(Render.plain($0)) }
+        while trimmed.last?.isEmpty == true { trimmed.removeLast() }
+        while trimmed.first?.isEmpty == true { trimmed.removeFirst() }
         if trimmed.isEmpty {
             for _ in 0..<max(1, previewLines - 1) {
                 out.append("│" + pad("", innerWidth) + "│")
