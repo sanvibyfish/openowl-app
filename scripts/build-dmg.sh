@@ -169,11 +169,35 @@ cat > "$BUILD_DIR/export-options.plist" <<PLIST
 </plist>
 PLIST
 
-run_apple_direct xcodebuild -exportArchive \
-    -archivePath "$ARCHIVE_PATH" \
-    -exportOptionsPlist "$BUILD_DIR/export-options.plist" \
-    -exportPath "$EXPORT_PATH" \
-    | tail -10
+# The export step signs inside Xcode's distribution pipeline, whose codesign
+# occasionally fails to fetch an RFC3161 timestamp ("A timestamp was expected
+# but was not found") even when timestamp.apple.com is reachable from a plain
+# `codesign` call. It is transient: one retry has always cleared it, so retry
+# instead of making a human re-run the whole archive.
+export_attempt=1
+export_max=3
+while true; do
+    if run_apple_direct xcodebuild -exportArchive \
+        -archivePath "$ARCHIVE_PATH" \
+        -exportOptionsPlist "$BUILD_DIR/export-options.plist" \
+        -exportPath "$EXPORT_PATH" \
+        > "$BUILD_DIR/export.log" 2>&1; then
+        tail -10 "$BUILD_DIR/export.log"
+        break
+    fi
+
+    tail -10 "$BUILD_DIR/export.log"
+    if grep -q "A timestamp was expected but was not found" "$BUILD_DIR/export.log" \
+        && [ "$export_attempt" -lt "$export_max" ]; then
+        export_attempt=$((export_attempt + 1))
+        echo ">>> Timestamp fetch failed during export; retry $export_attempt/$export_max..."
+        rm -rf "$EXPORT_PATH"
+        sleep 3
+        continue
+    fi
+    echo "ERROR: export failed (see $BUILD_DIR/export.log)"
+    exit 1
+done
 
 if [ ! -d "$APP_PATH" ]; then
     echo "ERROR: App not found"; ls -la "$EXPORT_PATH/"; exit 1
