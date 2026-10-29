@@ -466,6 +466,51 @@ final class GhosttyAppManager {
         return (vt, cols, rows)
     }
 
+    /// Plain-text tail of the pane's screen (last `rows` rows), for the remote
+    /// manager's live preview. Kept plain instead of VT so a preview box can be
+    /// drawn without running a terminal parser in the client.
+    func remotePreviewText(for paneID: UUID, lastRows: Int) -> [String]? {
+        guard let surface = paneSurfaceMap[paneID] else { return nil }
+        let size = ghostty_surface_size(surface)
+        let cols = Int(size.columns)
+        let rows = Int(size.rows)
+        guard cols > 0, rows > 0 else { return nil }
+
+        // Read the whole screen, then keep the bottom rows that actually have
+        // content. Slicing by row index alone shows blank trailing rows, which
+        // is exactly where the interesting output isn't.
+        var selection = ghostty_selection_s()
+        selection.rectangle = false
+        selection.top_left = ghostty_point_s(
+            tag: GHOSTTY_POINT_SCREEN,
+            coord: GHOSTTY_POINT_COORD_EXACT,
+            x: 0,
+            y: 0
+        )
+        selection.bottom_right = ghostty_point_s(
+            tag: GHOSTTY_POINT_SCREEN,
+            coord: GHOSTTY_POINT_COORD_EXACT,
+            x: UInt32(cols - 1),
+            y: UInt32(rows - 1)
+        )
+
+        var text = ghostty_text_s()
+        guard ghostty_surface_read_text(surface, selection, &text) else { return nil }
+        defer { ghostty_surface_free_text(surface, &text) }
+        guard let pointer = text.text else { return nil }
+
+        let raw = String(
+            decoding: UnsafeRawBufferPointer(start: pointer, count: Int(text.text_len)),
+            as: UTF8.self
+        )
+        var lines = raw
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        while lines.last?.isEmpty == true { lines.removeLast() }
+        return Array(lines.suffix(max(1, lastRows)))
+    }
+
     /// Hand pty size control to a remote client. Returns false when there is no
     /// view to drive (surface not created yet).
     @discardableResult

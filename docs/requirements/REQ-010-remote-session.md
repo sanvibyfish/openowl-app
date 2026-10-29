@@ -363,7 +363,7 @@ htop                      # 颜色 + 连续刷新
 |---|---|---|---|
 | B0 | ✅ **已完成 2026-10-28**：fork 补 `ghostty_surface_format_vt`（VT/ANSI 快照，复用 `ghostty_surface_free_text` 生命周期）；`setup.sh` 支持 `LIBVT=1` 产出并缓存 `ghostty-vt.xcframework`（含 iOS slice）；`SurfaceSizeOwner` 待随 B1 落地 | 1 天 | ✅ 符号已进 `ghostty-internal.a`；libvt xcframework 已缓存 |
 | B1 | ✅ **已完成 2026-10-28**：`RemoteControlServer`（unix socket 0600 + JSON 行协议）、会话列表、快照泵（8fps + 去重）、输入路由（raw / paste）、size ownership | 2–3 天 | ✅ `openowl ls` / `status` 可用；快照含 truecolor + 光标 |
-| B2 | ✅ **已完成**：`openowl` CLI + TUI 管理页（j/k、⏎、n、r、q；非 TTY 自动退化为 `ls`）+ 4 条单测 | 2 天 | ✅ 终端里能看列表、选中、接管 |
+| B2 | ✅ **已完成**：`openowl` 一进去就是**全屏面板**（按 tab 分组 + 选中 pane 的实时预览 + j/k/⏎/n/r/q；非 TTY 自动退化为表格）+ 4 条单测 | 2 天 | ✅ 终端里能看分组、看预览、选中、接管 |
 | B3 | ✅ **已完成**：`openowl attach` 中继（raw 模式、备用屏、首帧清屏、`Ctrl-A d`、SIGWINCH→resize）+ 使用手册 `docs/features/002-remote-sessions.md` + `scripts/install-cli.sh` | 1–2 天 | ✅ 本地 E2E 通过（见下） |
 
 **合计 B ≈ 1 周**（实际 2026-10-28 一天内完成 B0–B3 的本地可用版本）。已通过的本地 E2E：
@@ -463,4 +463,5 @@ htop                      # 颜色 + 连续刷新
 | 2026-10-28 | 评审修订：尺寸模型改为**手机主导（size ownership）**+ 桌面缩放渲染（§6.6）；补中文输入法/硬件键盘/选择复制；远程走 Tailscale、分发走 TestFlight；待决策项转为决策记录；v1 估时 3–3.5 周 |
 | 2026-10-28 | 增加路线 B（§6.12）：**v1 = SSH + `openowl` CLI/TUI**，复用同一桌面侧协议；不写 SSH 服务器、不需要 iOS 客户端；B 约 1 周，A（原生客户端）降为 v2 |
 | 2026-10-28 | 传输层改为**用户已有的 UU 远程「远程终端」**（v1 零传输开发，ssh/mosh 降为备选），并加入上机能力探测与降级策略；B0 完成（`ghostty_surface_format_vt` + `LIBVT=1` 构建 libvt xcframework） |
+| 2026-10-28 | 产品形态修正：`openowl` 默认进入**全屏会话面板**（tab 分组 + 实时预览），子命令降为脚本接口；服务端新增 `preview`（纯文本尾行） |
 | 2026-10-28 | B1–B3 完成并本地 E2E 验证：control socket、快照泵、raw 输入（fork 新增 `ghostty_surface_input_raw`）、size ownership、`openowl` CLI/TUI/attach、使用手册与安装脚本；真机（UU 远程终端）验证待做 |

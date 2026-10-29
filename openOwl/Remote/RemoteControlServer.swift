@@ -308,6 +308,21 @@ final class RemoteControlServer {
         case "new":
             createSession(object, client: client)
 
+        case "preview":
+            guard let paneID = Self.uuid(object["id"]),
+                  let lines = ghostty?.remotePreviewText(
+                    for: paneID,
+                    lastRows: object["rows"] as? Int ?? 12
+                  ) else {
+                send(["ok": false, "error": "no such session"], to: client)
+                return
+            }
+            var payload: [String: Any] = ["ok": true, "lines": lines]
+            if let foreground = ghostty?.foregroundProcessName(for: paneID) {
+                payload["foreground"] = foreground
+            }
+            send(payload, to: client)
+
         case "status":
             send(["ok": true, "summary": sessionSummary()], to: client)
 

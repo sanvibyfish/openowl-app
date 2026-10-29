@@ -5,13 +5,54 @@
 > openOwl 的每个 pane 都可以从任意一个 shell 里接管：看画面、接着敲、断开会话继续跑。
 > 手机端不需要装我们的 App —— 用你已有的远程通道（UU 远程的「远程终端」、或 SSH）就够。
 
-## 1. 能做什么
+## 1. 打开就是面板
 
-- `openowl` —— 管理页：列出所有 pane（标题、cwd、前台进程、运行状态），选中回车接管
-- `openowl attach <id>` —— 把 pane 的画面镜像到你当前的终端，键盘直接送进去；`Ctrl-A d` 离开但会话继续跑
-- `openowl send <id> --enter "..."` —— 不接管，只往某个 pane 里投一段话（适合脚本/定时任务）
-- `openowl new [--cwd DIR] [--cmd CMD]` —— 新建一个 pane（比如在手机上一键开个 `claude`）
-- `openowl ls` / `--json` / `openowl status` —— 给脚本和 tmux status line 用
+拿到一个 shell 后只敲一个词：
+
+```
+$ openowl
+```
+
+```
+  openOwl · 3 sessions · 1 running                                  23:41
+──────────────────────────────────────────────────────────────────────────
+
+  …/workspace/web3/thai-learn-web
+    ● claude      running   ~/Documents/workspace/web3/thai-learn-web
+    ○ shell       idle      ~/Documents/workspace/web3/thai-learn-web
+
+  …/workspace/api
+    ○ shell       idle      ~/Users/sanvi/workspace/api
+──────────────────────────────────────────────────────────────────────────
+  Last login: Thu Oct 29 10:35:37 on ttys003
+  $ echo TUI-PREVIEW-CHECK
+  TUI-PREVIEW-CHECK
+  $
+──────────────────────────────────────────────────────────────────────────
+  j/k move   ⏎ attach   n new   r refresh   q quit
+```
+
+上半屏按**项目 / tab 分组**列出所有 pane（前台进程、运行状态、cwd），下半屏是选中 pane 的**实时预览**（每 0.8 秒刷新）。
+
+| 键 | 作用 |
+|---|---|
+| `j` / `k`、`↑` / `↓` | 移动选择（预览跟着变） |
+| `⏎` | 接管这个 pane，进入全屏；`Ctrl-A d` 回来继续用面板 |
+| `n` | 新建一个 pane（同一项目下） |
+| `r` | 立即刷新 |
+| `q` / `Ctrl-C` | 退出面板（**不会**关掉任何会话） |
+
+接管后就是真正的终端：`vim`/`claude`/构建都按你当前终端的大小重排，键位直接送进 pty。
+
+### 脚本接口（面板里都能做，命令只是给自动化用）
+
+```bash
+openowl attach <id>              # 直接接管，跳过面板
+openowl send <id> --enter "pnpm test"
+openowl ls --json
+openowl new --cwd ~/ws/api --cmd claude
+openowl status
+```
 
 ## 2. 三条接入路径
 

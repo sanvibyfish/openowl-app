@@ -1,23 +1,20 @@
 import Darwin
 import Foundation
 
-/// `openowl` — remote session control for openOwl (REQ-010 route B).
+/// `openowl` — the remote session panel for openOwl (REQ-010 route B).
 ///
-/// Run it from any shell that can reach this Mac (local Terminal, SSH, or the
-/// remote terminal built into UU Remote): pick a pane, continue the work.
+/// Open it from any shell that can reach this Mac: local Terminal, ssh/mosh, or
+/// the remote terminal built into UU Remote. Everything happens on screen.
 let usage = """
-openowl — control openOwl's terminal sessions from any shell
+openowl — 在任意 shell 里接管 openOwl 的会话
 
-USAGE
-  openowl                      interactive manager (j/k, ⏎ attach, n new, q quit)
-  openowl ls [--json]          list sessions
-  openowl attach <id|prefix>   mirror + type into a session (Ctrl-A d detaches)
-  openowl send <id> <text>     paste text into a session (no attach)
-  openowl send <id> --enter <text>   ... and press Return
-  openowl new [--cwd DIR] [--cmd CMD] create a session, print its id
-  openowl status               one-line summary
+  openowl                打开会话面板
+  openowl attach <id>    直接接管一个 pane（面板里按 ⏎ 等价）
 
-IDs may be given as any unambiguous prefix of the session UUID.
+面板里：j/k 或 ↑↓ 移动，⏎ 接管，n 新建，r 刷新，q 退出。
+接管中用 Ctrl-A d 离开，会话继续跑。
+
+脚本/自动化另有：ls [--json]、send、new、status。
 """
 
 func fail(_ message: String) -> Never {
