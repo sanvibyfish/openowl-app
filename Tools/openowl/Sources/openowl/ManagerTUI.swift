@@ -15,6 +15,7 @@ final class ManagerTUI {
         let title: String?
         let cwd: String?
         let foreground: String?
+        let agent: String?
         let status: String
         let cols: Int
         let rows: Int
@@ -258,6 +259,7 @@ final class ManagerTUI {
                 title: entry["title"] as? String,
                 cwd: entry["cwd"] as? String,
                 foreground: entry["foreground"] as? String,
+                agent: entry["agent"] as? String,
                 status: entry["status"] as? String ?? "idle",
                 cols: entry["cols"] as? Int ?? 0,
                 rows: entry["rows"] as? Int ?? 0,
@@ -362,14 +364,45 @@ final class ManagerTUI {
 
         // Session rows for the selected project (fall back to everything).
         let visible = groups.first(where: { $0.name == currentProject })?.sessions ?? sessions
-        content.append(fit(" \(currentProject ?? "sessions")", width: contentInner, bold: true))
-        for session in visible {
-            let rawIndex = sessions.firstIndex(where: { $0.id == session.id }) ?? 0
-            if content.count >= listHeight { break }
-            content.append(sessionRow(session, width: contentInner, highlighted: rawIndex == selected))
+        if sidebarInner == 0 {
+            var chips = ""
+            for group in groups {
+                let selectedChip = group.name == currentProject
+                let label = "\(group.name) \(group.sessions.count)"
+                chips += (chips.isEmpty ? " " : "  ") + (selectedChip ? "[\(label)]" : label)
+            }
+            content.append(fit(chips, width: contentInner, bold: true))
+        } else {
+            content.append(fit(" \(currentProject ?? "sessions")", width: contentInner, bold: true))
         }
-        if visible.isEmpty {
-            content.append(fit("   没有可接管的 pane", width: contentInner, dim: true))
+        if sidebarInner > 0 {
+            // Wide: the sidebar already says which project we are in.
+            for session in visible {
+                let rawIndex = sessions.firstIndex(where: { $0.id == session.id }) ?? 0
+                if content.count >= listHeight { break }
+                content.append(sessionRow(session, width: contentInner, highlighted: rawIndex == selected))
+            }
+            if visible.isEmpty {
+                content.append(fit("   没有可接管的 pane", width: contentInner, dim: true))
+            }
+        } else {
+            // Narrow: no sidebar, so list every pane and separate projects
+            // inline. Hiding other projects' panes here is what made it look
+            // like only the current session existed.
+            var lastProject: String?
+            for (rawIndex, session) in sessions.enumerated() {
+                if content.count >= listHeight { break }
+                if session.project != lastProject {
+                    lastProject = session.project
+                    if content.count > 1 { content.append(fit("", width: contentInner)) }
+                    content.append(fit(" \(session.project)", width: contentInner, dim: true))
+                    if content.count >= listHeight { break }
+                }
+                content.append(sessionRow(session, width: contentInner, highlighted: rawIndex == selected))
+            }
+            if sessions.isEmpty {
+                content.append(fit("   没有可接管的 pane", width: contentInner, dim: true))
+            }
         }
 
         let bodyRows = max(sidebar.count, content.count, listHeight)
@@ -388,7 +421,11 @@ final class ManagerTUI {
         var header = " 预览"
         if let session {
             header += "   \(session.cols)×\(session.rows)"
-            if let foreground = session.foreground { header += "   \(foreground)" }
+            if let agent = session.agent {
+                header += "   \(agent)"
+            } else if let foreground = session.foreground {
+                header += "   \(foreground)"
+            }
         }
         out.append("├" + String(repeating: "─", count: innerWidth) + "┤")
         out.append("│" + fit(header, width: innerWidth, bold: true) + "│")
@@ -443,7 +480,7 @@ final class ManagerTUI {
 
     private func sessionRow(_ session: Session, width: Int, highlighted: Bool) -> String {
         let badge = session.status == "running" ? "●" : "○"
-        let name = session.foreground ?? "shell"
+        let name = session.agent ?? session.foreground ?? "shell"
         var text = " \(badge) \(Render.pad(name, 10))"
         let cwd = (session.cwd ?? "").replacingOccurrences(of: NSHomeDirectory(), with: "~")
         if !cwd.isEmpty { text += " " + cwd }

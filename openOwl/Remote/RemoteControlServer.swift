@@ -465,14 +465,15 @@ final class RemoteControlServer {
                     "rows": size.rows,
                     "active": paneID == workspace.activeFocusedPaneID
                 ]
-                if let title = workspace.paneTitles[paneID] { entry["title"] = title }
+                let title = workspace.paneTitles[paneID]
+                if let title { entry["title"] = title }
                 if let pwd = workspace.panePwds[paneID] { entry["cwd"] = pwd }
-                if let foreground = ghostty.foregroundProcessName(for: paneID) {
-                    entry["foreground"] = foreground
-                    entry["status"] = "running"
-                } else {
-                    entry["status"] = "idle"
+                let foreground = ghostty.foregroundProcessName(for: paneID)
+                if let foreground { entry["foreground"] = foreground }
+                if let agent = Self.agentName(title: title, foreground: foreground) {
+                    entry["agent"] = agent
                 }
+                entry["status"] = foreground == nil ? "idle" : "running"
                 result.append(entry)
             }
         }
@@ -525,6 +526,26 @@ final class RemoteControlServer {
     }
 
     // MARK: - Helpers
+
+    /// Which coding agent a pane is running, inferred from its title. Agents all
+    /// show up as `node`/`bun` in the foreground pid, which is useless in a list.
+    static func agentName(title: String?, foreground: String?) -> String? {
+        let candidates = [title ?? "", foreground ?? ""].joined(separator: " ").lowercased()
+        let markers: [(String, String)] = [
+            ("claude", "claude"),
+            ("\u{3C0}", "pi"),
+            (" pi ", "pi"),
+            ("codex", "codex"),
+            ("opencode", "opencode"),
+            ("cursor", "cursor"),
+            ("aider", "aider"),
+            ("gemini", "gemini")
+        ]
+        for (marker, name) in markers where candidates.contains(marker) {
+            return name
+        }
+        return nil
+    }
 
     private static func uuid(_ value: Any?) -> UUID? {
         guard let string = value as? String else { return nil }

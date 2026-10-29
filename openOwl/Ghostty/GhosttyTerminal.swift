@@ -131,6 +131,9 @@ class TerminalNSView: NSView, NSMenuItemValidation {
     /// bounds; `syncSurfaceSize` stops fighting so the pty stays at the remote
     /// viewport until ownership is released.
     private var remoteSizeOwner: (cols: Int, rows: Int)?
+    /// Small "remote attached" badge shown while a remote client owns the size,
+    /// so the shrunken/scaled view reads as intentional instead of broken.
+    private var remoteBadge: NSTextField?
 
     /// Give size control to a remote client and resize the pty to its viewport.
     @discardableResult
@@ -140,6 +143,7 @@ class TerminalNSView: NSView, NSMenuItemValidation {
         resizeDebounceWork?.cancel()
         resizeDebounceWork = nil
         applySurfaceSize(cols: cols, rows: rows)
+        showRemoteBadge(cols: cols, rows: rows)
         AppLogger.log("remote", "pane=%@ size owner=remote %dx%d", paneID.uuidString.prefix(8) as CVarArg, cols, rows)
         return true
     }
@@ -148,6 +152,8 @@ class TerminalNSView: NSView, NSMenuItemValidation {
     func endRemoteSizeOwnership() {
         guard remoteSizeOwner != nil else { return }
         remoteSizeOwner = nil
+        resetRemoteScale()
+        hideRemoteBadge()
         AppLogger.log("remote", "pane=%@ size owner=desktop", paneID.uuidString.prefix(8) as CVarArg)
         syncSurfaceSize(reason: "remote-detached", force: true)
     }
@@ -166,7 +172,63 @@ class TerminalNSView: NSView, NSMenuItemValidation {
         let height = UInt32(rows) * cellHeight
         lastSyncedBackingSize = CGSize(width: CGFloat(width), height: CGFloat(height))
         ghostty_surface_set_size(surface, width, height)
+        applyRemoteScale(width: CGFloat(width), height: CGFloat(height))
         needsDisplay = true
+    }
+
+    private func showRemoteBadge(cols: Int, rows: Int) {
+        hideRemoteBadge()
+        let label = NSTextField(labelWithString: "远程接管中 \(cols)×\(rows) · 点一下收回")
+        label.font = .systemFont(ofSize: 10, weight: .medium)
+        label.textColor = .secondaryLabelColor
+        label.drawsBackground = true
+        label.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.85)
+        label.alignment = .center
+        label.sizeToFit()
+        label.frame.size.width += 12
+        label.frame.size.height += 6
+        label.frame.origin = CGPoint(
+            x: max(8, bounds.width - label.frame.width - 8),
+            y: max(8, bounds.height - label.frame.height - 8)
+        )
+        label.wantsLayer = true
+        label.layer?.cornerRadius = 4
+        label.autoresizingMask = [.minXMargin, .minYMargin]
+        addSubview(label)
+        remoteBadge = label
+    }
+
+    private func hideRemoteBadge() {
+        remoteBadge?.removeFromSuperview()
+        remoteBadge = nil
+    }
+
+    /// Scale the remote-sized surface up to fill the local pane while a remote
+    /// client owns the size. Without this the desktop pane shows a narrow
+    /// terminal glued to one side, which reads as "the screen is broken".
+    private func applyRemoteScale(width: CGFloat, height: CGFloat) {
+        guard let layer, width > 0, height > 0 else { return }
+        let scaleFactor = window?.backingScaleFactor ?? 2
+        let pointWidth = width / scaleFactor
+        let pointHeight = height / scaleFactor
+        guard pointWidth > 0, pointHeight > 0,
+              bounds.width > 0, bounds.height > 0 else { return }
+
+        let factor = min(bounds.width / pointWidth, bounds.height / pointHeight)
+        guard factor > 0 else { return }
+
+        // Anchor top-left so the scaled terminal grows from the pane's corner
+        // instead of drifting out of view.
+        layer.anchorPoint = CGPoint(x: 0, y: 1)
+        layer.position = CGPoint(x: 0, y: bounds.height)
+        layer.transform = CATransform3DMakeScale(factor, factor, 1)
+    }
+
+    private func resetRemoteScale() {
+        guard let layer else { return }
+        layer.transform = CATransform3DIdentity
+        layer.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+        layer.position = CGPoint(x: bounds.midX, y: bounds.midY)
     }
 
     /// Track `NSWindow.didChangeOcclusionStateNotification` for the current window.
@@ -479,6 +541,11 @@ class TerminalNSView: NSView, NSMenuItemValidation {
     override var acceptsFirstResponder: Bool { true }
 
     override func becomeFirstResponder() -> Bool {
+        // Clicking into the pane means the person at the desk is working again;
+        // reclaim the pty size from any remote client that is still attached.
+        if remoteSizeOwner != nil {
+            appManager?.endRemoteSize(paneID: paneID)
+        }
         if let surface {
             ghostty_surface_set_focus(surface, true)
             appManager?.activeSurface = surface
