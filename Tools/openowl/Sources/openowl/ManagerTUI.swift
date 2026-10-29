@@ -122,7 +122,7 @@ enum ManagerTUI {
                 // Hand the terminal to the session, then come back here.
                 Console.write(Console.showCursor + Console.altScreenExit)
                 Console.restore(restoreState)
-                if let client = ControlClient() {
+                if let client = try? ControlClient() {
                     _ = AttachSession(client: client, paneID: id, resize: true).run()
                 }
                 _ = Console.enableRawMode()
@@ -165,7 +165,16 @@ enum ManagerTUI {
 
         if sessions.isEmpty {
             lines.append("")
-            lines.append("  " + Console.dim("no sessions — press n to start one"))
+            if let problem = connectionProblem {
+                lines.append("  " + Console.color(31, "连不上 openOwl"))
+                for line in problem.components(separatedBy: "\n") {
+                    lines.append("  " + Console.dim(line))
+                }
+                lines.append("")
+                lines.append("  " + Console.dim("修好后按 r 重试"))
+            } else {
+                lines.append("  " + Console.dim("no sessions — press n to start one"))
+            }
         } else {
             var currentTab: String?
             for (index, session) in sessions.enumerated() {
@@ -228,17 +237,31 @@ enum ManagerTUI {
 
     // MARK: - Server calls
 
+    /// Last connection problem, surfaced in the panel so an empty list is never
+    /// mistaken for "no sessions".
+    private(set) static var connectionProblem: String?
+
     static func fetchSessions() -> [[String: Any]] {
-        guard let client = ControlClient(),
-              let reply = client.request(["op": "list"]),
-              let sessions = reply["sessions"] as? [[String: Any]] else {
+        do {
+            let client = try ControlClient()
+            guard let reply = client.request(["op": "list"]),
+                  let sessions = reply["sessions"] as? [[String: Any]] else {
+                connectionProblem = "openOwl did not answer the session list request"
+                return []
+            }
+            connectionProblem = nil
+            return sessions
+        } catch let error as ControlError {
+            connectionProblem = error.description + "\n  → " + error.hint
+            return []
+        } catch {
+            connectionProblem = "cannot reach openOwl: \(error)"
             return []
         }
-        return sessions
     }
 
     private static func fetchPreview(id: String, rows: Int) -> [String] {
-        guard let client = ControlClient(),
+        guard let client = try? ControlClient(),
               let reply = client.request(["op": "preview", "id": id, "rows": rows]),
               let lines = reply["lines"] as? [String] else {
             return []
@@ -247,7 +270,7 @@ enum ManagerTUI {
     }
 
     private static func createSession() -> String {
-        guard let client = ControlClient(),
+        guard let client = try? ControlClient(),
               let reply = client.request(["op": "new"]),
               reply["ok"] as? Bool == true else {
             return "could not start a session"

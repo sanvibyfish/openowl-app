@@ -6,6 +6,38 @@ import Foundation
 /// The socket is a unix domain socket in Application Support, 0600, so "auth" is
 /// simply "you are this user". Everything is blocking except where a caller asks
 /// for non-blocking mode (attach polls its fds itself).
+enum ControlError: Error, CustomStringConvertible {
+    /// The socket file does not exist: openOwl has never run with remote support.
+    case noSocket(path: String)
+    /// The file exists but nothing is listening: leftover from a dead process.
+    case staleSocket(path: String)
+    /// Anything else (permissions, EMFILE, ...).
+    case failed(path: String, errno: Int32)
+
+    var description: String {
+        switch self {
+        case .noSocket(let path):
+            return "control socket not found at \(path)"
+        case .staleSocket(let path):
+            return "socket exists but nothing is listening at \(path) — openOwl is not running (or it is an older build without the remote panel)"
+        case .failed(let path, let code):
+            return "cannot connect to \(path) (errno \(code): \(String(cString: strerror(code))))"
+        }
+    }
+
+    /// One-line hint shown next to the error.
+    var hint: String {
+        switch self {
+        case .noSocket:
+            return "启动包含远程面板的 openOwl（1.1.9 及以上）后再试"
+        case .staleSocket:
+            return "socket 是上次进程残留的；启动新版 openOwl 后它会被接管"
+        case .failed:
+            return "检查 openOwl 是否在运行，以及 socket 权限"
+        }
+    }
+}
+
 final class ControlClient {
     static var defaultSocketPath: String {
         if let override = ProcessInfo.processInfo.environment["OPENOWL_CONTROL_SOCKET"],
@@ -24,16 +56,21 @@ final class ControlClient {
     let fd: Int32
     private var pending = Data()
 
-    init?(path: String = ControlClient.defaultSocketPath) {
+    init(path: String = ControlClient.defaultSocketPath) throws {
+        // Distinguish "never existed" from "left behind", because the fixes differ.
+        guard FileManager.default.fileExists(atPath: path) else {
+            throw ControlError.noSocket(path: path)
+        }
+
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard fd >= 0 else { return nil }
+        guard fd >= 0 else { throw ControlError.failed(path: path, errno: errno) }
 
         var addr = sockaddr_un()
         addr.sun_family = sa_family_t(AF_UNIX)
         let pathBytes = Array(path.utf8)
         guard pathBytes.count < MemoryLayout.size(ofValue: addr.sun_path) else {
             close(fd)
-            return nil
+            throw ControlError.failed(path: path, errno: ENAMETOOLONG)
         }
         withUnsafeMutableBytes(of: &addr.sun_path) { raw in
             raw.copyBytes(from: pathBytes)
@@ -45,8 +82,12 @@ final class ControlClient {
             }
         }
         guard result == 0 else {
+            let code = errno
             close(fd)
-            return nil
+            if code == ECONNREFUSED || code == ENOENT {
+                throw ControlError.staleSocket(path: path)
+            }
+            throw ControlError.failed(path: path, errno: code)
         }
         self.fd = fd
     }

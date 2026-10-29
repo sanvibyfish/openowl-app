@@ -23,10 +23,13 @@ func fail(_ message: String) -> Never {
 }
 
 func connect() -> ControlClient {
-    guard let client = ControlClient() else {
-        fail("cannot reach openOwl at \(ControlClient.defaultSocketPath) — is openOwl running?")
+    do {
+        return try ControlClient()
+    } catch let error as ControlError {
+        fail(error.description + "\n  → " + error.hint)
+    } catch {
+        fail("cannot reach openOwl: \(error)")
     }
-    return client
 }
 
 func resolve(paneID raw: String, in sessions: [[String: Any]]) -> String? {

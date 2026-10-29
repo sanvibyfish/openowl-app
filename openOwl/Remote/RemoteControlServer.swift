@@ -57,7 +57,13 @@ final class RemoteControlServer {
         guard !isRunning else { return }
         let path = Self.socketPath
 
-        // A previous instance may have left the socket behind.
+        // A previous instance may have left the socket behind. Only take it over
+        // when nothing answers: stealing the socket from a live instance would
+        // silently break its clients.
+        if isSocketServing(path: path) {
+            AppLogger.log("remote", "another openOwl instance owns %@; not starting", path)
+            return
+        }
         unlink(path)
 
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
@@ -113,6 +119,28 @@ final class RemoteControlServer {
 
         isRunning = true
         AppLogger.log("remote", "control socket ready at %@", path)
+    }
+
+    /// True when a unix socket at `path` accepts connections.
+    private func isSocketServing(path: String) -> Bool {
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+
+        var addr = sockaddr_un()
+        addr.sun_family = sa_family_t(AF_UNIX)
+        let pathBytes = Array(path.utf8)
+        guard pathBytes.count < MemoryLayout.size(ofValue: addr.sun_path) else { return false }
+        withUnsafeMutableBytes(of: &addr.sun_path) { raw in
+            raw.copyBytes(from: pathBytes)
+        }
+
+        let result = withUnsafePointer(to: &addr) { pointer -> Int32 in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockaddrPointer in
+                connect(fd, sockaddrPointer, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
+        }
+        return result == 0
     }
 
     func stop() {
