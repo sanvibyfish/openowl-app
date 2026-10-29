@@ -417,8 +417,34 @@ final class GhosttyAppManager {
     /// Resolves a foreground pid to the name the status bar shows, treating a
     /// bare shell as "nothing running".
     static func displayName(forForegroundPID pid: pid_t) -> String? {
-        guard let name = processName(pid: pid) else { return nil }
-        return idleShellNames.contains(name) ? nil : name
+        guard let path = executablePath(pid: pid) else { return nil }
+        let name = (path as NSString).lastPathComponent
+        guard !name.isEmpty, !idleShellNames.contains(name) else { return nil }
+
+        // Agents installed under their own version directories report names like
+        // "2.1.312" (Claude Code) or "node" (pi); prefer the agent behind it.
+        if let agent = agentName(forExecutablePath: path) { return agent }
+        return name
+    }
+
+    /// Which coding agent an executable path belongs to, when it is one.
+    static func agentName(forExecutablePath path: String) -> String? {
+        let lower = path.lowercased()
+        let markers: [(String, String)] = [
+            ("/.claude/", "claude"),
+            ("/claude/", "claude"),
+            ("/.codex/", "codex"),
+            ("/codex/", "codex"),
+            ("/.pi/", "pi"),
+            ("/opencode/", "opencode"),
+            ("/cursor-agent/", "cursor"),
+            ("/aider/", "aider"),
+            ("/gemini-cli/", "gemini")
+        ]
+        for (marker, name) in markers where lower.contains(marker) {
+            return name
+        }
+        return nil
     }
 
     // MARK: - Remote Sessions (REQ-010)
@@ -531,13 +557,12 @@ final class GhosttyAppManager {
         }
     }
 
-    private static func processName(pid: pid_t) -> String? {
+    private static func executablePath(pid: pid_t) -> String? {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
         guard length > 0 else { return nil }
         let path = String(cString: buffer)
-        let name = (path as NSString).lastPathComponent
-        return name.isEmpty ? nil : name
+        return path.isEmpty ? nil : path
     }
 
     private func handleAction(target: ghostty_target_s, action: ghostty_action_s) -> Bool {
