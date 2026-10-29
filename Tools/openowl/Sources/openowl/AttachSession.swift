@@ -15,6 +15,7 @@ final class AttachSession {
     private var pendingPrefix = false
     private var detachRequested = false
     private var receivedFirstFrame = false
+    private var syncedCount = 0
     private static var windowChanged = false
 
     init(client: ControlClient, paneID: String, resize: Bool) {
@@ -51,6 +52,7 @@ final class AttachSession {
             Console.restore(restoreState)
             tcflush(STDIN_FILENO, TCIFLUSH)
             _ = client.send(["op": "detach"])
+            Console.write("已离开会话（它还在后台运行；重新 openowl 回车即可回到这里）\n")
         }
 
         client.setNonBlocking()
@@ -58,6 +60,12 @@ final class AttachSession {
         if client.readMessage()?.isEmpty == false {
             // attach reply consumed
         }
+
+        // Make the takeover discoverable: title carries the detach key, and a
+        // short toast says what just happened.
+        Console.write("\u{1B}]0;openOwl 接管中 · Ctrl-A d 离开\u{7}")
+        showToast("已接管 · Ctrl-A d 离开（Ctrl-A ? 帮助）")
+        _ = client.send(["op": "sync"])
 
         while !detachRequested {
             if Self.windowChanged {
@@ -81,6 +89,13 @@ final class AttachSession {
                 for message in client.drainMessages() {
                     handle(message)
                 }
+            }
+
+            // If nothing usable has arrived yet (idle pane right after attach),
+            // poke the server a few times instead of staring at a blank screen.
+            if !receivedFirstFrame, syncedCount < 8 {
+                syncedCount += 1
+                _ = client.send(["op": "sync"])
             }
 
             if fds[0].revents & Int16(POLLIN) != 0 {
@@ -113,9 +128,18 @@ final class AttachSession {
         var payload = vt
         var lines = payload.components(separatedBy: "\n")
         if lines.count > viewport.rows {
-            lines = Array(lines.prefix(viewport.rows))
+            // Pre-resize frames describe the old, taller screen. Keep the bottom
+            // rows: the top of an idle shell is blank history, the prompt is at
+            // the bottom.
+            lines = Array(lines.suffix(viewport.rows))
             payload = lines.joined(separator: "\n")
         }
+        // Only treat a frame as "usable" once it has real text in it.
+        let visible = payload
+            .components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .contains { !$0.isEmpty }
+        if !visible, !receivedFirstFrame { return }
 
         // The snapshot covers every row (trailing blanks included), so only the
         // first frame needs a full clear; later frames overwrite in place.
@@ -131,9 +155,12 @@ final class AttachSession {
             if pendingPrefix {
                 pendingPrefix = false
                 switch byte {
-                case UInt8(ascii: "d"):
+                case UInt8(ascii: "d"), UInt8(ascii: "q"):
                     detachRequested = true
                     return
+                case UInt8(ascii: "?"):
+                    showToast("Ctrl-A d / Ctrl-A q 离开 · Ctrl-A Ctrl-A 发送字面 Ctrl-A")
+                    continue
                 case 0x01:
                     payload.append(0x01)
                 default:
@@ -154,6 +181,11 @@ final class AttachSession {
             "op": "input",
             "data": Data(payload).base64EncodedString()
         ])
+    }
+
+    /// Transient banner drawn over the first row; the next full frame clears it.
+    private func showToast(_ text: String) {
+        Console.write(Console.cursorHome + "\u{1B}[7m " + text + " \u{1B}[0m")
     }
 
     private func installWindowSignal() {

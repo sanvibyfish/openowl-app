@@ -44,6 +44,17 @@ $ openowl
 
 接管后就是真正的终端：`vim`/`claude`/构建都按你当前终端的大小重排，键位直接送进 pty。
 
+**怎么退出接管**（面板本身按 `q`）：
+
+| 按键 | 作用 |
+|---|---|
+| `Ctrl-A` 然后 `d` | 离开接管，**会话继续在后台跑**（最常用） |
+| `Ctrl-A` 然后 `q` | 同上，别名 |
+| `Ctrl-A` 然后 `Ctrl-A` | 发送一个字面 `Ctrl-A` 给会话 |
+| `Ctrl-A` 然后 `?` | 在屏幕上闪一下这份提示 |
+
+进入时终端标题会变成 `openOwl 接管中 · Ctrl-A d 离开`，屏幕上也会闪一行提示；离开时会打印"已离开会话（它还在后台运行）"。所以**不要**用 `exit` 或 `Ctrl-C` 想退出——那些是发给会话本身的。
+
 ### 脚本接口（面板里都能做，命令只是给自动化用）
 
 ```bash
@@ -127,6 +138,7 @@ openowl attach 5F2236AE     # id 前缀够区分就行
 |---|---|
 | `cannot reach openOwl at …` | openOwl 没在跑，或看日志 `~/Library/Logs/openOwl/openowl.log` 里的 `remote` 行 |
 | 画面不刷新 | 检查 pane 是否还存在（`openowl ls`）；host 端日志有 `client connected`/断开记录 |
+| 进去是空白/卡在顶部 | 已修：接管时会连续请求几帧、取屏幕**底部**若干行（提示符在那），并重设一次 pty 尺寸；若仍空白，按 `Ctrl-A ?` 看一眼提示，再 `Ctrl-A d` 退出重进 |
 | 尺寸不跟手 | 手机终端要在横竖屏切换后发 `SIGWINCH`（UU 远程的终端若固定 80×24 就不会变） |
 | 面板显示错位/滚屏 | 升级 `openowl`（`./scripts/install-cli.sh`）；老版本按 80×24 假设布局 |
 | 想同时开两个实例调试 | `OPENOWL_CONTROL_SOCKET=/tmp/x.sock` 同时给 app 和 CLI |

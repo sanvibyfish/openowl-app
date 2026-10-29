@@ -355,6 +355,14 @@ final class RemoteControlServer {
             }
             send(payload, to: client)
 
+        case "sync":
+            guard let paneID = client.paneID else {
+                send(["ok": false, "error": "not attached"], to: client)
+                return
+            }
+            pushSnapshot(for: paneID, to: client, force: true)
+            sendMeta(for: paneID, to: client)
+
         case "status":
             send(["ok": true, "summary": sessionSummary()], to: client)
 
@@ -384,6 +392,14 @@ final class RemoteControlServer {
         send(["ok": true, "proto": Self.protocolVersion], to: client)
         sendMeta(for: paneID, to: client)
         pushSnapshot(for: paneID, to: client, force: true)
+
+        // The pty reflows a moment after the resize; without this second frame a
+        // client can be left looking at the pre-resize (possibly blank) screen
+        // until a program happens to emit output.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self, weak client] in
+            guard let self, let client, client.paneID == paneID else { return }
+            self.pushSnapshot(for: paneID, to: client, force: true)
+        }
         _ = surface
     }
 
