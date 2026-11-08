@@ -2,7 +2,8 @@ import Darwin
 import Foundation
 
 /// Attach a pane: mirror its VT snapshots into this terminal and forward the
-/// user's keystrokes back. Ctrl-A d detaches, leaving the session running.
+/// user's keystrokes back. Ctrl-A d detaches, leaving the session running;
+/// Ctrl-A s detaches too and asks the caller for the session panel.
 final class AttachSession {
     private let client: ControlClient
     private let paneID: String
@@ -14,6 +15,8 @@ final class AttachSession {
     private var viewport = (cols: 0, rows: 0)
     private var pendingPrefix = false
     private var detachRequested = false
+    /// Set by Ctrl-A s: the caller should show the panel instead of exiting.
+    private(set) var switchRequested = false
     private var receivedFirstFrame = false
     private var syncedCount = 0
     private static var windowChanged = false
@@ -52,7 +55,7 @@ final class AttachSession {
             Console.restore(restoreState)
             tcflush(STDIN_FILENO, TCIFLUSH)
             _ = client.send(["op": "detach"])
-            Console.write("已离开会话（它还在后台运行；重新 openowl 回车即可回到这里）\n")
+            Console.write("已离开会话（它还在后台运行；openowl panel 里选中它回车即可回到这里）\n")
         }
 
         client.setNonBlocking()
@@ -63,8 +66,8 @@ final class AttachSession {
 
         // Make the takeover discoverable: title carries the detach key, and a
         // short toast says what just happened.
-        Console.write("\u{1B}]0;openOwl 接管中 · Ctrl-A d 离开\u{7}")
-        showToast("已接管 · Ctrl-A d 离开（Ctrl-A ? 帮助）")
+        Console.write("\u{1B}]0;openOwl 接管中 · Ctrl-A s 切换会话 · Ctrl-A d 离开\u{7}")
+        showToast("已接管 · Ctrl-A s 切换会话 · Ctrl-A d 离开（Ctrl-A ? 帮助）")
         _ = client.send(["op": "sync"])
 
         while !detachRequested {
@@ -158,8 +161,12 @@ final class AttachSession {
                 case UInt8(ascii: "d"), UInt8(ascii: "q"):
                     detachRequested = true
                     return
+                case UInt8(ascii: "s"):
+                    switchRequested = true
+                    detachRequested = true
+                    return
                 case UInt8(ascii: "?"):
-                    showToast("Ctrl-A d / Ctrl-A q 离开 · Ctrl-A Ctrl-A 发送字面 Ctrl-A")
+                    showToast("Ctrl-A s 切换会话 · Ctrl-A d / Ctrl-A q 离开 · Ctrl-A Ctrl-A 发送字面 Ctrl-A")
                     continue
                 case 0x01:
                     payload.append(0x01)

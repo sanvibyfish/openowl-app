@@ -308,7 +308,8 @@ htop                      # 颜色 + 连续刷新
 
 | 命令 | 作用 |
 |---|---|
-| `openowl` | 进入 TUI 管理页（默认） |
+| `openowl` | 直接接管桌面当前聚焦的 pane（列表里 `active` 的那个）；没有聚焦的 pane 才进入 TUI 管理页 |
+| `openowl panel` | 直接进入 TUI 管理页 |
 | `openowl ls` | 项目 / pane 列表（`--json` 供脚本用） |
 | `openowl attach <name\|id>` | 接管某个 pane（tab 补全可用） |
 | `openowl send <pane> <text>` | 投递文本（等价粘贴，走 paste 保护） |
@@ -317,6 +318,7 @@ htop                      # 颜色 + 连续刷新
 
 **TUI 管理页**
 
+- 入口：`openowl panel`，或接管中按 `Ctrl-A s`（切换会话）；`openowl` 只在桌面没有聚焦 pane 时才落到这里
 - 两级：项目列表（侧边栏语义）→ pane 列表（标题 · cwd · 前台进程 · 状态徽标）
 - 键位：`j/k` 移动、`⏎` 接管、`n` 新建、`r` 重命名、`o` 打开项目、`q` 退出、`?` 帮助
 - 实现：Swift + ANSI 直绘（不引 ncurses），单文件 ~500 行；尺寸变化靠 `SIGWINCH`
@@ -327,7 +329,8 @@ htop                      # 颜色 + 连续刷新
 - 每帧：`\e[H\e[2J` + 服务端下发的 VT 快照（8fps 节流，见 §6.4）；无变化帧不重绘
 - 键输入：**原始字节直送 PTY**（`input_raw`），Ctrl-C/D/Z 由内核行规程处理；粘贴走 `paste_text`（过 paste 保护）
 - 尺寸：客户端 `SIGWINCH` → `resize {cols, rows}`；这就是 §6.6 的 size ownership，只是 owner 换成 SSH 客户端
-- 分离：`Ctrl-A d` 断开但会话继续（等价 tmux detach）；`Ctrl-A Ctrl-A` 发字面 `Ctrl-A`
+- 分离：`Ctrl-A d` 断开但会话继续（等价 tmux detach），退出 CLI；从面板接管的回到面板
+- 切换：`Ctrl-A s` 断开并打开面板，选另一个 pane 接管；`Ctrl-A Ctrl-A` 发字面 `Ctrl-A`
 
 **为什么这条路便宜**
 
@@ -447,6 +450,13 @@ htop                      # 颜色 + 连续刷新
 | 13 | v1 传输层 | **用 UU 远程的「远程终端」**（用户已有），不自己写 SSH/中继；macOS 远程登录 + mosh 作为备选 |
 | 14 | 终端能力探测 | 运行时探测（`tput`/alt-screen/尺寸变化），自动选择全屏 TUI 或降级行模式，不要求用户配置 |
 
+**进入方式（2026-10-30 用户确认）**
+
+| # | 决策 | 结论 |
+|---|---|---|
+| 15 | `openowl` 默认行为 | SSH 进来直接接入桌面当前 pane，跟在电脑前一样继续用；面板改为 `Ctrl-A s` / `openowl panel` |
+| 16 | 原生客户端 | 原生 iOS 客户端（路线 A）暂缓，先走 SSH |
+
 ## 11. 相关文档与参考
 
 - `docs/features/001-libghostty-integration.md`（引擎版本、API 差异、occlusion/paste/clipboard 现状）
@@ -465,3 +475,4 @@ htop                      # 颜色 + 连续刷新
 | 2026-10-28 | 传输层改为**用户已有的 UU 远程「远程终端」**（v1 零传输开发，ssh/mosh 降为备选），并加入上机能力探测与降级策略；B0 完成（`ghostty_surface_format_vt` + `LIBVT=1` 构建 libvt xcframework） |
 | 2026-10-28 | 产品形态修正：`openowl` 默认进入**全屏会话面板**（tab 分组 + 实时预览），子命令降为脚本接口；服务端新增 `preview`（纯文本尾行） |
 | 2026-10-28 | B1–B3 完成并本地 E2E 验证：control socket、快照泵、raw 输入（fork 新增 `ghostty_surface_input_raw`）、size ownership、`openowl` CLI/TUI/attach、使用手册与安装脚本；真机（UU 远程终端）验证待做 |
+| 2026-10-30 | `openowl` 默认改为**直接接管桌面当前聚焦的 pane**（无聚焦才开面板）；接管中新增 `Ctrl-A s` 切换会话（打开面板）；`openowl panel` 直接开面板；路线 A 暂缓（决策 15、16） |

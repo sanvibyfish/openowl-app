@@ -12,6 +12,12 @@ enum SessionQuery {
         return sessions
     }
 
+    /// The pane focused on the desktop right now (`"active"` in the list), which
+    /// a bare `openowl` attaches straight away. nil means: show the panel.
+    static func activePaneID(in sessions: [[String: Any]]) -> String? {
+        sessions.first { $0["active"] as? Bool == true }?["id"] as? String
+    }
+
     static func printTable(_ sessions: [[String: Any]]) {
         guard !sessions.isEmpty else {
             print("no sessions — open a project in openOwl first")

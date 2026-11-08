@@ -5,13 +5,17 @@
 > openOwl 的每个 pane 都可以从任意一个 shell 里接管：看画面、接着敲、断开会话继续跑。
 > 手机端不需要装我们的 App —— 用你已有的远程通道（UU 远程的「远程终端」、或 SSH）就够。
 
-## 1. 打开就是面板
+## 1. 打开就接着用
 
 拿到一个 shell 后只敲一个词：
 
 ```
 $ openowl
 ```
+
+它会**直接接管桌面上当前聚焦的 pane**——跟坐在电脑前一样接着用。桌面上没有聚焦的 pane 时才打开会话面板。
+
+想换一个 pane：接管中按 `Ctrl-A s`（切换会话）打开面板，选中后 `⏎`。也可以 `openowl panel` 直接开面板：
 
 ```
   openOwl · 3 sessions · 1 running                                  23:41
@@ -37,28 +41,30 @@ $ openowl
 | 键 | 作用 |
 |---|---|
 | `j` / `k`、`↑` / `↓` | 移动选择（预览跟着变） |
-| `⏎` | 接管这个 pane，进入全屏；`Ctrl-A d` 回来继续用面板 |
+| `⏎` | 接管这个 pane，进入全屏；`Ctrl-A d` / `Ctrl-A s` 回到面板 |
 | `n` | 新建一个 pane（同一项目下） |
 | `r` | 立即刷新 |
-| `q` / `Ctrl-C` | 退出面板（**不会**关掉任何会话） |
+| `q` / `Ctrl-C` | 退出 `openowl`（**不会**关掉任何会话） |
 
 接管后就是真正的终端：`vim`/`claude`/构建都按你当前终端的大小重排，键位直接送进 pty。
 
-**怎么退出接管**（面板本身按 `q`）：
+**接管中的按键**（面板本身按 `q` 退出）：
 
 | 按键 | 作用 |
 |---|---|
-| `Ctrl-A` 然后 `d` | 离开接管，**会话继续在后台跑**（最常用） |
+| `Ctrl-A` 然后 `s` | 切换会话：离开这个 pane，打开面板选别的 |
+| `Ctrl-A` 然后 `d` | 离开接管，**会话继续在后台跑**；从面板接管的回到面板，否则退出 `openowl` |
 | `Ctrl-A` 然后 `q` | 同上，别名 |
 | `Ctrl-A` 然后 `Ctrl-A` | 发送一个字面 `Ctrl-A` 给会话 |
 | `Ctrl-A` 然后 `?` | 在屏幕上闪一下这份提示 |
 
-进入时终端标题会变成 `openOwl 接管中 · Ctrl-A d 离开`，屏幕上也会闪一行提示；离开时会打印"已离开会话（它还在后台运行）"。所以**不要**用 `exit` 或 `Ctrl-C` 想退出——那些是发给会话本身的。
+进入时终端标题会变成 `openOwl 接管中 · Ctrl-A s 切换会话 · Ctrl-A d 离开`，屏幕上也会闪一行提示；离开时会打印"已离开会话（它还在后台运行）"。所以**不要**用 `exit` 或 `Ctrl-C` 想退出——那些是发给会话本身的。
 
 ### 脚本接口（面板里都能做，命令只是给自动化用）
 
 ```bash
 openowl attach <id>              # 直接接管，跳过面板
+openowl panel                    # 直接开面板
 openowl send <id> --enter "pnpm test"
 openowl ls --json
 openowl new --cwd ~/ws/api --cmd claude
@@ -78,7 +84,7 @@ openowl status
 ### 2.1 UU 远程（推荐给手机）
 
 1. 手机 UU 远程连上 Mac，打开「远程终端」
-2. 敲 `openowl`（或 `openowl attach claude`）
+2. 敲 `openowl`，直接回到桌面上正在用的 pane（换一个用 `Ctrl-A s`）
 3. 结束用 `Ctrl-A d` 离开；再进去还是同一个画面
 
 ### 2.2 SSH / mosh
@@ -88,8 +94,8 @@ openowl status
 brew install mosh                      # 想要弱网/切网体验再加
 
 # 手机/别的电脑上
-ssh  you@your-mac  -- openowl          # 或者
-mosh you@your-mac  -- openowl          # 地铁、4G 抖动时明显更稳
+ssh -t you@your-mac openowl            # -t 必须：不分配 tty 就进不了全屏/接管
+mosh you@your-mac -- openowl           # 地铁、4G 抖动时明显更稳（mosh 总会分配 pty）
 ```
 
 远程可达性交给 Tailscale（推荐）或局域网；openOwl 不自己开端口。
@@ -97,7 +103,8 @@ mosh you@your-mac  -- openowl          # 地铁、4G 抖动时明显更稳
 ### 2.3 本机
 
 ```bash
-openowl                     # 管理页
+openowl                     # 接管桌面当前聚焦的 pane
+openowl panel               # 管理页
 openowl attach 5F2236AE     # id 前缀够区分就行
 ```
 
