@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// AppKit-backed single-line field for the ⌘P panel.
+/// AppKit-backed single-line field for the ⌘P and ⌘⇧P panels.
 ///
 /// SwiftUI's `TextField` + `@FocusState` could not reliably claim first responder
 /// over the ghostty terminal's `NSView` in this hybrid app: the panel appeared
@@ -15,6 +15,7 @@ import SwiftUI
 struct QuickOpenField: NSViewRepresentable {
     @Binding var text: String
     var placeholder: String
+    var fontSize: CGFloat = 14
     var onSubmit: () -> Void
     var onMoveSelection: (Int) -> Void
     var onEscape: () -> Void
@@ -32,7 +33,7 @@ struct QuickOpenField: NSViewRepresentable {
         field.isSelectable = true
         field.drawsBackground = false
         field.focusRingType = .none
-        field.font = .systemFont(ofSize: 14)
+        field.font = .systemFont(ofSize: fontSize)
         field.textColor = .labelColor
         field.placeholderString = placeholder
         field.usesSingleLineMode = true

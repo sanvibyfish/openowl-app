@@ -23,6 +23,8 @@ enum AppPalette {
     static let overlay    = dynamic(light: 0xFFFFFF, dark: 0x18191C)
     static let hover      = Color(nsColor: ns.hover)
     static let selected   = dynamic(light: 0xDCDFE4, dark: 0x1D1F23)
+    /// Selected row of the command palette.
+    static let paletteSelected = dynamic(light: 0xD6E3F5, dark: 0x263247)
 
     // 线
     static let divider     = dynamic(light: 0xE0E2E5, dark: 0x1F2125)

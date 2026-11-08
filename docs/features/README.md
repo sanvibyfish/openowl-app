@@ -26,6 +26,7 @@
 | 010 | 进程资源异常监控 | 🟡 In Progress | [010-resource-monitor.md](010-resource-monitor.md) |
 | 011 | Ghostty 风格终端 AppleScript 控制 | ✅ Done | [011-terminal-applescript.md](011-terminal-applescript.md) |
 | 012 | Teammates 面板（Claude swarm 实时视图） | ⏸️ Archived | [archive/FEAT-012-teammates.md](../archive/FEAT-012-teammates.md) |
+| 013 | 命令面板（⌘⇧P）与命令注册表 | ✅ Done | [013-command-palette.md](013-command-palette.md) |
 
 ## 分类
 
@@ -57,6 +58,7 @@
 - [008-right-dock.md](008-right-dock.md) — 主列布局：Tab 行（终端 tab、Files / Changes 按钮）、终端卡片、卡片样式的检视面板（InspectorStore）
 - [009-app-logger.md](009-app-logger.md) — 文件日志系统，写入 ~/Library/Logs/openOwl/，打包后可查看
 - [010-resource-monitor.md](010-resource-monitor.md) — 当前用户进程的内存与 CPU 异常采样、系统通知和告警冷却
+- [013-command-palette.md](013-command-palette.md) — `AppCommand` 注册表生成 Terminal / View 菜单，⌘⇧P 命令面板（Spaces / Commands）
 
 ## 依赖关系
 
@@ -70,12 +72,15 @@
                          ──→ 002-terminal-split
                          ──→ 008-right-dock
 010-resource-monitor ──→ 009-app-logger
+013-command-palette ──→ 008-right-dock
+                    ──→ 004-file-explorer
 ```
 
 ## 更新记录
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-08 | 新增 013：REQ-011 T6 `AppCommand` 命令注册表（Terminal / View 菜单与 `validateMenuItem` 由它生成）+ ⌘⇧P 命令面板（Spaces / Commands、Quick Open 同款模糊匹配、`>` / `#` 前缀、关闭后焦点归还、140 / 100ms 动效），状态栏提示可点击；007：新增 `paletteSelected` token。完整 XCTest 522 tests / 51 suites 通过 |
 | 2026-11-08 | 003：REQ-011 T5 diff 搬进主卡片的 diff tab（`DiffCard`，临时 tab、Open file、Stage file / Unstage file、+N / −N），`GitChangesView` 改为 Changes 检视面板（Staged / Unstaged + 可折叠 History），选择按路径跟随文件；004：`EditorTab.Kind.diff`、磁盘变更横幅 Show diff、⌘P / 双击 / 终端 ⌘ 点击后焦点进编辑器；008：`MainCard` 第三层 `DiffCard`、Tab 行 diff chip、`InspectorStore` 删 diff 详情宽度，状态 🟡 → ✅ Done。完整 XCTest 501 tests / 49 suites 通过 |
 | 2026-11-08 | 004：REQ-011 T4 编辑器搬进主卡片——`EditorStore`（原 `FileExplorerView` 的 `@State` 与 tab 操作，session 键与格式不变）+ `EditorCard`；临时 tab（斜体，单击 / ⌘P / 终端 ⌘ 点击打开，双击 / 编辑 / ⌘S 固定，不持久化）、关闭 dirty tab 的 Save / Don't Save / Cancel、磁盘变更横幅（Reload from disk / Keep mine 取代“再按一次 ⌘S 覆盖”）、状态栏 Ln / Col；Files 检视面板只剩文件树。008：Tab 行文件组、`MainCard` 按 `front` 切终端 / 编辑器、`InspectorStore` 删全屏与 Files 编辑器开关。完整 XCTest 500 tests / 49 suites 通过 |
 | 2026-11-08 | 008：REQ-011 T3 Right Dock 改为检视面板（`InspectorStore`，Files / Changes，340pt、280–560），新增 Tab 行（`TabStrip`）与终端卡片（`MainCard`），删除 Right Dock Rail / 头部，状态 ✅ Done → 🟡 In Progress（编辑器 / diff 待 T4 / T5 移入卡片）；002：⌘T 在项目可用、⌘1–9 切 tab、⌃1–9 切 Space、接管横幅移到卡片头部下方。完整 XCTest 497 tests / 48 suites 通过 |

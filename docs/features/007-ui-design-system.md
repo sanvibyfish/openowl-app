@@ -21,6 +21,7 @@
 | `overlay` | #18191c | #ffffff | 命令面板等浮层 |
 | `hover` | #1c1e22 | #e4e6e9 | 行 / 按钮悬停、编辑器当前行 |
 | `selected` | #1d1f23 | #dcdfe4 | 选中行、激活 tab chip、Settings 导航选中 |
+| `paletteSelected` | #263247 | #d6e3f5 | 命令面板选中行 |
 | `divider` | #1f2125 | #e0e2e5 | 卡片头部下沿、分区分隔线 |
 | `border` | #22252a | #d5d8dc | 卡片 / 检视面板边框 |
 | `inputBorder` | #26292e | #cdd0d5 | 输入框边框、tab 组之间的竖线 |
@@ -86,7 +87,7 @@
 
 ### 0.5 状态栏
 
-见 REQ-011 §2：30pt、12pt muted、无顶部分隔线。左侧 路径 · 项目 · 分支、`Remote · N attached`、`CPU N% · N GB`（FEAT-010 `ResourceMonitor.latestUsage`）；右侧 DEBUG 下的 Metal 指标、Claude 故障琥珀 chip（REQ-006）、`⌘⇧P Commands` 提示（命令面板在 T6 接上）。前台进程 chip 与 Terminal / Git / Files 上下文标签已删除。
+见 REQ-011 §2：30pt、12pt muted、无顶部分隔线。左侧 路径 · 项目 · 分支、`Remote · N attached`、`CPU N% · N GB`（FEAT-010 `ResourceMonitor.latestUsage`）；右侧 DEBUG 下的 Metal 指标、Claude 故障琥珀 chip（REQ-006）、`⇧⌘P Commands` 提示（可点击，打开命令面板，见 [FEAT-013](013-command-palette.md)）。前台进程 chip 与 Terminal / Git / Files 上下文标签已删除。
 
 ---
 
@@ -311,4 +312,5 @@ VStack(spacing: 12) {
 | 2026-07-31 | `RailChrome.hairline` / `RailChrome.background` 并入 `AppPalette.border` / `AppPalette.elevated`——两者取值相同，保留两个 token 会在调色时漂移；`RailChrome` 只保留尺寸常量 |
 | 2026-08-01 | 抽出 `SelectableRowChrome` + `panelToolHeader` 共享修饰器；Right Dock Files/Git 列表选中态与工具栏 chrome 对齐 `ProjectSessionList` |
 | 2026-08-01 | SSOT 闭环：`SelectableRowMetrics` + AppKit `AccentBarTableRowView`（文件树 outline 去掉系统蓝选中）；`ProjectSessionList` / rail popover 迁到同一 `selectableRowChrome` |
+| 2026-11-08 | REQ-011 T6：新增 `paletteSelected`（命令面板选中行）；状态栏 `⇧⌘P Commands` 改为按钮，快捷键文字读 `AppCommand` 注册表 |
 | 2026-11-08 | REQ-011 T1：`AppPalette` 从系统语义色换成设计稿 token（动态亮/暗色），新增 `AppMotion` 与侧栏 / 检视面板 / 卡片 / tab 行尺寸；分区标题改句首大写 12/500；状态栏改版。旧提案 §1–§3 标为已取代，状态改 🟡 In Progress |

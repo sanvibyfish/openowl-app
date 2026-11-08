@@ -11,6 +11,8 @@ struct openOwlApp: App {
     @State private var editorStore: EditorStore
     @State private var claudeStatusStore = ClaudeStatusStore()
     @State private var inspectorStore = InspectorStore()
+    @State private var commandPalette = CommandPaletteStore()
+    @Environment(\.openSettings) private var openSettings
     /// Remote session control server (REQ-010). Starts with the app; the socket
     /// is 0600 in Application Support so only this user can attach.
     @State private var remoteServer: RemoteControlServer?
@@ -42,6 +44,7 @@ struct openOwlApp: App {
                 .environment(editorStore)
                 .environment(claudeStatusStore)
                 .environment(inspectorStore)
+                .environment(commandPalette)
                 .environment(appDelegate.resourceMonitor)
                 .onAppear {
                     // Apply saved appearance preference (system/light/dark)
@@ -53,6 +56,8 @@ struct openOwlApp: App {
                     appDelegate.inspectorStore = inspectorStore
                     appDelegate.fileExplorerStore = fileExplorerStore
                     appDelegate.editorStore = editorStore
+                    appDelegate.commandPalette = commandPalette
+                    appDelegate.openSettings = openSettings
                     workspaceStore.destroyPaneHandler = { [weak ghosttyManager] paneID in
                         ghosttyManager?.destroyPane(paneID)
                     }

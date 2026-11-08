@@ -313,7 +313,7 @@ private struct SpaceRowView: View {
     }
 }
 
-private struct SpaceMonogram: View {
+struct SpaceMonogram: View {
     let letter: String
     let tint: Color
 

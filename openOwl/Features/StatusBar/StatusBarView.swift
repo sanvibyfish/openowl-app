@@ -13,6 +13,7 @@ struct StatusBarView: View {
     @Environment(ResourceMonitor.self) private var resourceMonitor
     @Environment(ClaudeStatusStore.self) private var claudeStatusStore
     @Environment(EditorStore.self) private var editorStore
+    @Environment(CommandPaletteStore.self) private var commandPalette
 
     static let height: CGFloat = AppSpacing.statusBarHeight
 
@@ -57,7 +58,13 @@ struct StatusBarView: View {
                 )
             }
 
-            KeyHint(keys: "⌘⇧P", label: "Commands")
+            Button {
+                commandPalette.present()
+            } label: {
+                KeyHint(keys: AppCommand.command(.commandPalette).shortcut!.display, label: "Commands")
+            }
+            .buttonStyle(.plain)
+            .help("Command Palette")
         }
         .padding(.horizontal, 12)
         .frame(height: Self.height)
@@ -201,7 +208,7 @@ private struct StatusBarClaudeIncidentChip: View {
 }
 
 /// Keyboard hint: the keys in a bordered kbd box, then an optional label —
-/// "⌘⇧P Commands" here, "⌘S save" in the editor header, "⌘P" in Files.
+/// "⇧⌘P Commands" here, "⌘S save" in the editor header, "⌘P" in Files.
 struct KeyHint: View {
     let keys: String
     let label: String?

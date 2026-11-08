@@ -58,6 +58,7 @@
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-08 | REQ-011 T6 完成（`AppCommand` 命令注册表 + ⌘⇧P 命令面板），功能文档 FEAT-013 |
 | 2026-11-08 | REQ-011 T5 完成（diff 进主卡片、Changes 检视面板）；REQ-002 同步：分区改名 Staged / Unstaged、diff tab、Open file / Stage file、commit 文件点击打开 diff tab |
 | 2026-11-08 | 新增 REQ-011 Zed 风格界面重构（正文为 Artifact）；补登漏掉的 REQ-010 远程会话接管 |
 | 2026-08-21 | 状态一致性修正：REQ-001/002/003 补齐 docs-standards 要求的状态行（此前完全缺失）；REQ-006 索引由 ⏸️ On Hold 改为 ✅ Done（`ClaudeStatusStore` 已实现并接入 `ProjectRail`）；REQ-007 文档状态行由 🔵 Draft 改为 ✅ Done（Right Dock 已实现）；REQ-005 统一为 ⏸️ On Hold。状态表补入 ❌ 已删除 |

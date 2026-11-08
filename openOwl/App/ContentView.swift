@@ -8,6 +8,7 @@ struct ContentView: View {
     @Environment(InspectorStore.self) var inspector
     @Environment(TerminalWorkspaceStore.self) var workspaceStore
     @Environment(EditorStore.self) var editorStore
+    @Environment(CommandPaletteStore.self) var commandPalette
 
     @AppStorage(SpaceSidebar.visibleKey) private var isSidebarVisible = true
     @AppStorage(SpaceSidebar.widthKey) private var sidebarWidth = Double(AppSpacing.sidebarWidth)
@@ -91,6 +92,33 @@ struct ContentView: View {
             }
         }
         .animation(.easeOut(duration: 0.15), value: fileExplorerStore.isQuickOpenPresented)
+        .overlay(alignment: .top) {
+            // Backdrop and panel are separate children so the panel's own
+            // transition runs: 140ms in (y −4 → 0, scale .98 → 1, fade),
+            // 100ms fade out; a plain fade under Reduce Motion.
+            ZStack(alignment: .top) {
+                if commandPalette.isPresented {
+                    Color.black.opacity(0.001)
+                        .onTapGesture { commandPalette.dismiss() }
+
+                    CommandPalettePanel()
+                        .padding(.top, 112)
+                        .padding(.horizontal, 24)
+                        .transition(.asymmetric(
+                            insertion: AppMotion.transition(
+                                .offset(y: -4).combined(with: .scale(scale: 0.98, anchor: .top)).combined(with: .opacity),
+                                reduceMotion: reduceMotion
+                            ),
+                            removal: .opacity
+                        ))
+                }
+            }
+            .animation(
+                (commandPalette.isPresented ? AppMotion.paletteIn : AppMotion.paletteOut)
+                    .animation(reduceMotion: reduceMotion),
+                value: commandPalette.isPresented
+            )
+        }
         .onReceive(NotificationCenter.default.publisher(for: .quickOpen)) { _ in
             fileExplorerStore.presentQuickOpen(projectURL: quickOpenSearchRoot)
         }

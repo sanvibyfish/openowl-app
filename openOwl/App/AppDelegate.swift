@@ -131,6 +131,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     weak var inspectorStore: InspectorStore?
     weak var fileExplorerStore: FileExplorerStore?
     weak var editorStore: EditorStore?
+    weak var commandPalette: CommandPaletteStore?
+    /// SwiftUI's Settings opener, for the palette-only Settings commands.
+    var openSettings: OpenSettingsAction?
     private var localKeyMonitor: Any?
     let resourceMonitor = ResourceMonitor()
 
@@ -247,52 +250,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard let mainMenu = NSApp.mainMenu else { return }
 
         let menu = NSMenu(title: "Terminal")
-
-        let newTab = NSMenuItem(title: "New Tab", action: #selector(menuNewTab), keyEquivalent: "t")
-        menu.addItem(newTab)
-
-        let closeTab = NSMenuItem(title: "Close Tab", action: #selector(menuCloseTab), keyEquivalent: "w")
-        menu.addItem(closeTab)
-
-        menu.addItem(.separator())
-
-        let splitH = NSMenuItem(title: "Split Right", action: #selector(menuSplitHorizontal), keyEquivalent: "d")
-        menu.addItem(splitH)
-
-        let splitV = NSMenuItem(title: "Split Down", action: #selector(menuSplitVertical), keyEquivalent: "d")
-        splitV.keyEquivalentModifierMask = [.command, .shift]
-        menu.addItem(splitV)
-
-        menu.addItem(.separator())
-
-        let maximize = NSMenuItem(title: "Maximize Pane", action: #selector(menuToggleMaximize), keyEquivalent: "\r")
-        maximize.keyEquivalentModifierMask = [.command, .shift]
-        menu.addItem(maximize)
-
-        let findItem = NSMenuItem(title: "Find...", action: #selector(menuTerminalSearch), keyEquivalent: "f")
-        menu.addItem(findItem)
-
-        menu.addItem(.separator())
-
-        let focusLeft = NSMenuItem(title: "Focus Left", action: #selector(menuFocusLeft), keyEquivalent: "")
-        focusLeft.keyEquivalent = String(Character(UnicodeScalar(NSLeftArrowFunctionKey)!))
-        focusLeft.keyEquivalentModifierMask = [.command]
-        menu.addItem(focusLeft)
-
-        let focusRight = NSMenuItem(title: "Focus Right", action: #selector(menuFocusRight), keyEquivalent: "")
-        focusRight.keyEquivalent = String(Character(UnicodeScalar(NSRightArrowFunctionKey)!))
-        focusRight.keyEquivalentModifierMask = [.command]
-        menu.addItem(focusRight)
-
-        let focusUp = NSMenuItem(title: "Focus Up", action: #selector(menuFocusUp), keyEquivalent: "")
-        focusUp.keyEquivalent = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!))
-        focusUp.keyEquivalentModifierMask = [.command]
-        menu.addItem(focusUp)
-
-        let focusDown = NSMenuItem(title: "Focus Down", action: #selector(menuFocusDown), keyEquivalent: "")
-        focusDown.keyEquivalent = String(Character(UnicodeScalar(NSDownArrowFunctionKey)!))
-        focusDown.keyEquivalentModifierMask = [.command]
-        menu.addItem(focusDown)
+        menuItems(for: .terminal).forEach(menu.addItem)
 
         let menuItem = NSMenuItem(title: "Terminal", action: nil, keyEquivalent: "")
         menuItem.submenu = menu
@@ -305,14 +263,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func installViewMenu() {
         guard let mainMenu = NSApp.mainMenu else { return }
 
-        let terminal = NSMenuItem(title: "Terminal", action: #selector(menuShowTerminal), keyEquivalent: "")
-        let changes = NSMenuItem(title: "Changes", action: #selector(menuToggleChanges), keyEquivalent: "g")
-        changes.keyEquivalentModifierMask = [.command, .shift]
-        let files = NSMenuItem(title: "Files", action: #selector(menuToggleFiles), keyEquivalent: "e")
-        files.keyEquivalentModifierMask = [.command, .shift]
-        let quickOpen = NSMenuItem(title: "Quick Open", action: #selector(menuQuickOpen), keyEquivalent: "p")
-        let toggleSidebar = NSMenuItem(title: "Toggle Sidebar", action: #selector(menuToggleSidebar), keyEquivalent: "s")
-        toggleSidebar.keyEquivalentModifierMask = [.control, .command]
+        let items = menuItems(for: .view)
 
         // SwiftUI's WindowGroup already contributes a "View" menu (full screen,
         // toolbar). Adding a second NSMenu titled "View" put two "View"s in the
@@ -320,31 +271,48 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // SwiftUI's own. Idempotent: called again from applicationDidBecomeActive
         // in case SwiftUI rebuilt its menu since launch.
         if let viewMenu = mainMenu.items.compactMap(\.submenu).first(where: { $0.title == "View" }) {
-            guard viewMenu.item(withTitle: "Quick Open") == nil else { return }
+            guard viewMenu.item(withTitle: AppCommand.command(.quickOpen).title) == nil else { return }
             // Inserted back-to-front so the group lands in reading order at the top.
-            viewMenu.insertItem(.separator(), at: 0)
-            viewMenu.insertItem(toggleSidebar, at: 0)
-            viewMenu.insertItem(quickOpen, at: 0)
-            viewMenu.insertItem(.separator(), at: 0)
-            viewMenu.insertItem(changes, at: 0)
-            viewMenu.insertItem(files, at: 0)
-            viewMenu.insertItem(terminal, at: 0)
+            for item in (items + [.separator()]).reversed() {
+                viewMenu.insertItem(item, at: 0)
+            }
             return
         }
 
         // No SwiftUI View menu (unexpected, but don't lose the commands).
         let menu = NSMenu(title: "View")
-        menu.addItem(terminal)
-        menu.addItem(files)
-        menu.addItem(changes)
-        menu.addItem(.separator())
-        menu.addItem(quickOpen)
-        menu.addItem(toggleSidebar)
+        items.forEach(menu.addItem)
 
         let menuItem = NSMenuItem(title: "View", action: nil, keyEquivalent: "")
         menuItem.submenu = menu
         mainMenu.insertItem(menuItem, at: min(mainMenu.items.count, 4))
     }
+
+    /// One `AppCommand` per item, a separator between groups. The item
+    /// carries its command id; `validateMenuItem` and `menuPerformCommand`
+    /// look the command up by it.
+    private func menuItems(for menu: AppCommand.Menu) -> [NSMenuItem] {
+        var items: [NSMenuItem] = []
+        var group: Int?
+        for command in AppCommand.all where command.menu == menu {
+            if let group, group != command.group {
+                items.append(.separator())
+            }
+            group = command.group
+            let item = NSMenuItem(
+                title: command.title,
+                action: #selector(menuPerformCommand(_:)),
+                keyEquivalent: command.shortcut?.key ?? ""
+            )
+            if let shortcut = command.shortcut {
+                item.keyEquivalentModifierMask = shortcut.modifiers
+            }
+            item.representedObject = command.id.rawValue
+            items.append(item)
+        }
+        return items
+    }
+
 
     // MARK: - Debug Menu
 
@@ -373,157 +341,47 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     #endif
 
-    // MARK: - Menu Actions
+    // MARK: - Commands
 
-    @objc private func menuNewTab() {
-        guard canOpenNewTab else { return }
-        editorStore?.focusTerminal()
-        workspaceStore?.newTab()
+    /// nil until openOwlApp has handed over the stores.
+    private var commandContext: AppCommandContext? {
+        guard let workspaceStore, let editorStore, let inspectorStore, let projectStore,
+              let commandPalette, let openSettings else { return nil }
+        return AppCommandContext(
+            workspace: workspaceStore,
+            editor: editorStore,
+            inspector: inspectorStore,
+            projects: projectStore,
+            palette: commandPalette,
+            openSettings: openSettings
+        )
     }
 
-    /// Every Space has a tab row (REQ-011), so ⌘T works in projects too; a
-    /// tab needs a Space to belong to.
-    private var canOpenNewTab: Bool {
-        workspaceStore?.activeNamespace != nil
+    private func command(for menuItem: NSMenuItem) -> AppCommand? {
+        guard let raw = menuItem.representedObject as? String,
+              let id = AppCommand.ID(rawValue: raw) else { return nil }
+        return AppCommand.command(id)
     }
 
-    /// ⌘W closes whatever is in front of the card: a file tab or the terminal.
-    @objc private func menuCloseTab() {
-        if editorStore?.front == .editor {
-            editorStore?.closeActiveTab()
-        } else {
-            closeCurrentTerminal()
-        }
-    }
-
-    /// Shared by the Close Tab menu item and the ⌘W local monitor.
-    private func closeCurrentTerminal() {
-        guard let workspaceStore else { return }
-        switch workspaceStore.closeCurrent(approveProjectDeactivation: {
-            guard let projectStore else { return false }
-            return projectStore.activate(.freeTerminal(projectStore.freeTerminalID))
-        }) {
-        case .none:
-            break
-        case .closeWindow:
-            NSApp.keyWindow?.performClose(nil)
-        case .projectEmptied:
-            break
-        }
-    }
-
-    @objc private func menuSplitHorizontal() {
-        workspaceStore?.splitCurrent(axis: .horizontal)
-    }
-
-    @objc private func menuSplitVertical() {
-        workspaceStore?.splitCurrent(axis: .vertical)
-    }
-
-    @objc private func menuToggleMaximize() {
-        workspaceStore?.toggleMaximizeCurrentPane()
-    }
-
-    @objc private func menuFocusLeft() {
-        workspaceStore?.focusNeighbor(.left)
-    }
-
-    @objc private func menuFocusRight() {
-        workspaceStore?.focusNeighbor(.right)
-    }
-
-    @objc private func menuFocusUp() {
-        workspaceStore?.focusNeighbor(.up)
-    }
-
-    @objc private func menuFocusDown() {
-        workspaceStore?.focusNeighbor(.down)
-    }
-
-    @objc private func menuShowTerminal() {
-        editorStore?.focusTerminal()
-    }
-
-    @objc private func menuToggleChanges() {
-        inspectorStore?.toggle(.changes)
-    }
-
-    @objc private func menuToggleFiles() {
-        inspectorStore?.toggle(.files)
-    }
-
-    @objc private func menuQuickOpen() {
-        NotificationCenter.default.post(name: .quickOpen, object: nil)
-    }
-
-    /// ContentView reads the same key through @AppStorage and animates the change.
-    @objc private func menuToggleSidebar() {
-        let defaults = UserDefaults.standard
-        let isVisible = defaults.object(forKey: SpaceSidebar.visibleKey) as? Bool ?? true
-        defaults.set(!isVisible, forKey: SpaceSidebar.visibleKey)
-    }
-
-    @objc private func menuTerminalSearch() {
-        guard let workspaceStore else { return }
-        if let paneID = workspaceStore.activeFocusedPaneID {
-            workspaceStore.startSearch(paneID: paneID)
-        }
+    @objc private func menuPerformCommand(_ sender: NSMenuItem) {
+        guard let command = command(for: sender), let context = commandContext else { return }
+        command.perform(context)
     }
 
     // MARK: - Menu Validation
     // NSMenuItemValidation is implicitly conformed via NSObject
 
     @objc func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        // Terminal occupies the card unless a file tab is in front.
-        let terminalOnly = editorStore?.front != .editor
-        // Menu key-equivalents run before NSEvent local monitors. The firstResponder
-        // guard must match handleLocalKeyDown so shortcuts don't fire when the search
-        // TextField (or any other non-terminal control) has focus.
-        let terminalFocused = terminalOnly && NSApp.keyWindow?.firstResponder is TerminalNSView
-
-        switch menuItem.action {
-        // Gated on terminal focus like ⌘W / ⌘D so text fields keep ⌘T; with
-        // a file tab in front it brings the terminal back with a new tab.
-        case #selector(menuNewTab):
-            return (terminalFocused || !terminalOnly) && canOpenNewTab
-
-        // With a file tab in front, ⌘W closes it.
-        case #selector(menuCloseTab):
-            return terminalOnly
-                ? terminalFocused
-                : editorStore?.activeTabURL != nil || editorStore?.isDiffActive == true
-
-        // These shortcuts must only fire when a terminal NSView has focus.
-        // Without the firstResponder guard, ⌘W/⌘D/⌘F would be consumed by the
-        // menu before the search TextField ever sees them.
-        case #selector(menuSplitHorizontal), #selector(menuSplitVertical):
-            return terminalFocused
-
-        // Search can be started even if the cursor is elsewhere in the terminal tab
-        // (e.g. sidebar, status bar), so only require the tab, not TerminalNSView focus.
-        case #selector(menuTerminalSearch):
-            return terminalOnly
-
-        case #selector(menuFocusLeft), #selector(menuFocusRight),
-             #selector(menuFocusUp), #selector(menuFocusDown):
-            // Disable when single pane — mirrors handleLocalKeyDown's guard.
-            // If enabled with one pane, the menu key equivalent consumes Cmd+Arrow
-            // before the terminal NSView receives it (local monitor passes it through).
-            guard terminalFocused, let ws = workspaceStore,
-                  let tabID = ws.activeTabID,
-                  let tab = ws.tabs.first(where: { $0.id == tabID }) else { return false }
-            return tab.splitTree.leafCount > 1
-
-        case #selector(menuToggleMaximize):
-            if let ws = workspaceStore {
-                menuItem.title = ws.maximizedPaneID != nil ? "Restore Pane" : "Maximize Pane"
-            }
-            return terminalOnly
-
-        default:
-            return true
-        }
+        guard let command = command(for: menuItem) else { return true }
+        guard let context = commandContext else { return false }
+        // Menu key-equivalents run before NSEvent local monitors, so the
+        // focus rule must match handleLocalKeyDown: shortcuts don't fire
+        // when the search TextField (or any other non-terminal control) has focus.
+        let state = context.state(terminalHasKeyboard: NSApp.keyWindow?.firstResponder is TerminalNSView)
+        menuItem.title = command.title(in: state)
+        return command.isEnabled(state)
     }
+
 
     deinit {
         if let localKeyMonitor {
@@ -594,13 +452,28 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func handleLocalKeyDown(_ event: NSEvent) -> Bool {
         guard let workspaceStore else { return false }
 
-        // Quick Open owns Escape while it is up. The responder policy below
-        // otherwise hands Escape to the shell whenever a result row (a
-        // non-text view) has focus, clearing the terminal's input line.
+        // The command palette, then Quick Open, owns Escape while it is up.
+        // The responder policy below otherwise hands Escape to the shell
+        // whenever a result row (a non-text view) has focus, clearing the
+        // terminal's input line.
         if event.keyCode == 53,
-           event.modifierFlags.intersection([.command, .shift, .control, .option]).isEmpty,
-           fileExplorerStore?.isQuickOpenPresented == true {
-            fileExplorerStore?.dismissQuickOpen()
+           event.modifierFlags.intersection([.command, .shift, .control, .option]).isEmpty {
+            if let commandPalette, commandPalette.isPresented {
+                commandPalette.dismiss()
+                return true
+            }
+            if fileExplorerStore?.isQuickOpenPresented == true {
+                fileExplorerStore?.dismissQuickOpen()
+                return true
+            }
+        }
+
+        // ⌘⇧P opens the palette from anywhere — terminal, editor or a text
+        // field — without depending on the View menu item SwiftUI may rebuild.
+        let paletteCommand = AppCommand.command(.commandPalette)
+        if paletteCommand.shortcut?.matches(characters: event.charactersIgnoringModifiers, flags: event.modifierFlags) == true,
+           let context = commandContext {
+            paletteCommand.perform(context)
             return true
         }
 
@@ -710,13 +583,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         switch chars {
         case "t":
-            // Same rule as validateMenuItem: this monitor is a second entry
-            // point for ⌘T, so graying out the menu item alone would not stop it.
-            guard canOpenNewTab else { return false }
+            // Same rule as AppCommand.newTab: this monitor is a second entry
+            // point for ⌘T, so graying out the menu item alone would not stop
+            // it. A tab needs a Space to belong to.
+            guard workspaceStore.activeNamespace != nil else { return false }
             workspaceStore.newTab()
             return true
         case "w":
-            closeCurrentTerminal()
+            commandContext?.closeCurrentTerminal()
             return true
         case "d":
             if flags.contains(.shift) {
