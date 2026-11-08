@@ -34,6 +34,10 @@ struct StatusBarView: View {
                 StatusBarProcessChip(name: foregroundProcess)
             }
 
+            if !ghosttyManager.remoteOwners.isEmpty {
+                StatusBarRemoteLabel(attachedCount: ghosttyManager.remoteOwners.count)
+            }
+
             Spacer(minLength: 8)
 
             #if DEBUG
@@ -127,6 +131,24 @@ private struct StatusBarProcessChip: View {
             )
             .help("Foreground process in the focused pane")
             .accessibilityLabel("Foreground process \(name)")
+    }
+}
+
+/// Shown while any pane has a remote client attached (REQ-010).
+private struct StatusBarRemoteLabel: View {
+    let attachedCount: Int
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(AppPalette.remote)
+                .frame(width: 6, height: 6)
+            Text("Remote · \(attachedCount) attached")
+                .font(AppFonts.statusBar)
+                .foregroundStyle(AppPalette.textSecondary)
+                .lineLimit(1)
+        }
+        .help("Panes a remote openowl client is attached to")
     }
 }
 

@@ -19,6 +19,10 @@ final class GhosttyAppManager {
     @ObservationIgnored private var retainedTerminalViews: [UUID: TerminalNSView] = [:]
     @ObservationIgnored private var retainedScrollViews: [UUID: TerminalScrollView] = [:]
 
+    /// Panes a remote client is attached to (REQ-010), keyed by pane. Published
+    /// so the pane banner, status bar and settings can show the takeover.
+    private(set) var remoteOwners: [UUID: RemoteOwner] = [:]
+
     private(set) var launchProfile = GhosttyLaunchProfile(
         configCommand: nil,
         fallbackShell: "/bin/zsh"
@@ -548,12 +552,33 @@ final class GhosttyAppManager {
     /// view to drive (surface not created yet).
     @discardableResult
     func beginRemoteSize(paneID: UUID, cols: Int, rows: Int) -> Bool {
-        guard let view = terminalView(for: paneID) else { return false }
-        return view.beginRemoteSizeOwnership(cols: cols, rows: rows)
+        guard let view = terminalView(for: paneID),
+              view.beginRemoteSizeOwnership(cols: cols, rows: rows) else { return false }
+        remoteOwners.record(paneID: paneID, cols: cols, rows: rows, pinned: false, now: Date())
+        return true
     }
 
+    /// A remote client watches the pane without taking its size (Pin desktop
+    /// size). Returns false when the surface has no geometry yet.
+    @discardableResult
+    func beginRemoteView(paneID: UUID) -> Bool {
+        guard let size = remoteSurfaceSize(for: paneID) else { return false }
+        remoteOwners.record(paneID: paneID, cols: size.cols, rows: size.rows, pinned: true, now: Date())
+        return true
+    }
+
+    /// The remote client left: drop the record and give the size back.
     func endRemoteSize(paneID: UUID) {
+        remoteOwners[paneID] = nil
         terminalView(for: paneID)?.endRemoteSizeOwnership()
+    }
+
+    /// The person at the desk reclaims the pty size (Take back, a click or a
+    /// keystroke in the pane). A pinned viewer never had the size, so it stays.
+    /// The client keeps `ownsSize`; its next resize takes the size again.
+    func takeBackRemoteSize(paneID: UUID) {
+        guard remoteOwners[paneID]?.pinned == false else { return }
+        endRemoteSize(paneID: paneID)
     }
 
     /// Paste text through libghostty's paste pipeline (bracketed paste + paste
@@ -721,6 +746,29 @@ extension GhosttyAppManager {
                 .joined(separator: " ")
         }
         return GhosttyClipboard.plainText(from: pb) ?? pb.string(forType: .string) ?? ""
+    }
+}
+
+/// A remote client attached to a pane. `pinned` means the desktop kept its own
+/// size and the client only watches; otherwise `cols`×`rows` is the remote
+/// viewport the pty runs at.
+struct RemoteOwner: Equatable {
+    var cols: Int
+    var rows: Int
+    var since: Date
+    var pinned: Bool
+}
+
+extension Dictionary where Key == UUID, Value == RemoteOwner {
+    /// A resize from the client already attached keeps the original start time,
+    /// so the banner counts from the attach, not from the last resize.
+    mutating func record(paneID: UUID, cols: Int, rows: Int, pinned: Bool, now: Date) {
+        self[paneID] = RemoteOwner(
+            cols: cols,
+            rows: rows,
+            since: self[paneID]?.since ?? now,
+            pinned: pinned
+        )
     }
 }
 

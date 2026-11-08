@@ -32,6 +32,29 @@ enum AppPalette {
     // 强调色（respects user's system accent color）
     static let accent: Color = .accentColor
 
+    // 远程接管（REQ-010）— 青色只用于"pane 正被远程使用"，暗色值来自 REQ-011 设计稿
+    static let remote                 = dynamic(light: 0x17766B, dark: 0x5CC8B8)
+    static let remoteBorder           = dynamic(light: 0x5BB3A7, dark: 0x2F7A6F)
+    static let remoteBannerBackground = dynamic(light: 0xE3F4F1, dark: 0x12302C)
+    static let remoteBannerBorder     = dynamic(light: 0xB9E1DA, dark: 0x1D4A43)
+    static let remoteBannerText       = dynamic(light: 0x0F3F38, dark: 0xC9F0EA)
+    static let remoteBannerSecondary  = dynamic(light: 0x2F6B63, dark: 0x8FCFC5)
+    static let remoteButtonText       = dynamic(light: 0xFFFFFF, dark: 0x08201D)
+
+    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
+        func color(_ hex: UInt32) -> NSColor {
+            NSColor(
+                srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
+                green: CGFloat((hex >> 8) & 0xFF) / 255,
+                blue: CGFloat(hex & 0xFF) / 255,
+                alpha: 1
+            )
+        }
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? color(dark) : color(light)
+        })
+    }
+
     // NSColor 变体 — 供 CodeEditSourceEditor 等需要 NSColor 的 API 使用
     enum ns {
         static let surface: NSColor   = .controlBackgroundColor

@@ -166,6 +166,11 @@ private struct TerminalTabContentView: View {
                                 }
                             }
                         )
+                        // Over the terminal, not in the stack: the banner must
+                        // not shrink the pane while the desktop keeps its size.
+                        .overlay {
+                            RemoteTakeoverOverlay(paneID: paneID)
+                        }
                     }
                     .frame(width: max(frame.width, 1), height: max(frame.height, 1))
                     .animation(.easeInOut(duration: 0.15), value: isMaximized)

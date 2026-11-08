@@ -131,9 +131,6 @@ class TerminalNSView: NSView, NSMenuItemValidation {
     /// bounds; `syncSurfaceSize` stops fighting so the pty stays at the remote
     /// viewport until ownership is released.
     private var remoteSizeOwner: (cols: Int, rows: Int)?
-    /// Small "remote attached" badge shown while a remote client owns the size,
-    /// so the shrunken/scaled view reads as intentional instead of broken.
-    private var remoteBadge: NSTextField?
 
     /// Give size control to a remote client and resize the pty to its viewport.
     @discardableResult
@@ -143,7 +140,6 @@ class TerminalNSView: NSView, NSMenuItemValidation {
         resizeDebounceWork?.cancel()
         resizeDebounceWork = nil
         applySurfaceSize(cols: cols, rows: rows)
-        showRemoteBadge(cols: cols, rows: rows)
         AppLogger.log("remote", "pane=%@ size owner=remote %dx%d", paneID.uuidString.prefix(8) as CVarArg, cols, rows)
         return true
     }
@@ -153,7 +149,6 @@ class TerminalNSView: NSView, NSMenuItemValidation {
         guard remoteSizeOwner != nil else { return }
         remoteSizeOwner = nil
         resetRemoteScale()
-        hideRemoteBadge()
         AppLogger.log("remote", "pane=%@ size owner=desktop", paneID.uuidString.prefix(8) as CVarArg)
         syncSurfaceSize(reason: "remote-detached", force: true)
     }
@@ -176,31 +171,11 @@ class TerminalNSView: NSView, NSMenuItemValidation {
         needsDisplay = true
     }
 
-    private func showRemoteBadge(cols: Int, rows: Int) {
-        hideRemoteBadge()
-        let label = NSTextField(labelWithString: "远程接管中 \(cols)×\(rows) · 点一下收回")
-        label.font = .systemFont(ofSize: 10, weight: .medium)
-        label.textColor = .secondaryLabelColor
-        label.drawsBackground = true
-        label.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.85)
-        label.alignment = .center
-        label.sizeToFit()
-        label.frame.size.width += 12
-        label.frame.size.height += 6
-        label.frame.origin = CGPoint(
-            x: max(8, bounds.width - label.frame.width - 8),
-            y: max(8, bounds.height - label.frame.height - 8)
-        )
-        label.wantsLayer = true
-        label.layer?.cornerRadius = 4
-        label.autoresizingMask = [.minXMargin, .minYMargin]
-        addSubview(label)
-        remoteBadge = label
-    }
-
-    private func hideRemoteBadge() {
-        remoteBadge?.removeFromSuperview()
-        remoteBadge = nil
+    /// The person at the desk is working in this pane again (focus, click,
+    /// typing): reclaim the pty size from a remote client that still owns it.
+    private func takeBackRemoteSizeIfOwned() {
+        guard remoteSizeOwner != nil else { return }
+        appManager?.takeBackRemoteSize(paneID: paneID)
     }
 
     /// Scale the remote-sized surface up to fill the local pane while a remote
@@ -547,11 +522,7 @@ class TerminalNSView: NSView, NSMenuItemValidation {
     override var acceptsFirstResponder: Bool { true }
 
     override func becomeFirstResponder() -> Bool {
-        // Clicking into the pane means the person at the desk is working again;
-        // reclaim the pty size from any remote client that is still attached.
-        if remoteSizeOwner != nil {
-            appManager?.endRemoteSize(paneID: paneID)
-        }
+        takeBackRemoteSizeIfOwned()
         if let surface {
             ghostty_surface_set_focus(surface, true)
             appManager?.activeSurface = surface
@@ -698,6 +669,7 @@ class TerminalNSView: NSView, NSMenuItemValidation {
 
     /// Shared key path for normal keyDown and monitor injection.
     private func processTerminalKeyDown(_ event: NSEvent) {
+        takeBackRemoteSizeIfOwned()
         guard let surface else {
             interpretKeyEvents([event])
             return
@@ -863,6 +835,8 @@ class TerminalNSView: NSView, NSMenuItemValidation {
 
     override func mouseDown(with event: NSEvent) {
         guard let surface else { return }
+        // Already first responder means becomeFirstResponder won't run again.
+        takeBackRemoteSizeIfOwned()
         window?.makeFirstResponder(self)
         let point = convert(event.locationInWindow, from: nil)
         let mods = GhosttyInput.modifierFlags(from: event)

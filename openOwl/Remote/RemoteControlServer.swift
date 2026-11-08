@@ -37,9 +37,14 @@ final class RemoteControlServer {
     /// links cheap; identical frames are dropped.
     private static let snapshotInterval: TimeInterval = 1.0 / 8.0
 
+    /// UserDefaults key for Settings › Remote access › Pin desktop size. When on,
+    /// attach leaves the pty at the desktop size and the client only watches.
+    nonisolated static let pinDesktopSizeKey = "openowl.remote.pinDesktopSize"
+
     private weak var workspace: TerminalWorkspaceStore?
     private weak var ghostty: GhosttyAppManager?
     private weak var projects: ProjectStore?
+    private let takeovers: RemoteTakeoverLog
 
     private var listenFD: Int32 = -1
     private var listenSource: DispatchSourceRead?
@@ -47,10 +52,16 @@ final class RemoteControlServer {
     private var pumpTimer: Timer?
     private var isRunning = false
 
-    init(workspace: TerminalWorkspaceStore, ghostty: GhosttyAppManager, projects: ProjectStore) {
+    init(
+        workspace: TerminalWorkspaceStore,
+        ghostty: GhosttyAppManager,
+        projects: ProjectStore,
+        takeovers: RemoteTakeoverLog
+    ) {
         self.workspace = workspace
         self.ghostty = ghostty
         self.projects = projects
+        self.takeovers = takeovers
     }
 
     // MARK: - Lifecycle
@@ -179,6 +190,10 @@ final class RemoteControlServer {
         var seq = 0
         /// Whether this client currently owns the pty size.
         var ownsSize = false
+        /// Attached without the size (Pin desktop size, or `resize: false`).
+        var watchesOnly = false
+        /// The attach entry in the takeover log, replayed as "left" on detach.
+        var takeover: RemoteTakeover?
 
         init(fd: Int32) {
             self.fd = fd
@@ -211,9 +226,7 @@ final class RemoteControlServer {
     }
 
     private func disconnect(_ client: Client) {
-        if client.ownsSize, let paneID = client.paneID {
-            ghostty?.endRemoteSize(paneID: paneID)
-        }
+        leavePane(client)
         client.close()
         clients.removeValue(forKey: client.fd)
         close(client.fd)
@@ -384,9 +397,25 @@ final class RemoteControlServer {
         let cols = object["cols"] as? Int ?? 0
         let rows = object["rows"] as? Int ?? 0
         let wantsResize = object["resize"] as? Bool ?? true
-        if wantsResize, cols > 0, rows > 0,
+        let pinDesktopSize = UserDefaults.standard.bool(forKey: Self.pinDesktopSizeKey)
+        if !pinDesktopSize, wantsResize, cols > 0, rows > 0,
            ghostty?.beginRemoteSize(paneID: paneID, cols: cols, rows: rows) == true {
             client.ownsSize = true
+        } else {
+            client.watchesOnly = ghostty?.beginRemoteView(paneID: paneID) == true
+        }
+        if let owner = ghostty?.remoteOwners[paneID] {
+            let takeover = RemoteTakeover(
+                paneTitle: paneTitle(for: paneID),
+                spaceName: spaceName(forPaneID: paneID),
+                cols: owner.cols,
+                rows: owner.rows,
+                pinned: owner.pinned,
+                state: .attached,
+                date: Date()
+            )
+            client.takeover = takeover
+            takeovers.record(takeover)
         }
 
         send(["ok": true, "proto": Self.protocolVersion], to: client)
@@ -404,13 +433,24 @@ final class RemoteControlServer {
     }
 
     private func detach(_ client: Client) {
-        if client.ownsSize, let paneID = client.paneID {
-            ghostty?.endRemoteSize(paneID: paneID)
-        }
+        leavePane(client)
         client.paneID = nil
         client.ownsSize = false
+        client.watchesOnly = false
+        client.takeover = nil
         client.lastSnapshot = nil
         send(["ok": true], to: client)
+    }
+
+    /// Hand the pane back to the desktop and log that the client left.
+    private func leavePane(_ client: Client) {
+        guard let paneID = client.paneID else { return }
+        if client.ownsSize || client.watchesOnly {
+            ghostty?.endRemoteSize(paneID: paneID)
+        }
+        if let takeover = client.takeover {
+            takeovers.record(takeover.left(at: Date()))
+        }
     }
 
     // MARK: - Frames
@@ -459,16 +499,7 @@ final class RemoteControlServer {
         guard let workspace, let ghostty else { return [] }
         var result: [[String: Any]] = []
         for (tabIndex, tab) in workspace.tabs.enumerated() {
-            let namespace = workspace.namespace(forTabID: tab.id)
-            let projectName: String
-            switch namespace {
-            case .project(let id):
-                projectName = projects?.projects.first(where: { $0.id == id })?.displayName ?? "Project"
-            case .freeTerminal:
-                projectName = "Terminals"
-            case nil:
-                projectName = "Sessions"
-            }
+            let projectName = spaceName(forTabID: tab.id)
 
             for paneID in tab.splitTree.allPaneIDs {
                 guard let size = ghostty.remoteSurfaceSize(for: paneID) else { continue }
@@ -494,6 +525,32 @@ final class RemoteControlServer {
             }
         }
         return result
+    }
+
+    /// Project the tab belongs to, named the way the sidebar groups it.
+    private func spaceName(forTabID tabID: UUID) -> String {
+        switch workspace?.namespace(forTabID: tabID) {
+        case .project(let id):
+            return projects?.projects.first(where: { $0.id == id })?.displayName ?? "Project"
+        case .freeTerminal:
+            return "Terminals"
+        case nil:
+            return "Sessions"
+        }
+    }
+
+    private func spaceName(forPaneID paneID: UUID) -> String {
+        guard let tab = workspace?.tabs.first(where: { $0.splitTree.allPaneIDs.contains(paneID) }) else {
+            return "Sessions"
+        }
+        return spaceName(forTabID: tab.id)
+    }
+
+    private func paneTitle(for paneID: UUID) -> String {
+        guard let workspace else { return "" }
+        return workspace.paneTitles[paneID]
+            ?? workspace.tabs.first(where: { $0.splitTree.allPaneIDs.contains(paneID) })?.title
+            ?? ""
     }
 
     private func sessionSummary() -> [String: Any] {
@@ -566,5 +623,53 @@ final class RemoteControlServer {
     private static func uuid(_ value: Any?) -> UUID? {
         guard let string = value as? String else { return nil }
         return UUID(uuidString: string)
+    }
+}
+
+/// One attach or detach, for Settings › Remote access › Recent takeovers.
+struct RemoteTakeover: Identifiable, Equatable {
+    enum State {
+        case attached
+        case left
+    }
+
+    let id = UUID()
+    let paneTitle: String
+    let spaceName: String
+    let cols: Int
+    let rows: Int
+    /// The desktop kept its size; `cols`×`rows` is the desktop pane.
+    let pinned: Bool
+    let state: State
+    let date: Date
+
+    /// The matching "left" entry; a new row with its own id.
+    func left(at date: Date) -> RemoteTakeover {
+        RemoteTakeover(
+            paneTitle: paneTitle,
+            spaceName: spaceName,
+            cols: cols,
+            rows: rows,
+            pinned: pinned,
+            state: .left,
+            date: date
+        )
+    }
+}
+
+/// Recent takeovers, newest first, in memory only. Owned by the app rather than
+/// the control server so the Settings window can observe it before the server
+/// starts.
+@Observable
+final class RemoteTakeoverLog {
+    static let limit = 20
+
+    private(set) var entries: [RemoteTakeover] = []
+
+    func record(_ entry: RemoteTakeover) {
+        entries.insert(entry, at: 0)
+        if entries.count > Self.limit {
+            entries.removeLast(entries.count - Self.limit)
+        }
     }
 }

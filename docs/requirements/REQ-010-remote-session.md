@@ -476,3 +476,4 @@ htop                      # 颜色 + 连续刷新
 | 2026-10-28 | 产品形态修正：`openowl` 默认进入**全屏会话面板**（tab 分组 + 实时预览），子命令降为脚本接口；服务端新增 `preview`（纯文本尾行） |
 | 2026-10-28 | B1–B3 完成并本地 E2E 验证：control socket、快照泵、raw 输入（fork 新增 `ghostty_surface_input_raw`）、size ownership、`openowl` CLI/TUI/attach、使用手册与安装脚本；真机（UU 远程终端）验证待做 |
 | 2026-10-30 | `openowl` 默认改为**直接接管桌面当前聚焦的 pane**（无聚焦才开面板）；接管中新增 `Ctrl-A s` 切换会话（打开面板）；`openowl panel` 直接开面板；路线 A 暂缓（决策 15、16） |
+| 2026-11-08 | 桌面侧接管可见化（REQ-011 R1）：`GhosttyAppManager.remoteOwners` 发布接管状态；被接管 pane 青色边框 + 横幅（Take back）替代原 NSTextField 徽标；已是焦点时点 pane、本地按键也收回尺寸；状态栏 `Remote · N attached`；Settings 改左侧分区并新增 Remote access 页（就绪检测、ssh/mosh 命令、最近 20 条接管记录）；落地 §6.6 的 Pin desktop size（`openowl.remote.pinDesktopSize`，打开后 attach 只看不改尺寸）。控制协议不变 |

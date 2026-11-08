@@ -114,9 +114,32 @@ openowl attach 5F2236AE     # id 前缀够区分就行
 
 - `openowl attach` 会把 pane 的 pty 改成**你当前终端的大小**（`stty size` 能看到变化），所以 `vim`/`claude` 会按窄屏重排
 - `Ctrl-A d` 离开后，pty 立刻恢复成桌面窗口的尺寸
-- 接管期间桌面那块 pane 会把远程尺寸的画面**等比放大铺满**（不拉伸、保留宽高比、留白在底部），右上角显示「远程接管中 47×22 · 点一下收回」；点一下那个 pane 或写一个字，本地立即收回尺寸
+- 接管期间桌面那块 pane 会把远程尺寸的画面**等比放大铺满**（不拉伸、保留宽高比、留白在底部），顶部有青色横幅（见 §3.1）；在桌面点一下那个 pane（哪怕它本来就是焦点）、在里面敲一个键、或点横幅上的 **Take back**，本地立即收回尺寸
+- 收回后手机仍然连着；手机下一次 resize（横竖屏切换）会重新拿回尺寸——"手机在用就以手机为准"
 - 换句话说：桌面看到"字变大了、宽度变窄了"是设计行为，不是在渲染别的 pane
 - 手机建议横屏：iPhone 横屏约 80 列，TUI 才舒展
+- 不想让桌面跟着变：打开 **Settings › Remote access › Pin desktop size**。之后的接管不再改 pty 尺寸，手机只看桌面布局（大于手机屏幕时只显示底部几行），桌面横幅写「Viewed remotely」。`openowl attach` 带 `resize: false` 时同样按"只看"处理
+
+### 3.1 桌面上能看到什么
+
+| 位置 | 显示 |
+|---|---|
+| 被接管的 pane | 1pt 青色边框；顶部横幅：脉动的青点（「减弱动态效果」下不动）、**Controlled remotely**、`openowl attach · 47×22 · 18 min`、"Click the pane or type to take back"、**Take back** 按钮。Pin desktop size 下为 **Viewed remotely** + `openowl attach · 18 min`，没有尺寸、提示和按钮 |
+| 状态栏左侧 | 有 pane 被接管时出现青点 + `Remote · N attached` |
+
+横幅盖在终端上方而不是挤占高度，所以出现/消失都不会让 pane 改尺寸。
+
+### 3.2 设置 › Remote access
+
+Settings 窗口改为左侧分区（Appearance / Terminal / Remote access）。Remote access 页：
+
+- **就绪检查**（每次打开该页、以及从别的 App 切回 openOwl 时重新检测）
+  - `openowl command installed`：`~/.local/bin/openowl` 是否存在、链接目标是否还在；缺失或断链时提示运行 `./scripts/install-cli.sh`
+  - `Remote Login (SSH)`：探测本机 `127.0.0.1:22` 能否连上。远程登录由 launchd 托管 sshd 的 22 端口，只有开着时才监听；`systemsetup -getremotelogin` 需要管理员、`launchctl print system/com.openssh.sshd` 普通用户被拒，所以不用它们。关着时给 **Open System Settings**（直达 通用 › 共享）
+  - `Reachable away from home`：装了 Tailscale（`/usr/local/bin`、`/opt/homebrew/bin` 或 App 内的 CLI）就跑 `tailscale ip -4` 取地址，另列 `en*` 网卡的局域网 IPv4
+- **Connect from your phone**：可复制的 `ssh -t <用户>@<主机> openowl` 与 `mosh <用户>@<主机> -- openowl`。主机优先用 Tailscale 地址，没有时用 Bonjour 名（`<LocalHostName>.local`，仅同一局域网可用）
+- **While a pane is attached**：Pin desktop size 开关（UserDefaults `openowl.remote.pinDesktopSize`，默认关，下一次接管生效）
+- **Recent takeovers**：本次启动以来最近 20 条接管/离开记录（pane · Space、Attached / Left、尺寸、时间），只存内存
 
 ## 4. 限制（有意为之）
 
@@ -161,8 +184,11 @@ openowl attach 5F2236AE     # id 前缀够区分就行
 
 | 文件 | 作用 |
 |---|---|
-| `openOwl/Remote/RemoteControlServer.swift` | unix socket（0600）、JSON 行协议、会话列表、快照泵、输入路由 |
-| `openOwl/Ghostty/GhosttyApp.swift` | `remoteSnapshot` / `beginRemoteSize` / `pasteText` 等桥接 |
-| `openOwl/Ghostty/GhosttyTerminal.swift` | size ownership（远程接管期间不让窗口布局抢回尺寸） |
+| `openOwl/Remote/RemoteControlServer.swift` | unix socket（0600）、JSON 行协议、会话列表、快照泵、输入路由；Pin desktop size；`RemoteTakeoverLog`（最近 20 条接管记录） |
+| `openOwl/Remote/RemoteAccessReadiness.swift` | 设置页的就绪检测（CLI 链接、22 端口、Tailscale / 局域网地址）与连接命令 |
+| `openOwl/Ghostty/GhosttyApp.swift` | `remoteSnapshot` / `beginRemoteSize` / `pasteText` 等桥接；发布 `remoteOwners`（被接管的 pane）与 `takeBackRemoteSize` |
+| `openOwl/Ghostty/GhosttyTerminal.swift` | size ownership（远程接管期间不让窗口布局抢回尺寸）；获得焦点、点击、本地按键时收回尺寸 |
+| `openOwl/Features/Terminal/RemoteTakeoverBanner.swift` | 被接管 pane 的青色边框与横幅 |
+| `openOwl/App/SettingsView.swift` | Settings 左侧分区与 Remote access 页 |
 | `Tools/openowl/` | CLI：管理页、attach 中继、send/new/ls/status |
 | `ghostty`（fork） | `ghostty_surface_format_vt`（VT 快照）、`ghostty_surface_input_raw`（原样按键） |

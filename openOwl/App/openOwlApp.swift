@@ -13,6 +13,7 @@ struct openOwlApp: App {
     /// Remote session control server (REQ-010). Starts with the app; the socket
     /// is 0600 in Application Support so only this user can attach.
     @State private var remoteServer: RemoteControlServer?
+    @State private var remoteTakeovers = RemoteTakeoverLog()
 
     init() {
         Self.setupEnvironment()
@@ -69,7 +70,8 @@ struct openOwlApp: App {
                         let server = RemoteControlServer(
                             workspace: workspaceStore,
                             ghostty: ghosttyManager,
-                            projects: projectStore
+                            projects: projectStore,
+                            takeovers: remoteTakeovers
                         )
                         server.start()
                         remoteServer = server
@@ -124,6 +126,7 @@ struct openOwlApp: App {
 
         Settings {
             SettingsView()
+                .environment(remoteTakeovers)
         }
 
         Window("Update Available", id: "update") {
