@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 统一分区标题样式 — 大写字母 + tracking + tertiary 色
+/// 统一分区标题样式 — 句首大写（调用方给什么就显示什么）、12/500、tertiary 色
 struct SectionTitle: View {
     let text: String
 
@@ -9,9 +9,8 @@ struct SectionTitle: View {
     }
 
     var body: some View {
-        Text(text.uppercased())
+        Text(text)
             .font(AppFonts.sectionHeader)
-            .tracking(AppFonts.sectionTracking)
             .foregroundStyle(AppPalette.textTertiary)
     }
 }

@@ -308,7 +308,7 @@ cd .. && ./scripts/setup.sh                # 重建 xcframework（按 commit SHA
 - **剪贴板确认弹窗（安全）**：`confirm_read_clipboard_cb` 从「自动 confirmed = true」改成真的弹 NSAlert（sheet 优先，无窗口时 modal）。paste 保护命中时显示内容预览 + Paste/Cancel；程序请求读剪贴板（`clipboard-read` 默认 ask，OSC 52 / Kitty read）时显示 Allow/Cancel；客户端带了凭据时（`can_remember`）多一个「Remember for this terminal」勾选框；拒绝走新增的 `ghostty_surface_deny_clipboard_request`
 - **OSC 8 / 链接安全（安全）**：移植 Ghostty 1.4 的 `macos/sources/Helpers/UntrustedURL.swift` → `openOwl/Security/UntrustedURL.swift`，并把 `GHOSTTY_ACTION_OPEN_URL` 改成「宿主先认领（文件 → 我们的编辑器），没认领就自己按策略处理，**永远 return true**」。这样 libghostty 的兜底裸 opener（`internal_os.open`）再也不会拿到终端里的字符串。策略：控制符/双向覆盖字符/零宽字符直接拒；`http(s)` 必须有 host；`file` 走真实路径校验（应用包、脚本、可执行位、设备文件全部拒）；自定义 scheme 先弹窗显示目标 + 会启动哪个 App
 - **`ghostty_surface_has_selection`（Copy 菜单校验）**：`TerminalNSView` 实现 `NSMenuItemValidation`，用 libghostty 的权威答案决定 Edit > Copy 是否可用，不再自己从 NSScrollView 推测
-- **前台进程显示**：`ghostty_surface_foreground_pid` + `proc_pidpath` 得到前台进程名，状态栏在路径/分支后面显示一个安静的小 chip（`claude`、`vim`、`docker`…）。空闲 shell 不显示（zsh/bash/fish 等过滤掉），2s 轮询 + 聚焦 pane 变化时刷新。单测覆盖 pid→名字解析与 shell 过滤
+- **前台进程显示**：`ghostty_surface_foreground_pid` + `proc_pidpath` 得到前台进程名，供远程会话列表（`RemoteControlServer`）显示每个 pane 在跑什么。空闲 shell 不显示（zsh/bash/fish 等过滤掉）。单测覆盖 pid→名字解析与 shell 过滤。状态栏原先在路径/分支后的前台进程 chip（2s 轮询）已在 REQ-011 T1（2026-11-08）随状态栏改版移除
 
 ### ssh 与 terminfo（1.4 行为变化）
 

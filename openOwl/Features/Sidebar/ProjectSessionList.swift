@@ -57,9 +57,8 @@ struct ProjectSessionList: View {
         // parking `plus.diamond` mid-header instead of against the edge.
         HStack(spacing: 6) {
             if projectStore.activeFreeTerminalID != nil {
-                Text("TERMINAL")
+                Text("Terminal")
                     .font(AppFonts.sectionHeader)
-                    .tracking(AppFonts.sectionTracking)
                     .foregroundStyle(AppPalette.textTertiary)
                 Spacer(minLength: 0)
             } else if let project = projectStore.activeRootProject {
@@ -87,9 +86,8 @@ struct ProjectSessionList: View {
                     .accessibilityLabel("Create worktree")
                 }
             } else {
-                Text("SESSIONS")
+                Text("Sessions")
                     .font(AppFonts.sectionHeader)
-                    .tracking(AppFonts.sectionTracking)
                     .foregroundStyle(AppPalette.textTertiary)
                 Spacer(minLength: 0)
             }

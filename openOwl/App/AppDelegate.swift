@@ -131,7 +131,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     weak var rightDockStore: RightDockStore?
     weak var fileExplorerStore: FileExplorerStore?
     private var localKeyMonitor: Any?
-    private let resourceMonitor = ResourceMonitor()
+    let resourceMonitor = ResourceMonitor()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         GitExecutable.logChoice()

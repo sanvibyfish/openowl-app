@@ -20,6 +20,8 @@ openOwl 运行期间每分钟检查当前登录用户的进程，在单进程内
 
 关闭 openOwl 主窗口不会停止监控；完全退出应用后监控停止。
 
+状态栏左侧常驻显示 openOwl 自身的占用：`CPU N% · N GB`，口径是 openOwl 进程加上它启动的所有子孙进程（shell 以及 pane 里跑的程序），随每次采样（60 秒）刷新。启动后第一次采样还没有 CPU 速率，显示 `CPU — · N GB`。
+
 ## 3. 技术实现
 
 ### 3.1 采样
@@ -40,14 +42,20 @@ openOwl 运行期间每分钟检查当前登录用户的进程，在单进程内
 
 CPU 百分比通过相邻采样之间的累计 CPU 时间增量计算，因此多核进程可以超过 100%。
 
-### 3.3 通知与生命周期
+### 3.3 状态栏占用
+
+- `ProcessResourceSnapshot` 记录 `parentPID`（`pbi_ppid`）。
+- `ResourceUsageSummary(rootPID:current:previous:)` 从 openOwl 的 PID 出发按 `parentPID` 广度优先收集进程树，内存为树内 RSS 之和；CPU 为树内各进程（按 `PID + 启动时间` 匹配上一次采样）累计 CPU 时间增量 ÷ 采样间隔，与告警一样多核可超过 100%。上一次采样里没有的进程不计 CPU。
+- `ResourceMonitor` 是 `@Observable`，每次采样写 `latestUsage`；`openOwlApp` 把 `AppDelegate.resourceMonitor` 注入环境，`StatusBarView` 读取。
+
+### 3.4 通知与生命周期
 
 - `ResourceMonitor` 由 `AppDelegate` 持有，在应用启动时开始，在应用终止时停止。
 - 使用 `UNUserNotificationCenter` 发送本地通知。
 - `AppDelegate` 实现前台通知回调，因此 openOwl 位于前台时也会显示资源告警。
 - 告警和通知失败写入 `AppLogger` 的 `resource-monitor` tag。
 
-### 3.4 测试
+### 3.5 测试
 
 `ResourceMonitorTests` 覆盖：
 
@@ -55,7 +63,8 @@ CPU 百分比通过相邻采样之间的累计 CPU 时间增量计算，因此�
 - 10 分钟内存增长判断。
 - 连续 3 次高 CPU 采样。
 - PID 复用隔离。
-- 当前进程的真实 `libproc` 采样。
+- 当前进程的真实 `libproc` 采样（含 `parentPID`）。
+- 状态栏占用：只统计进程树、首次采样无 CPU、新进程不计 CPU、取整与 GB 格式。
 
 ## 4. 注意事项
 
@@ -80,3 +89,4 @@ CPU 百分比通过相邻采样之间的累计 CPU 时间增量计算，因此�
 | 日期 | 说明 |
 |------|------|
 | 2026-07-31 | 采样循环收敛为单个 `catch`：`Task.sleep` 只抛 `CancellationError`，原先第二段 catch 不可达，且其中无条件的 `monitoringTask = nil` 会在 stop/start 之后把新任务清成孤儿，导致下一次 `start()` 放行出第二个共享同一 `alertEngine` 的采样循环 |
+| 2026-11-08 | REQ-011 T1：采样增加 `parentPID`，新增 `ResourceUsageSummary`，`ResourceMonitor` 发布 `latestUsage` 供状态栏显示 openOwl 进程树的 `CPU N% · N GB` |

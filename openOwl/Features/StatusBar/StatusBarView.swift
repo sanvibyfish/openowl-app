@@ -1,28 +1,19 @@
 import SwiftUI
 
-/// Bottom status bar — quiet Muxy-style strip: path · project · branch left,
-/// context mode right. 28pt, no loud chrome.
+/// Bottom status bar — quiet Zed-style strip (REQ-011): location · branch,
+/// remote count and openOwl's CPU / memory left; Claude incident and the
+/// command hint right. 30pt, 12pt muted text, no top divider.
 struct StatusBarView: View {
     @Environment(GitChangesStore.self) private var gitStore
-    @Environment(RightDockStore.self) private var rightDockStore
     @Environment(ProjectStore.self) private var projectStore
-    @Environment(FileExplorerStore.self) private var fileExplorerStore
-    @Environment(TerminalWorkspaceStore.self) private var workspaceStore
     @Environment(GhosttyAppManager.self) private var ghosttyManager
-
-    /// Foreground process of the focused pane (claude, vim, docker…). Polled
-    /// because libghostty has no "job changed" signal for embedders; the call is
-    /// a pid lookup plus proc_pidpath, so a slow interval is enough.
-    @State private var foregroundProcess: String?
+    @Environment(ResourceMonitor.self) private var resourceMonitor
+    @Environment(ClaudeStatusStore.self) private var claudeStatusStore
 
     static let height: CGFloat = AppSpacing.statusBarHeight
 
-    private let foregroundPoller = Timer
-        .publish(every: 2, on: .main, in: .common)
-        .autoconnect()
-
     var body: some View {
-        HStack(alignment: .center, spacing: 8) {
+        HStack(alignment: .center, spacing: 12) {
             StatusBarLocationLabel(
                 path: abbreviatedActivePath,
                 projectName: activeProjectName,
@@ -30,12 +21,16 @@ struct StatusBarView: View {
                 changesCount: totalChangesCount
             )
 
-            if let foregroundProcess {
-                StatusBarProcessChip(name: foregroundProcess)
-            }
-
             if !ghosttyManager.remoteOwners.isEmpty {
                 StatusBarRemoteLabel(attachedCount: ghosttyManager.remoteOwners.count)
+            }
+
+            if let usage = resourceMonitor.latestUsage {
+                Text(usage.statusBarText)
+                    .font(AppFonts.statusBar.monospacedDigit())
+                    .foregroundStyle(AppPalette.textMuted)
+                    .lineLimit(1)
+                    .help("openOwl and the processes running in its terminals, sampled every minute")
             }
 
             Spacer(minLength: 8)
@@ -44,39 +39,15 @@ struct StatusBarView: View {
             MetalStatsView()
             #endif
 
-            StatusBarContextInfo(
-                visibleArea: visibleArea,
-                selectedFileName: fileExplorerStore.selectedNode?.name
-            )
+            if claudeStatusStore.shouldShowIncidentBanner {
+                StatusBarClaudeIncidentChip()
+            }
+
+            StatusBarCommandHint()
         }
         .padding(.horizontal, 12)
         .frame(height: Self.height)
         .background(AppPalette.elevated)
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(AppPalette.border)
-                .frame(height: 1)
-        }
-        .onReceive(foregroundPoller) { _ in
-            refreshForegroundProcess()
-        }
-        .onChange(of: workspaceStore.activeFocusedPaneID) { _, _ in
-            refreshForegroundProcess()
-        }
-        .onAppear {
-            refreshForegroundProcess()
-        }
-    }
-
-    private func refreshForegroundProcess() {
-        guard let paneID = workspaceStore.activeFocusedPaneID else {
-            foregroundProcess = nil
-            return
-        }
-        let name = ghosttyManager.foregroundProcessName(for: paneID)
-        if name != foregroundProcess {
-            foregroundProcess = name
-        }
     }
 
     private var activeProjectName: String? {
@@ -94,14 +65,6 @@ struct StatusBarView: View {
         return (url.standardizedFileURL.path as NSString).abbreviatingWithTildeInPath
     }
 
-    private var visibleArea: StatusBarVisibleArea {
-        guard rightDockStore.isExpanded else { return .terminal }
-        switch rightDockStore.activeTab {
-        case .files: return .files
-        case .git: return .git
-        }
-    }
-
     private var totalChangesCount: Int {
         guard let snapshot = gitStore.statusSnapshot else { return 0 }
         return snapshot.staged.count
@@ -111,28 +74,6 @@ struct StatusBarView: View {
 }
 
 // MARK: - Location (left)
-
-/// Chip naming the process currently in the foreground of the focused pane.
-/// Deliberately quiet: it only appears when something other than the shell runs.
-private struct StatusBarProcessChip: View {
-    let name: String
-
-    var body: some View {
-        Text(name)
-            .font(.system(size: 10, weight: .medium, design: .monospaced))
-            .foregroundStyle(AppPalette.textSecondary)
-            .lineLimit(1)
-            .truncationMode(.middle)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .background(
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(AppPalette.surface.opacity(0.7))
-            )
-            .help("Foreground process in the focused pane")
-            .accessibilityLabel("Foreground process \(name)")
-    }
-}
 
 /// Shown while any pane has a remote client attached (REQ-010).
 private struct StatusBarRemoteLabel: View {
@@ -207,49 +148,69 @@ private struct StatusBarLocationLabel: View {
     }
 }
 
-// MARK: - Context Info (right)
+// MARK: - Right
 
-enum StatusBarVisibleArea {
-    case terminal
-    case git
-    case files
-}
-
-private struct StatusBarContextInfo: View {
-    let visibleArea: StatusBarVisibleArea
-    let selectedFileName: String?
+/// Claude status incident (REQ-006). Click opens the incident; Dismiss hides it
+/// until the next incident.
+private struct StatusBarClaudeIncidentChip: View {
+    @Environment(ClaudeStatusStore.self) private var claudeStatusStore
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        HStack(spacing: 5) {
-            switch visibleArea {
-            case .terminal:
-                Image(systemName: "terminal")
+        Button {
+            openURL(claudeStatusStore.bannerIncidentURL)
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "exclamationmark.triangle.fill")
                     .font(AppFonts.toolbarIcon)
-                Text("Terminal")
+                Text(claudeStatusStore.bannerTitle)
                     .font(AppFonts.statusBar)
-
-            case .git:
-                Image(systemName: "arrow.triangle.pull")
-                    .font(AppFonts.toolbarIcon)
-                Text("Git")
-                    .font(AppFonts.statusBar)
-
-            case .files:
-                if let name = selectedFileName {
-                    Image(systemName: "doc")
-                        .font(AppFonts.toolbarIcon)
-                    Text(name)
-                        .font(AppFonts.statusBar)
-                        .lineLimit(1)
-                } else {
-                    Image(systemName: "folder")
-                        .font(AppFonts.toolbarIcon)
-                    Text("Files")
-                        .font(AppFonts.statusBar)
-                }
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .foregroundStyle(AppPalette.warning)
+            .padding(.horizontal, 7)
+            .frame(height: 20)
+            .background(
+                RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusSmall, style: .continuous)
+                    .fill(AppPalette.warning.opacity(0.12))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusSmall, style: .continuous)
+                    .strokeBorder(AppPalette.warning.opacity(0.35), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .help(claudeStatusStore.bannerTitle)
+        .contextMenu {
+            Button("Open status page") {
+                openURL(claudeStatusStore.bannerIncidentURL)
+            }
+            Button("Dismiss") {
+                claudeStatusStore.dismissCurrentIncident()
             }
         }
-        .foregroundStyle(AppPalette.textTertiary)
+    }
+}
+
+/// "⌘⇧P Commands" — the palette itself arrives with REQ-011 T6.
+private struct StatusBarCommandHint: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("⌘⇧P")
+                .font(AppFonts.meta)
+                .foregroundStyle(AppPalette.textMuted)
+                .padding(.horizontal, 5)
+                .frame(height: 18)
+                .overlay(
+                    RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusSmall, style: .continuous)
+                        .strokeBorder(AppPalette.chipBorder, lineWidth: 1)
+                )
+            Text("Commands")
+                .font(AppFonts.statusBar)
+                .foregroundStyle(AppPalette.textMuted)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

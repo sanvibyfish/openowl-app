@@ -13,24 +13,55 @@ enum AppConstants {
 
 // MARK: - Design System
 
-/// 语义调色盘 — 自适应亮/暗模式，尊重用户系统设置
+/// 调色盘 — REQ-011 Zed 风格 token。暗色值取自设计稿（基准），亮色是按同样层级
+/// 推出来的对应值；跟随 Appearance 设置（System / Light / Dark）动态切换。
+/// 终端配色不在这里：由 Ghostty 配置和主题决定。
 enum AppPalette {
-    // 背景 4 层（system semantic colors adapt to light/dark mode）
-    static let base      = Color(nsColor: .windowBackgroundColor)
-    static let surface   = Color(nsColor: .controlBackgroundColor)
-    static let elevated  = Color(nsColor: .underPageBackgroundColor)
-    static let overlay   = Color(nsColor: .controlBackgroundColor)
+    // 背景层（暗色：window < card < overlay，hover / selected 叠在两者之上）
+    static let windowBase = dynamic(light: 0xEDEEF0, dark: 0x0E0F11)
+    static let card       = Color(nsColor: ns.card)
+    static let overlay    = dynamic(light: 0xFFFFFF, dark: 0x18191C)
+    static let hover      = Color(nsColor: ns.hover)
+    static let selected   = dynamic(light: 0xDCDFE4, dark: 0x1D1F23)
 
-    // 文字 3 层
-    static let textPrimary: Color   = .primary
-    static let textSecondary: Color = .secondary
-    static let textTertiary  = Color(nsColor: .tertiaryLabelColor)
+    // 线
+    static let divider     = dynamic(light: 0xE0E2E5, dark: 0x1F2125)
+    static let border      = dynamic(light: 0xD5D8DC, dark: 0x22252A)
+    static let inputBorder = dynamic(light: 0xCDD0D5, dark: 0x26292E)
+    static let chipBorder  = dynamic(light: 0xC4C8CE, dark: 0x2C2F35)
 
-    // 边框 — hairline-soft so chrome recedes (Muxy-style); hover still a bit stronger
-    static let border      = Color.primary.opacity(0.08)
+    // 文字
+    static let textPrimary = Color(nsColor: ns.textPrimary)
+    static let textBody    = dynamic(light: 0x33363B, dark: 0xC9CCD2)
+    static let textRowIdle = dynamic(light: 0x464A51, dark: 0xB4B8BF)
+    static let textMuted   = dynamic(light: 0x656A73, dark: 0x8B9099)
+    static let textFaint   = dynamic(light: 0x787D86, dark: 0x80858E)
 
-    // 强调色（respects user's system accent color）
-    static let accent: Color = .accentColor
+    // 强调色：聚焦边框（50%）+ 3pt 光晕（8%）、链接
+    static let accent = Color(nsColor: ns.accent)
+
+    // 状态色
+    static let warning  = dynamic(light: 0xA86F12, dark: 0xE0A84E)
+    static let added    = dynamic(light: 0x2C8544, dark: 0x7FBF8E)
+    static let modified = dynamic(light: 0xA36C17, dark: 0xD9A75A)
+    static let deleted  = dynamic(light: 0xC23F4A, dark: 0xE5787F)
+
+    // 警告横幅（磁盘变更等）
+    static let warningBannerBackground = dynamic(light: 0xFBF1DD, dark: 0x2A2416)
+    static let warningBannerBorder     = dynamic(light: 0xEBD4A5, dark: 0x3A2E1A)
+    static let warningBannerText       = dynamic(light: 0x5A410E, dark: 0xF0D7A8)
+
+    // 主按钮（Commit、Stage file）
+    static let primaryButton     = dynamic(light: 0x2F6EBF, dark: 0x2B4A78)
+    static let primaryButtonText = dynamic(light: 0xFFFFFF, dark: 0xE6EEFB)
+
+    // 旧角色名 → 新 token。现有视图按这些名字取色，换值即换新外观；
+    // 后续任务改到具体 token 后再删。
+    static let base          = card        // 面板内容区
+    static let surface       = hover       // 悬停、小胶囊底色
+    static let elevated      = windowBase  // 工具栏 / 状态栏等外框
+    static let textSecondary = textMuted
+    static let textTertiary  = textFaint
 
     // 远程接管（REQ-010）— 青色只用于"pane 正被远程使用"，暗色值来自 REQ-011 设计稿
     static let remote                 = dynamic(light: 0x17766B, dark: 0x5CC8B8)
@@ -42,6 +73,10 @@ enum AppPalette {
     static let remoteButtonText       = dynamic(light: 0xFFFFFF, dark: 0x08201D)
 
     private static func dynamic(light: UInt32, dark: UInt32) -> Color {
+        Color(nsColor: dynamicNS(light: light, dark: dark))
+    }
+
+    private static func dynamicNS(light: UInt32, dark: UInt32) -> NSColor {
         func color(_ hex: UInt32) -> NSColor {
             NSColor(
                 srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
@@ -50,17 +85,17 @@ enum AppPalette {
                 alpha: 1
             )
         }
-        return Color(nsColor: NSColor(name: nil) { appearance in
+        return NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? color(dark) : color(light)
-        })
+        }
     }
 
-    // NSColor 变体 — 供 CodeEditSourceEditor 等需要 NSColor 的 API 使用
+    // NSColor 变体 — 供 CodeEditSourceEditor 等需要 NSColor 的 API 使用；同名 Color token 由这里派生
     enum ns {
-        static let surface: NSColor   = .controlBackgroundColor
-        static let elevated: NSColor  = .underPageBackgroundColor
-        static let textPrimary: NSColor = .labelColor
-        static let accent: NSColor    = .controlAccentColor
+        static let card: NSColor        = dynamicNS(light: 0xFFFFFF, dark: 0x141518)
+        static let hover: NSColor       = dynamicNS(light: 0xE4E6E9, dark: 0x1C1E22)
+        static let textPrimary: NSColor = dynamicNS(light: 0x1C1E21, dark: 0xE6E7EA)
+        static let accent: NSColor      = dynamicNS(light: 0x2F6EBF, dark: 0x74ADE8)
     }
 }
 
@@ -71,11 +106,11 @@ enum AppFonts {
         if #available(macOS 26, *) { return .headline }
         return .system(size: 16, weight: .semibold)
     }
+    /// Section labels ("Spaces", "Worktrees") — 12/500, sentence case, no tracking.
     static var sectionHeader: Font {
-        if #available(macOS 26, *) { return .caption.weight(.semibold) }
-        return .system(size: 10, weight: .semibold)
+        if #available(macOS 26, *) { return .callout.weight(.medium) }
+        return .system(size: 12, weight: .medium)
     }
-    static let sectionTracking: CGFloat = 1.5
     static var primaryLabel: Font {
         if #available(macOS 26, *) { return .callout.weight(.medium) }
         return .system(size: 12, weight: .medium)
@@ -93,8 +128,13 @@ enum AppFonts {
         return .system(size: 10)
     }
     static var statusBar: Font {
-        if #available(macOS 26, *) { return .subheadline }
-        return .system(size: 11)
+        if #available(macOS 26, *) { return .callout }
+        return .system(size: 12)
+    }
+    /// Keyboard hints and meta badges — 11/500.
+    static var meta: Font {
+        if #available(macOS 26, *) { return .subheadline.weight(.medium) }
+        return .system(size: 11, weight: .medium)
     }
 
     // Intentionally fixed: 9pt badge is too small for any semantic font
@@ -113,15 +153,79 @@ enum AppFonts {
 }
 
 enum AppSpacing {
-    static let cornerRadius: CGFloat = 6
-    static let cornerRadiusSmall: CGFloat = 4
+    /// Rows, tab chips, buttons.
+    static let cornerRadius: CGFloat = 7
+    /// Keyboard hints, badges.
+    static let cornerRadiusSmall: CGFloat = 5
     /// Matches `editorTabBarHeight` so a panel's tool header and the editor /
     /// diff tab bar beside it sit on the same baseline — a 32/28 mismatch put
     /// a visible step in the divider between the two columns.
     static let headerHeight: CGFloat = 28
-    static let statusBarHeight: CGFloat = 28
+    static let statusBarHeight: CGFloat = 30
     static let editorTabBarHeight: CGFloat = 28
     static let listRowHeight: CGFloat = 26
+
+    // REQ-011 layout
+    static let sidebarWidth: CGFloat = 260
+    static let sidebarWidthRange: ClosedRange<CGFloat> = 220...360
+    static let inspectorWidth: CGFloat = 340
+    static let inspectorWidthRange: ClosedRange<CGFloat> = 280...560
+    static let cardCornerRadius: CGFloat = 10
+    /// Gap around and between cards.
+    static let cardGutter: CGFloat = 10
+    static let cardHeaderHeight: CGFloat = 36
+    static let overlayCornerRadius: CGFloat = 12
+    static let tabRowHeight: CGFloat = 48
+    static let tabChipHeight: CGFloat = 28
+    static let tabChipCornerRadius: CGFloat = 7
+}
+
+/// Motion tokens (REQ-011). Under Reduce Motion every one of them becomes a
+/// plain fade of the same length: use `animation(reduceMotion:)` and
+/// `transition(_:reduceMotion:)` with `@Environment(\.accessibilityReduceMotion)`.
+enum AppMotion {
+    case hover
+    case focus
+    case selection
+    case tabChip
+    case inspector
+    case sidebar
+    case paletteIn
+    case paletteOut
+    case chevron
+
+    var duration: TimeInterval {
+        switch self {
+        case .hover: 0.08
+        case .focus: 0.12
+        case .selection: 0.18
+        case .tabChip: 0.16
+        case .inspector: 0.22
+        case .sidebar: 0.24
+        case .paletteIn: 0.14
+        case .paletteOut: 0.10
+        case .chevron: 0.16
+        }
+    }
+
+    var animation: Animation {
+        switch self {
+        case .hover, .focus, .chevron, .paletteIn, .paletteOut:
+            .easeOut(duration: duration)
+        case .inspector:
+            .spring(response: 0.28, dampingFraction: 0.9)
+        case .selection, .tabChip, .sidebar:
+            .spring(duration: duration, bounce: 0)
+        }
+    }
+
+    func animation(reduceMotion: Bool) -> Animation {
+        reduceMotion ? .easeInOut(duration: duration) : animation
+    }
+
+    static func transition(_ transition: AnyTransition, reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .opacity : transition
+    }
 }
 
 // MARK: - Editor Theme Colors (syntax highlighting — precise values, not semantic)

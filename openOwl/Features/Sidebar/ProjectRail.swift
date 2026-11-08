@@ -9,8 +9,6 @@ import SwiftUI
 struct ProjectRail: View {
     @Environment(ProjectStore.self) private var projectStore
     @Environment(TerminalWorkspaceStore.self) private var workspace
-    @Environment(ClaudeStatusStore.self) private var claudeStatusStore
-    @Environment(\.openURL) private var openURL
 
     /// Bound from ContentView — toggles the worktree/pane session list.
     @Binding var isSessionListVisible: Bool
@@ -43,10 +41,6 @@ struct ProjectRail: View {
             }
 
             Spacer(minLength: 0)
-
-            if claudeStatusStore.shouldShowIncidentBanner {
-                claudeIncidentButton
-            }
 
             // Toggle session list (worktrees + panes)
             RailStripButton(
@@ -220,27 +214,6 @@ struct ProjectRail: View {
         }
     }
 
-    private var claudeIncidentButton: some View {
-        RailStripButton(
-            width: Self.width,
-            isSelected: false,
-            help: claudeStatusStore.bannerTitle,
-            action: { openURL(claudeStatusStore.bannerIncidentURL) }
-        ) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(Color.yellow)
-        }
-        .contextMenu {
-            Button("Open status page") {
-                openURL(claudeStatusStore.bannerIncidentURL)
-            }
-            Button("Dismiss") {
-                claudeStatusStore.dismissCurrentIncident()
-            }
-        }
-    }
-
     private var railDivider: some View {
         Rectangle()
             .fill(AppPalette.border)
@@ -281,9 +254,8 @@ private struct AddProjectPopover: View {
                     .frame(height: 1)
                     .padding(.vertical, 2)
 
-                Text("INACTIVE")
+                Text("Inactive")
                     .font(AppFonts.sectionHeader)
-                    .tracking(AppFonts.sectionTracking)
                     .foregroundStyle(AppPalette.textTertiary)
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
@@ -412,9 +384,8 @@ private struct ProjectRailPopover: View {
             // Worktrees
             let worktrees = projectStore.worktrees(for: project.id)
             if !worktrees.isEmpty {
-                Text("WORKTREES")
+                Text("Worktrees")
                     .font(AppFonts.sectionHeader)
-                    .tracking(AppFonts.sectionTracking)
                     .foregroundStyle(AppPalette.textTertiary)
                     .padding(.horizontal, 12)
                     .padding(.top, 10)

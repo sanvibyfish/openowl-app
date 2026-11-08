@@ -27,7 +27,9 @@
 
 ## 4. UI 行为
 
-异常提醒卡片（Sidebar 底部）：
+> 2026-11-08 起（REQ-011 T1）提醒显示在**状态栏右侧的琥珀色 chip**：文字为 incident 标题，点击打开状态页，右键 `Open status page` / `Dismiss`（Dismiss 即忽略本次 incident）。下面的卡片样式是最初的 Sidebar 版本，之后曾移到 Project Rail 底部的图标按钮，均已不再使用。
+
+异常提醒卡片（Sidebar 底部，已废弃）：
 
 ```
 ⚠ Opus 4.6 Errors
@@ -80,3 +82,4 @@ Anthropic is reporting an active incident.
 | 2026-03-18 | 初稿，锁定判定规则/刷新策略/失败策略 |
 | 2026-03-18 | 完成实现与测试 |
 | 2026-03-18 | 调整为“异常浮层提醒 + 可关闭 + 按 incident 忽略” |
+| 2026-11-08 | REQ-011 T1：提醒从 Project Rail 底部移到状态栏右侧琥珀色 chip，右键菜单 Open status page / Dismiss 不变；`ClaudeStatusStore` 逻辑不变 |

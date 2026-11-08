@@ -269,7 +269,7 @@ struct GitChangesView: View {
         let staged = store.statusSnapshot?.staged ?? []
         if !staged.isEmpty {
             CollapsibleSection(
-                title: "Staged Changes",
+                title: "Staged changes",
                 count: staged.count,
                 action: {
                     AnyView(

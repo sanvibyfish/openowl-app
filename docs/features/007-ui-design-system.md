@@ -1,10 +1,96 @@
 # FEAT-007: UI 设计系统升级
 
-> 状态：🔵 Draft | 创建日期：2026-03-16
+> 状态：🟡 In Progress | 创建日期：2026-03-16
+
+> 2026-11-08 起设计系统以 [REQ-011 Zed 风格界面重构](../requirements/REQ-011-zed-ui-redesign.md) 为准。§0 是已落地的 token（REQ-011 T1）；§1–§3 是 2026-03 的旧提案（Seedex 对比、accent 竖条、全大写分区标题、下划线 Tab），已被 REQ-011 取代，只留作历史。
 
 ---
 
-## 1. 现状审查
+## 0. 当前实现（REQ-011 T1）
+
+所有 token 在 `openOwl/Shared/Constants.swift`。
+
+### 0.1 颜色 `AppPalette`
+
+动态 `NSColor`（`NSColor(name:dynamicProvider:)`，按 `.aqua` / `.darkAqua` 取值），跟随 Settings › Appearance（System / Light / Dark）。暗色值来自设计稿，是基准；亮色按同样层级推出（窗口浅灰、卡片纯白、文字深灰、状态色压暗以保证白底对比度）。终端配色不走 `AppPalette`，仍由 Ghostty 配置决定。
+
+| Token | 暗色 | 亮色 | 用途 |
+|-------|------|------|------|
+| `windowBase` | #0e0f11 | #edeef0 | 窗口、侧栏、tab 行、状态栏 |
+| `card` | #141518 | #ffffff | 终端 / 编辑器 / diff 卡片、检视面板、编辑器背景 |
+| `overlay` | #18191c | #ffffff | 命令面板等浮层 |
+| `hover` | #1c1e22 | #e4e6e9 | 行 / 按钮悬停、编辑器当前行 |
+| `selected` | #1d1f23 | #dcdfe4 | 选中行、激活 tab chip、Settings 导航选中 |
+| `divider` | #1f2125 | #e0e2e5 | 卡片头部下沿、分区分隔线 |
+| `border` | #22252a | #d5d8dc | 卡片 / 检视面板边框 |
+| `inputBorder` | #26292e | #cdd0d5 | 输入框边框、tab 组之间的竖线 |
+| `chipBorder` | #2c2f35 | #c4c8ce | 激活 tab chip、kbd 提示边框 |
+| `textPrimary` | #e6e7ea | #1c1e21 | 名称、激活标签 |
+| `textBody` | #c9ccd2 | #33363b | 正文 |
+| `textRowIdle` | #b4b8bf | #464a51 | 侧栏未选中行 |
+| `textMuted` | #8b9099 | #656a73 | 分区标题、状态栏 |
+| `textFaint` | #80858e | #787d86 | 分支、路径等 meta |
+| `accent` | #74ade8 | #2f6ebf | 聚焦边框（50%）+ 3pt 光晕（8%）、链接 |
+| `warning` | #e0a84e | #a86f12 | 警告、Claude 故障 chip |
+| `added` / `modified` / `deleted` | #7fbf8e / #d9a75a / #e5787f | #2c8544 / #a36c17 / #c23f4a | Git 状态 |
+| `warningBanner{Background,Border,Text}` | #2a2416 / #3a2e1a / #f0d7a8 | #fbf1dd / #ebd4a5 / #5a410e | 磁盘变更横幅 |
+| `primaryButton` / `primaryButtonText` | #2b4a78 / #e6eefb | #2f6ebf / #ffffff | Commit、Stage file |
+| `remote*` | #5cc8b8 等 | #17766b 等 | 只用于远程接管（REQ-010 / R1） |
+
+旧角色名保留为别名，现有视图不改调用点就换上新外观；后续任务改到具体 token 后删除：
+
+| 旧名 | 现在指向 | 之前 |
+|------|---------|------|
+| `base` | `card` | `windowBackgroundColor` |
+| `surface` | `hover` | `controlBackgroundColor` |
+| `elevated` | `windowBase` | `underPageBackgroundColor` |
+| `textSecondary` | `textMuted` | `.secondary` |
+| `textTertiary` | `textFaint` | `tertiaryLabelColor` |
+| `accent` | 固定蓝 #74ade8 | 系统强调色 |
+
+`AppPalette.ns` 提供 `card` / `hover` / `textPrimary` / `accent` 的 `NSColor`（CodeEditSourceEditor、AppKit 行视图），同名 `Color` token 由它派生。
+
+### 0.2 字体 `AppFonts`
+
+- 分区标题 `sectionHeader`：12/500，句首大写，不加 tracking（`sectionTracking` 已删除，`SectionTitle` 不再转大写）
+- 状态栏 `statusBar`：12
+- `meta`：11/500，kbd 提示和徽标
+- 其他字号暂未改，随 T2–T5 的视图重写调整
+
+### 0.3 尺寸 `AppSpacing`
+
+| 常量 | 值 |
+|------|----|
+| `cornerRadius` / `cornerRadiusSmall` | 7（行、chip、按钮）/ 5（kbd、徽标） |
+| `cardCornerRadius` / `overlayCornerRadius` | 10 / 12 |
+| `cardGutter` / `cardHeaderHeight` | 10 / 36 |
+| `sidebarWidth` / `sidebarWidthRange` | 260 / 220–360 |
+| `inspectorWidth` / `inspectorWidthRange` | 340 / 280–560 |
+| `tabRowHeight` / `tabChipHeight` / `tabChipCornerRadius` | 48 / 28 / 7 |
+| `statusBarHeight` | 30 |
+
+### 0.4 动效 `AppMotion`
+
+| case | 时长 | 曲线 |
+|------|------|------|
+| `hover` | 80ms | ease-out |
+| `focus`（卡片聚焦边框） | 120ms | ease-out |
+| `selection`（选中背景滑动） | 180ms | spring |
+| `tabChip`（tab 增删） | 160ms | spring |
+| `inspector` | 220ms | spring(response 0.28, damping 0.9) |
+| `sidebar` | 240ms | spring |
+| `paletteIn` / `paletteOut` | 140 / 100ms | ease-out |
+| `chevron`（文件夹展开） | 160ms | ease-out |
+
+开启“减弱动态效果”时：`animation(reduceMotion: true)` 返回同时长的 ease-in-out，`AppMotion.transition(_:reduceMotion: true)` 返回 `.opacity`，即全部退化为淡入淡出。
+
+### 0.5 状态栏
+
+见 REQ-011 §2：30pt、12pt muted、无顶部分隔线。左侧 路径 · 项目 · 分支、`Remote · N attached`、`CPU N% · N GB`（FEAT-010 `ResourceMonitor.latestUsage`）；右侧 DEBUG 下的 Metal 指标、Claude 故障琥珀 chip（REQ-006）、`⌘⇧P Commands` 提示（命令面板在 T6 接上）。前台进程 chip 与 Terminal / Git / Files 上下文标签已删除。
+
+---
+
+## 1. 现状审查（2026-03，已被 REQ-011 取代）
 
 ### 1.1 对比分析（openOwl vs Seedex AI）
 
@@ -29,7 +115,9 @@
 
 ---
 
-## 2. 设计方案
+## 2. 设计方案（旧提案）
+
+> 以下为 2026-03 旧提案，已被 REQ-011 取代。
 
 ### Phase 1: 调色盘 + 侧边栏（最高优先）
 
@@ -187,7 +275,7 @@ VStack(spacing: 12) {
 
 ---
 
-## 3. 实施计划
+## 3. 实施计划（旧提案）
 
 | 阶段 | 改动 | 影响文件 | 预估 |
 |------|------|---------|------|
@@ -204,15 +292,15 @@ VStack(spacing: 12) {
 
 ## 4. 设计原则
 
-1. **层次优先于装饰**: 用背景色深浅区分层级，不用线框
+1. **层次优先于装饰**: 用背景色深浅区分层级；只有卡片和检视面板用 1pt 边框（REQ-011）
 2. **呼吸感**: 宁可留白多一点，不要信息挤在一起
-3. **统一 token**: 所有颜色/字体/间距都从 AppPalette/AppFonts 取，不硬编码
-4. **动画克制**: 只在状态切换时加动画，不加无意义的装饰动画
-5. **macOS 原生**: 侧边栏用系统材质，不自造 blur
+3. **统一 token**: 所有颜色/字体/间距/动效都从 AppPalette/AppFonts/AppSpacing/AppMotion 取，不硬编码
+4. **动画克制**: 只在状态切换时加动画，不加无意义的装饰动画；减弱动态效果时只淡入淡出
+5. **macOS 原生**: 系统字体、系统红绿灯，不自造 blur
 
 ## 5. 相关需求
 
-- 无独立需求文档（属于全局设计改进）
+- [REQ-011 Zed 风格界面重构](../requirements/REQ-011-zed-ui-redesign.md)
 
 ## 6. 更新记录
 
@@ -223,3 +311,4 @@ VStack(spacing: 12) {
 | 2026-07-31 | `RailChrome.hairline` / `RailChrome.background` 并入 `AppPalette.border` / `AppPalette.elevated`——两者取值相同，保留两个 token 会在调色时漂移；`RailChrome` 只保留尺寸常量 |
 | 2026-08-01 | 抽出 `SelectableRowChrome` + `panelToolHeader` 共享修饰器；Right Dock Files/Git 列表选中态与工具栏 chrome 对齐 `ProjectSessionList` |
 | 2026-08-01 | SSOT 闭环：`SelectableRowMetrics` + AppKit `AccentBarTableRowView`（文件树 outline 去掉系统蓝选中）；`ProjectSessionList` / rail popover 迁到同一 `selectableRowChrome` |
+| 2026-11-08 | REQ-011 T1：`AppPalette` 从系统语义色换成设计稿 token（动态亮/暗色），新增 `AppMotion` 与侧栏 / 检视面板 / 卡片 / tab 行尺寸；分区标题改句首大写 12/500；状态栏改版。旧提案 §1–§3 标为已取代，状态改 🟡 In Progress |

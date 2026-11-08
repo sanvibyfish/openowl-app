@@ -94,7 +94,7 @@ struct SettingsView: View {
                             .frame(height: 30)
                             .background(
                                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(section == item ? Color.primary.opacity(0.08) : .clear)
+                                    .fill(section == item ? AppPalette.selected : .clear)
                             )
                             .contentShape(Rectangle())
                     }

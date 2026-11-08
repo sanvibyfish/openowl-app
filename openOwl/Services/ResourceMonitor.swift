@@ -9,6 +9,7 @@ struct ProcessIdentity: Hashable, Sendable {
 
 struct ProcessResourceSnapshot: Equatable, Sendable {
     let identity: ProcessIdentity
+    let parentPID: pid_t
     let name: String
     let residentBytes: UInt64
     let cpuTimeNanoseconds: UInt64
@@ -47,6 +48,67 @@ struct ResourceAlert: Equatable, Sendable {
     let memoryGrowthBytes: UInt64?
     let cpuPercent: Double?
     let detectedAt: Date
+}
+
+/// openOwl's footprint for the status bar: the app plus every process started
+/// under it (shells, and whatever runs in the panes), from one sample.
+struct ResourceUsageSummary: Equatable, Sendable {
+    /// nil on the first sample — CPU is a rate between two samples. Multi-core
+    /// work can exceed 100%, same as the alert rules.
+    let cpuPercent: Double?
+    let residentBytes: UInt64
+
+    init(
+        rootPID: pid_t,
+        current: [ProcessResourceSnapshot],
+        previous: [ProcessResourceSnapshot]
+    ) {
+        var childrenByParent: [pid_t: [ProcessResourceSnapshot]] = [:]
+        for snapshot in current {
+            childrenByParent[snapshot.parentPID, default: []].append(snapshot)
+        }
+
+        // Breadth-first from the root. `visited` keeps a parent link that went
+        // stale between proc_pidinfo calls (PID reuse) from looping forever.
+        var tree = current.filter { $0.identity.pid == rootPID }
+        var visited = Set(tree.map(\.identity.pid))
+        var index = 0
+        while index < tree.count {
+            for child in childrenByParent[tree[index].identity.pid] ?? []
+            where visited.insert(child.identity.pid).inserted {
+                tree.append(child)
+            }
+            index += 1
+        }
+
+        residentBytes = tree.reduce(0) { $0 + $1.residentBytes }
+
+        let previousByIdentity = Dictionary(
+            previous.map { ($0.identity, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        guard let sampledAt = current.first?.capturedAt,
+              let previousAt = previous.first?.capturedAt,
+              sampledAt > previousAt else {
+            cpuPercent = nil
+            return
+        }
+        let cpuNanoseconds = tree.reduce(UInt64(0)) { total, snapshot in
+            guard let before = previousByIdentity[snapshot.identity],
+                  snapshot.cpuTimeNanoseconds >= before.cpuTimeNanoseconds else {
+                return total
+            }
+            return total + (snapshot.cpuTimeNanoseconds - before.cpuTimeNanoseconds)
+        }
+        cpuPercent = Double(cpuNanoseconds) / 1_000_000_000
+            / sampledAt.timeIntervalSince(previousAt) * 100
+    }
+
+    /// "CPU 12% · 1.4 GB"; "CPU — · 1.4 GB" until the second sample.
+    var statusBarText: String {
+        let cpu = cpuPercent.map { "\(Int($0.rounded()))%" } ?? "—"
+        return "CPU \(cpu) · \(ResourceAlert.formatGiB(residentBytes))"
+    }
 }
 
 struct ResourceAlertEngine {
@@ -245,6 +307,7 @@ struct ProcessResourceSampler: Sendable {
         let cpuTimeTicks = info.ptinfo.pti_total_user + info.ptinfo.pti_total_system
         return ProcessResourceSnapshot(
             identity: ProcessIdentity(pid: processID, startTime: startTime),
+            parentPID: pid_t(info.pbsd.pbi_ppid),
             name: processName(processID),
             residentBytes: info.ptinfo.pti_resident_size,
             cpuTimeNanoseconds: Self.nanoseconds(
@@ -288,10 +351,15 @@ struct ProcessResourceSampler: Sendable {
 }
 
 @MainActor
+@Observable
 final class ResourceMonitor {
+    /// Latest openOwl footprint, shown in the status bar. nil before the first sample.
+    private(set) var latestUsage: ResourceUsageSummary?
+
     private let samplingInterval: Duration
     private var alertEngine: ResourceAlertEngine
     private var monitoringTask: Task<Void, Never>?
+    private var previousSnapshots: [ProcessResourceSnapshot] = []
     /// Called when an alert concerns this process (openOwl). Wire to surface dump.
     var onSelfProcessAlert: ((ResourceAlert) -> Void)?
 
@@ -342,6 +410,13 @@ final class ResourceMonitor {
         }
 
         let selfPID = ProcessInfo.processInfo.processIdentifier
+        latestUsage = ResourceUsageSummary(
+            rootPID: selfPID,
+            current: snapshots,
+            previous: previousSnapshots
+        )
+        previousSnapshots = snapshots
+
         for alert in alertEngine.evaluate(snapshots) {
             AppLogger.log("resource-monitor", alert.logMessage)
             deliverNotification(for: alert)

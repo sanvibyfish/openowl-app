@@ -37,6 +37,7 @@ struct openOwlApp: App {
                 .environment(fileExplorerStore)
                 .environment(claudeStatusStore)
                 .environment(rightDockStore)
+                .environment(appDelegate.resourceMonitor)
                 .onAppear {
                     // Apply saved appearance preference (system/light/dark)
                     NSApp.appearance = AppAppearance.current.nsAppearance

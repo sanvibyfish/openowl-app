@@ -122,6 +122,67 @@ struct ResourceMonitorTests {
         #expect(current.name.isEmpty == false)
         #expect(current.residentBytes > 0)
         #expect(current.capturedAt == capturedAt)
+        #expect(current.parentPID == getppid())
+    }
+
+    @Test func usageSummary_sumsTheRootAndItsDescendantsOnly() {
+        let start = Date(timeIntervalSince1970: 6_000)
+        let app = ProcessIdentity(pid: 10, startTime: 1)
+        let shell = ProcessIdentity(pid: 11, startTime: 1)
+        let tool = ProcessIdentity(pid: 12, startTime: 1)
+        let unrelated = ProcessIdentity(pid: 20, startTime: 1)
+        func sample(cpuSeconds: UInt64, at date: Date) -> [ProcessResourceSnapshot] {
+            [
+                snapshot(identity: app, parentPID: 1, residentGiB: 1, cpuTimeNanoseconds: cpuSeconds * 1_000_000_000, at: date),
+                snapshot(identity: shell, parentPID: 10, residentGiB: 1, cpuTimeNanoseconds: 0, at: date),
+                snapshot(identity: tool, parentPID: 11, residentGiB: 2, cpuTimeNanoseconds: cpuSeconds * 1_000_000_000, at: date),
+                snapshot(identity: unrelated, parentPID: 1, residentGiB: 5, cpuTimeNanoseconds: cpuSeconds * 9_000_000_000, at: date),
+            ]
+        }
+
+        let first = ResourceUsageSummary(rootPID: 10, current: sample(cpuSeconds: 0, at: start), previous: [])
+        #expect(first.residentBytes == 4 * 1_073_741_824)
+        #expect(first.cpuPercent == nil)
+        #expect(first.statusBarText == "CPU — · 4.0 GB")
+
+        // 60s later app and tool each burned 30s of CPU: 60s / 60s = 100%.
+        let second = ResourceUsageSummary(
+            rootPID: 10,
+            current: sample(cpuSeconds: 30, at: start.addingTimeInterval(60)),
+            previous: sample(cpuSeconds: 0, at: start)
+        )
+        #expect(second.cpuPercent == 100)
+        #expect(second.statusBarText == "CPU 100% · 4.0 GB")
+    }
+
+    @Test func usageSummary_ignoresCPUOfProcessesNewSinceThePreviousSample() {
+        let start = Date(timeIntervalSince1970: 7_000)
+        let app = ProcessIdentity(pid: 10, startTime: 1)
+        let previous = [snapshot(identity: app, parentPID: 1, cpuTimeNanoseconds: 0, at: start)]
+        let current = [
+            snapshot(identity: app, parentPID: 1, cpuTimeNanoseconds: 6_000_000_000, at: start.addingTimeInterval(60)),
+            // PID reuse: same pid as a previous child, different start time.
+            snapshot(identity: ProcessIdentity(pid: 11, startTime: 2), parentPID: 10, cpuTimeNanoseconds: 50_000_000_000, at: start.addingTimeInterval(60)),
+        ]
+
+        let summary = ResourceUsageSummary(rootPID: 10, current: current, previous: previous)
+        #expect(summary.cpuPercent == 10)
+        #expect(summary.residentBytes == 2 * 1_073_741_824)
+    }
+
+    @Test func usageSummary_roundsCPUAndFormatsMemory() {
+        let start = Date(timeIntervalSince1970: 8_000)
+        let app = ProcessIdentity(pid: 10, startTime: 1)
+        let summary = ResourceUsageSummary(
+            rootPID: 10,
+            current: [ProcessResourceSnapshot(
+                identity: app, parentPID: 1, name: "openOwl",
+                residentBytes: 1_503_238_553, cpuTimeNanoseconds: 7_400_000_000,
+                capturedAt: start.addingTimeInterval(60)
+            )],
+            previous: [snapshot(identity: app, parentPID: 1, cpuTimeNanoseconds: 0, at: start)]
+        )
+        #expect(summary.statusBarText == "CPU 12% · 1.4 GB")
     }
 
     @Test func samplerConvertsMachAbsoluteTimeToNanoseconds() {
@@ -136,12 +197,14 @@ struct ResourceMonitorTests {
 
     private func snapshot(
         identity: ProcessIdentity,
+        parentPID: pid_t = 1,
         residentGiB: UInt64 = 1,
         cpuTimeNanoseconds: UInt64 = 0,
         at date: Date
     ) -> ProcessResourceSnapshot {
         ProcessResourceSnapshot(
             identity: identity,
+            parentPID: parentPID,
             name: "Test Process",
             residentBytes: residentGiB * 1_073_741_824,
             cpuTimeNanoseconds: cpuTimeNanoseconds,
