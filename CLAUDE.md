@@ -43,11 +43,14 @@ open openOwl.xcodeproj
 openOwl/
 ├── App/                    # SwiftUI App 入口
 ├── Features/
-│   ├── Terminal/           # libghostty 终端视图
-│   ├── Git/                # Git 变更面板、Diff 视图
-│   ├── FileExplorer/       # 文件浏览器
-│   ├── RightDock/          # 右侧 inspector 面板（含 Activity rail）
-│   ├── Sidebar/            # 项目列表导航
+│   ├── Terminal/           # libghostty 终端视图、TabStrip
+│   ├── Main/               # 主卡片（终端 / 文件 / diff 共用外框）
+│   ├── Editor/             # EditorStore、文件 tab、Markdown 预览
+│   ├── Git/                # Changes 检视面板、DiffCard
+│   ├── FileExplorer/       # 文件树（Files 检视面板）
+│   ├── Inspector/          # 右侧检视面板（Files / Changes）
+│   ├── Palette/            # ⌘⇧P 命令面板
+│   ├── Sidebar/            # Spaces 侧栏
 │   └── StatusBar/          # 底部状态栏
 ├── Services/
 │   ├── GitService.swift    # git CLI 封装
