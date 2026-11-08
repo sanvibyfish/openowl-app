@@ -10,7 +10,7 @@ struct TerminalPanel: NSViewRepresentable {
     var launchConfiguration: TerminalSurfaceConfiguration? = nil
     var onFocus: (() -> Void)? = nil
     @Environment(GhosttyAppManager.self) var appManager
-    @Environment(RightDockStore.self) var rightDockStore
+    @Environment(InspectorStore.self) var inspectorStore
     @Environment(TerminalWorkspaceStore.self) var workspace
 
     func makeNSView(context: Context) -> TerminalScrollView {
@@ -53,7 +53,7 @@ struct TerminalPanel: NSViewRepresentable {
     func updateNSView(_ nsView: TerminalScrollView, context: Context) {
         nsView.terminalView.onFocus = onFocus
         nsView.workspace = workspace
-        nsView.freezeTerminalWidth = rightDockStore.shouldFreezeTerminalResize && !rightDockStore.isFullscreen
+        nsView.freezeTerminalWidth = inspectorStore.shouldFreezeTerminalResize && !inspectorStore.isFullscreen
         nsView.setTerminalVisibility(isVisible)
     }
 }

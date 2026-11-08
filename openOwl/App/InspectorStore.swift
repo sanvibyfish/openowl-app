@@ -2,38 +2,48 @@ import CoreGraphics
 import Foundation
 import Observation
 
-enum RightDockTab: String, CaseIterable, Hashable, Identifiable {
+enum InspectorTab: String, CaseIterable, Hashable, Identifiable {
     case files
-    case git
+    case changes
+
+    /// Reads the persisted tab. Before REQ-011 the Changes tab was stored as "git".
+    init?(persisted raw: String) {
+        if raw == "git" {
+            self = .changes
+        } else {
+            self.init(rawValue: raw)
+        }
+    }
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .files: return "Files"
-        case .git: return "Git"
+        case .changes: return "Changes"
         }
     }
 
     var systemImage: String {
         switch self {
         case .files: return "folder"
-        case .git: return "point.bottomleft.forward.to.point.topright.scurvepath"
+        case .changes: return "point.bottomleft.forward.to.point.topright.scurvepath"
         }
     }
 }
 
+/// Open state, tab and width of the inspector panel right of the main card
+/// (REQ-011). Toggled from the Files / Changes buttons in the tab row and
+/// ⌘⇧E / ⌘⇧G.
 @MainActor
 @Observable
-final class RightDockStore {
-    static let minWidth: CGFloat = 320
-    /// When Files editor / Git diff is visible, dock must be wide enough that
-    /// neither the list column nor the detail column gets crushed mid-glyph.
+final class InspectorStore {
+    static let defaultWidth: CGFloat = AppSpacing.inspectorWidth
+    static let widthRange: ClosedRange<CGFloat> = AppSpacing.inspectorWidthRange
+    /// Until T4 / T5 move the editor and diff into the main card they still
+    /// render inside the inspector, which then needs room for both columns.
     static let minWidthWithDetail: CGFloat = 520
-    static let defaultWidth: CGFloat = 520
-    /// Width used when the active tab's detail panel is hidden — narrow enough
-    /// to comfortably fit just the tree/changes list without dead space.
-    static let listOnlyWidth: CGFloat = 280
+    /// Cap relative to the main column, so a small window keeps a usable card.
     static let maxWidthFraction: CGFloat = 0.55
 
     private static let keyExpanded = "openowl.rightDock.isExpanded"
@@ -50,11 +60,11 @@ final class RightDockStore {
                 endInteractiveResize()
                 isFullscreen = false
             }
-            startDockResizeAnimation()
+            startResizeAnimation()
         }
     }
 
-    var activeTab: RightDockTab {
+    var activeTab: InspectorTab {
         didSet { UserDefaults.standard.set(activeTab.rawValue, forKey: Self.keyActiveTab) }
     }
 
@@ -62,27 +72,28 @@ final class RightDockStore {
         didSet { UserDefaults.standard.set(Double(width), forKey: Self.keyWidth) }
     }
 
-    /// Fullscreen is session-scoped — not persisted across launches.
+    /// Inspector covers the main card. Session-scoped — not persisted.
+    /// Interim until T4 / T5: only offered while the editor or diff is shown.
     var isFullscreen: Bool = false {
         didSet {
             if isFullscreen { endInteractiveResize() }
-            startDockResizeAnimation()
+            startResizeAnimation()
         }
     }
 
-    /// True only during the ~400ms window after the dock starts expanding/collapsing.
-    /// Used by TerminalPanel to freeze terminal resize during the animation to prevent
-    /// destructive PTY reflow, then auto-releases so the terminal can resize normally.
-    private(set) var isAnimatingDockResize: Bool = false
-    private var dockResizeTimer: DispatchWorkItem?
+    /// True only during the ~400ms window after the panel starts opening or
+    /// closing. TerminalPanel freezes the terminal's pty size meanwhile so the
+    /// grid does not reflow on every animation frame, then resizes once.
+    private(set) var isAnimating: Bool = false
+    private var animationTimer: DispatchWorkItem?
 
-    /// True while the user is dragging the dock resize handle. The terminal
-    /// should keep rendering clipped to its host, but the PTY size must not
-    /// follow every intermediate drag width.
+    /// True while the user is dragging the resize handle. The terminal keeps
+    /// rendering clipped to its host, but the pty size must not follow every
+    /// intermediate drag width.
     private(set) var isInteractingWithWidthResize: Bool = false
 
     var shouldFreezeTerminalResize: Bool {
-        isAnimatingDockResize || isInteractingWithWidthResize
+        isAnimating || isInteractingWithWidthResize
     }
 
     /// File explorer: false hides the editor pane, leaving only the tree.
@@ -101,7 +112,7 @@ final class RightDockStore {
         }
     }
 
-    /// Git changes: false hides the diff pane, leaving only the changes list.
+    /// Changes: false hides the diff pane, leaving only the changes list.
     var gitShowsDiff: Bool {
         didSet { UserDefaults.standard.set(gitShowsDiff, forKey: Self.keyGitShowsDiff) }
     }
@@ -110,10 +121,9 @@ final class RightDockStore {
         let defaults = UserDefaults.standard
         self.isExpanded = defaults.object(forKey: Self.keyExpanded) as? Bool ?? false
         let savedTab = defaults.string(forKey: Self.keyActiveTab) ?? ""
-        self.activeTab = RightDockTab(rawValue: savedTab) ?? .git
+        self.activeTab = InspectorTab(persisted: savedTab) ?? .changes
         let savedWidth = defaults.object(forKey: Self.keyWidth) as? Double
-        let resolvedWidth = CGFloat(savedWidth ?? Double(Self.defaultWidth))
-        self.width = max(Self.minWidth, resolvedWidth)
+        self.width = Self.clamped(CGFloat(savedWidth ?? Double(Self.defaultWidth)))
         self.filesShowsEditor = defaults.object(forKey: Self.keyFilesShowsEditor) as? Bool ?? true
         self.filesShowsTree = defaults.object(forKey: Self.keyFilesShowsTree) as? Bool ?? true
         self.gitShowsDiff = defaults.object(forKey: Self.keyGitShowsDiff) as? Bool ?? true
@@ -122,13 +132,17 @@ final class RightDockStore {
         }
     }
 
-    func startDockResizeAnimation() {
-        dockResizeTimer?.cancel()
-        isAnimatingDockResize = true
+    static func clamped(_ width: CGFloat) -> CGFloat {
+        min(max(width, widthRange.lowerBound), widthRange.upperBound)
+    }
+
+    func startResizeAnimation() {
+        animationTimer?.cancel()
+        isAnimating = true
         let work = DispatchWorkItem { [weak self] in
-            self?.isAnimatingDockResize = false
+            self?.isAnimating = false
         }
-        dockResizeTimer = work
+        animationTimer = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
     }
 
@@ -144,40 +158,34 @@ final class RightDockStore {
     var showsDetailForActiveTab: Bool {
         switch activeTab {
         case .files: return filesShowsEditor
-        case .git: return gitShowsDiff
+        case .changes: return gitShowsDiff
         }
     }
 
-    /// Floor for the current mode. List-only reports `listOnlyWidth` because
-    /// that is exactly what `effectiveWidth` renders in that mode — reporting
-    /// `minWidth` here would have the type contradict its own output.
     var currentMinWidth: CGFloat {
-        showsDetailForActiveTab ? Self.minWidthWithDetail : Self.listOnlyWidth
+        showsDetailForActiveTab ? Self.minWidthWithDetail : Self.widthRange.lowerBound
     }
 
-    /// Width the dock panel actually occupies, given fullscreen state and
-    /// whether the active tab is showing its detail pane. The host passes its
-    /// own width so fullscreen can stretch to fill it.
+    /// Widest the panel may get beside a main column of `hostWidth`. The list
+    /// alone stops at the 560 design maximum; with the editor / diff inside it
+    /// may grow to the host cap like the old dock did.
+    func maxWidth(hostWidth: CGFloat) -> CGFloat {
+        let hostCap = max(0, hostWidth * Self.maxWidthFraction)
+        return showsDetailForActiveTab ? hostCap : min(Self.widthRange.upperBound, hostCap)
+    }
+
+    /// Width the panel actually occupies. The host cap wins over the floor so
+    /// a small window never pushes the card off screen.
     func effectiveWidth(hostWidth: CGFloat) -> CGFloat {
         if isFullscreen { return max(0, hostWidth) }
-        let maxW = Self.maxNormalWidth(hostWidth: hostWidth)
-        if !showsDetailForActiveTab {
-            return min(Self.listOnlyWidth, maxW)
-        }
-        // Prefer the detail floor so HSplit columns aren't crushed mid-glyph.
-        // The outer min still lets a small window win.
-        return min(max(width, currentMinWidth), maxW)
+        return min(max(width, currentMinWidth), maxWidth(hostWidth: hostWidth))
     }
 
-    static func maxNormalWidth(hostWidth: CGFloat) -> CGFloat {
-        max(0, hostWidth * maxWidthFraction)
-    }
-
-    /// Toolbar button behavior:
-    /// - panel 折叠 → 展开并切到该 tab
-    /// - panel 已展开且 tab 相同 → 折叠
-    /// - panel 已展开且 tab 不同 → 切到该 tab（保持展开）
-    func toggle(tab: RightDockTab) {
+    /// Files / Changes button and ⌘⇧E / ⌘⇧G:
+    /// - collapsed → open on that tab
+    /// - open on the same tab → collapse
+    /// - open on the other tab → switch, stay open
+    func toggle(_ tab: InspectorTab) {
         if !isExpanded {
             activeTab = tab
             isExpanded = true
@@ -188,26 +196,20 @@ final class RightDockStore {
         }
     }
 
-    func collapse() {
-        isExpanded = false
-    }
-
-    func expand(tab: RightDockTab) {
+    func expand(tab: InspectorTab) {
         activeTab = tab
         isExpanded = true
     }
 
-    /// No-op when panel is collapsed (no fullscreen without an open panel).
+    /// No-op when the panel is collapsed (no fullscreen without an open panel).
     func toggleFullscreen() {
         guard isExpanded else { return }
         isFullscreen.toggle()
     }
 
-    /// Clamp width to [currentMinWidth, maxWidth]. Caller passes the live maxWidth
-    /// derived from the host window.
-    func setWidth(_ newWidth: CGFloat, maxWidth: CGFloat) {
+    func setWidth(_ newWidth: CGFloat, hostWidth: CGFloat) {
         let floor = currentMinWidth
-        let clampedMax = max(floor, maxWidth)
-        width = min(max(floor, newWidth), clampedMax)
+        let ceiling = max(floor, maxWidth(hostWidth: hostWidth))
+        width = min(max(floor, newWidth), ceiling)
     }
 }

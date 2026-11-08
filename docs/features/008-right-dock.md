@@ -1,177 +1,150 @@
-# FEAT-008: Right Dock + 独立 Terminals
+# FEAT-008: 检视面板 + Tab 行 + 终端卡片
 
-> 状态：✅ Done | 创建日期：2026-05-07 | 完成日期：2026-05-07
+> 状态：🟡 In Progress | 创建日期：2026-05-07 | 完成日期：2026-05-07（Right Dock）；REQ-011 T3 改版 2026-11-08
+>
+> 文件名沿用 `008-right-dock.md`。原 Right Dock（右侧 Dock + 折叠 Rail）已在 REQ-011 T3 被检视面板（Inspector）取代；编辑器 / diff 搬进主卡片要到 T4 / T5，此前仍临时住在面板里（§3.5）。
 
 ---
 
 ## 1. 功能概述
 
-把"Toolbar 中央 4-tab 切换主区域"的旧布局重构为：
+主列（侧栏右侧）自上而下：
 
-- **中间区永远是 Terminal**（除非 right dock 全屏时被隐藏）
-- **右侧 Right Dock**：可折叠的 inspector，托管 Files / Git 两个固定 tab
-- **左侧 Project Rail**（2026-07-28）：48pt 窄图标轨，入口含 free terminal + 项目 monogram（见 [FEAT-006](006-project-sidebar.md)）；不再使用宽项目树
+- **Tab 行**（48pt，`TabStrip`）：当前 Space 的终端 tab、`+`，右侧 Files / Changes 两个开关按钮。**每个 Space（Home 和项目、worktree）都有 tab 行，⌘T 在项目里也可用。**
+- **终端卡片**（`MainCard`）：带边框的圆角卡片包住终端内容，36pt 头部显示焦点 pane 的标题、cwd、分支、分屏按钮；焦点 pane 被远程接管时横幅贴在头部下方。
+- **检视面板**（`InspectorPanel`）：卡片右侧 10pt 间距、同样卡片样式的面板，显示 Files 或 Changes，默认宽 340，可拖 280–560。
 
-详细需求与验收标准见 [REQ-007-right-dock.md](../requirements/REQ-007-right-dock.md)。
+原 Right Dock 的头部（Files / Git tab、项目名、Finder、全屏、折叠按钮）和折叠态右侧 Rail 已删除，入口统一为 Tab 行右上角的按钮和 ⌘⇧E / ⌘⇧G。
+
+需求与设计：[REQ-011](../requirements/REQ-011-zed-ui-redesign.md)（正文 §2 / §4 / §5 / §6，验收 A3–A4）。旧需求 [REQ-007](../requirements/REQ-007-right-dock.md) 的界面部分被取代。
 
 ## 2. 用户流程
 
-### 主流程：开发者写代码
-
-1. 启动 → 左 rail 顶部 free terminal（cwd=$HOME），中间区显示该终端
-2. 点左 rail 项目 monogram / popover 内 worktree → 中间区切换到该 project 的终端，free terminal 后台保留
-3. dock 折叠时点右侧 rail 的 Git 按钮 → 右侧 dock 展开显示 Git changes，Terminal 仍可见
-4. dock 展开后在顶部平面 tab header 中切换 Files / Git
-5. 点 header 折叠按钮 → dock 折叠；右侧 rail 重新显示 Files / Git 入口
-6. 拖 dock 左缘调宽度 → 持久化到 UserDefaults
-7. 关闭 app 重启 → dock 折叠/展开/tab/宽度恢复；free terminals 全部丢弃，重新创建一个 cwd=$HOME 的 terminal
-
-### 辅助流程：临时跑命令
-
-1. 点 Sidebar "TERMINALS" 区段 `+` 按钮 → 新增一个 free terminal（cwd=$HOME）
-2. 跑完命令后 hover 该行点 `✕` 关闭
-3. 当只剩 1 个 free terminal 时，所有 `✕` 自动隐藏（无法关闭最后一个）
+1. 在任一 Space 按 ⌘T 或点 Tab 行的 `+` → 当前 Space 新增一个终端 tab 并切过去；tab 带 160ms 进出动画，选中底色在 tab 间滑动（180ms）。
+2. 点 tab 切换；hover / 选中时 tab 右侧出现 ×（只剩一个 tab 时不显示，最后一个 tab 用 ⌘W 关闭，规则见 FEAT-002）。
+3. ⌘1–9 选当前 Space 的第 N 个 tab；⌃1–9 激活侧栏顺序第 N 个 Space（Home = 1，随后是项目及其 worktree）。
+4. 点右上角 Files → 面板滑出（220ms spring）显示文件树；再点 Changes → 面板切到 Changes；再点 Changes → 面板收起。⌘⇧E / ⌘⇧G（View 菜单 Files / Changes）同样行为。
+5. 拖面板左侧 10pt 间隙调宽，宽度持久化；重启后开合、tab、宽度恢复。
+6. ⌘D / ⇧⌘D 或卡片头部的两个分屏按钮分屏；多 pane 时未聚焦 pane 轻微变暗；终端拿到键盘焦点时卡片边框变成强调色 50% + 3pt 8% 光晕，焦点在面板或输入框时回到普通边框。
+7. 手机通过 `openowl` 接入当前 pane：卡片边框变青、头部下方出现接管横幅，对应 tab 的图标换成青色手机。分屏里非焦点 pane 被接管时，横幅以紧凑样式贴在那个 pane 顶部。
 
 ## 3. 技术实现
 
-### 3.1 新增模块
+### 3.1 模块
 
 ```
 openOwl/
 ├── App/
-│   └── RightDockStore.swift        # 管理 dock 状态
+│   ├── ContentView.swift          # 侧栏 │ 主列（TabStrip / MainCard + InspectorPanel）
+│   └── InspectorStore.swift       # 面板开合、tab、宽度、resize 冻结（原 RightDockStore）
 └── Features/
-    └── RightDock/
-        ├── RightDockView.swift     # tab bar + 内容 + 全屏/折叠/拖宽
-        └── RightDockRail.swift     # 折叠态窄图标条
+    ├── Terminal/TabStrip.swift    # Tab 行：终端 tab、+、Files / Changes（T4 在终端组后加文件 tab）
+    ├── Main/MainCard.swift        # 卡片外框、头部、接管横幅
+    └── Inspector/InspectorPanel.swift  # 面板外框 + Files / Changes 常驻 + ResizeHandle
 ```
 
-### 3.2 数据模型
+### 3.2 InspectorStore
 
 ```swift
-// RightDockStore.swift
-enum RightDockTab: String, CaseIterable, Hashable, Identifiable {
-    case files, git
-}
+enum InspectorTab: String { case files, changes }   // init?(persisted:) 把旧值 "git" 映射为 .changes
 
 @MainActor @Observable
-final class RightDockStore {
-    var isExpanded: Bool        // persisted (openowl.rightDock.isExpanded)
-    var activeTab: RightDockTab // persisted (openowl.rightDock.activeTab)
-    var width: CGFloat          // persisted (openowl.rightDock.width)
-    var isFullscreen: Bool = false  // session-only
+final class InspectorStore {
+    var isExpanded: Bool          // openowl.rightDock.isExpanded
+    var activeTab: InspectorTab   // openowl.rightDock.activeTab（新写入 "files" / "changes"）
+    var width: CGFloat            // openowl.rightDock.width，读入时夹到 280–560，默认 340
+    var isFullscreen: Bool        // 会话内，T4 / T5 删除
+    var filesShowsEditor / filesShowsTree / gitShowsDiff  // 仍持久化，T4 / T5 删除
+    private(set) var isAnimating: Bool                 // 开合后 0.4s
+    private(set) var isInteractingWithWidthResize: Bool
+    var shouldFreezeTerminalResize: Bool               // 两者之一为真
 
-    func toggle(tab: RightDockTab)
-    func collapse()
-    func expand(tab: RightDockTab)
+    func toggle(_ tab: InspectorTab)   // 收起→打开该 tab；已开同 tab→收起；已开另一 tab→切换
+    func expand(tab: InspectorTab)     // 外部入口：Quick Open、终端 ⌘ 点击路径、Files 的 Open Changes
     func toggleFullscreen()
-    func setWidth(_ newWidth: CGFloat, maxWidth: CGFloat)
-}
-
-// ProjectStore.swift
-enum ActiveKind: Hashable {
-    case project(String)
-    case freeTerminal(UUID)
-}
-
-extension ProjectStore {
-    let freeTerminalID: UUID          // 唯一的 free terminal（侧栏 Home），2026-11-08 起
-    var activeFreeTerminalID: UUID?
-    var activeKind: ActiveKind? { ... }  // computed
-
-    func activate(_ kind: ActiveKind)
-}
-
-// TerminalWorkspaceStore.swift
-typealias TerminalNamespace = ActiveKind  // 同形 enum，复用
-
-extension TerminalWorkspaceStore {
-    var activeNamespace: TerminalNamespace?
-    func switchNamespace(_ ns: TerminalNamespace?)
-    func newTab(for ns: TerminalNamespace? = nil)
-    func paneInfos(for ns: TerminalNamespace) -> [PaneInfo]
+    func effectiveWidth(hostWidth: CGFloat) -> CGFloat
+    func setWidth(_ newWidth: CGFloat, hostWidth: CGFloat)
 }
 ```
 
-### 3.3 关键设计
+键名沿用 `openowl.rightDock.*`，升级后开合、宽度、tab 不丢。
 
-**一、Surface 池保持扁平。** Tabs 通过 `tabNamespaceMap: [UUID: TerminalNamespace]` 索引到 namespace，但 ghostty surface 仍按 paneID 全局索引。namespace 只是分组维度，不影响 pane 生命周期。
-
-**二、`activeProjectID` 兼容层。** 36 处调用方仍用 stored var `activeProjectID: String?`。新增 `didSet` 在切到 project 时清 `activeFreeTerminalID`，保证两者互斥。`activeKind` 是 computed，读优先级 project > freeTerminal。
-
-**三、ContentView 三栏布局。** 旧 4-tab `ZStack` 删除，detail 区改为：
+### 3.3 布局（ContentView）
 
 ```swift
-GeometryReader { geo in
-    VStack {
-        HStack(spacing: 0) {
-            terminalContent
-                .frame(width: dock.isFullscreen ? 0 : nil)
-                .clipped()
-            Divider()
-                .frame(width: dock.isExpanded ? 1 : 0)
-                .opacity(dock.isExpanded ? 1 : 0)
-            RightDockView(hostWidth: geo.size.width)
-                .frame(width: dock.isExpanded
-                    ? dock.effectiveWidth(hostWidth: geo.size.width)
-                    : 0)
-                .opacity(dock.isExpanded ? 1 : 0)
-                .disabled(!dock.isExpanded)
-                .allowsHitTesting(dock.isExpanded)
-                .accessibilityHidden(!dock.isExpanded)
-            if !dock.isExpanded {
-                Divider()
-                RightDockRail()
-            }
-        }
-        Divider()
-        StatusBarView()
+VStack(spacing: 0) {
+    TabStrip(showsSidebarButton: !isSidebarVisible) { … }
+    HStack(spacing: 0) {
+        MainCard { terminalContent }
+            .frame(width: inspector.isFullscreen ? 0 : nil)
+        InspectorPanel(hostWidth: hostWidth)
+            .frame(width: inspector.isExpanded ? inspector.effectiveWidth(hostWidth:) : 0)
+            .padding(.leading, 展开且非全屏 ? 10 : 0)
+            .opacity / .disabled / .allowsHitTesting / .accessibilityHidden 跟随 isExpanded
     }
+    .padding(.horizontal, 10).padding(.bottom, 10)
+    .animation(AppMotion.inspector, value: isExpanded)   // 及 isFullscreen
 }
 ```
 
-`hostWidth` 通过 GeometryReader 读取 detail 区当前宽度。`RightDockStore.effectiveWidth(hostWidth:)` 会在每次布局时按当前窗口重新 clamp：普通 dock 不超过可用宽度的 50%，避免持久化宽度或窗口缩窄把 Terminal 挤成极窄列；展开态不显示 rail，因此全屏 dock 可占满 detail 区。
+- **面板常驻挂载**：收起时宽 0 + 透明 + 不可交互 + 移出辅助功能树，`FileExplorerView` / `GitChangesView` 的 `@State`（编辑器 tab、dirty buffer、提交草稿、滚动位置）保留。面板内两个视图同样以 opacity 切换。
+- **所有终端 tab 常驻挂载**：`TerminalWorkspaceView` 的 ZStack 挂着全部 namespace 的 tab，只切 opacity / hit testing / accessibility；后台 pane 停止 Metal 渲染，surface 不销毁。
+- **hostWidth** = 窗口宽 − 侧栏宽 − 两侧 10pt 间距，是卡片与面板共享的宽度。
 
-`RightDockView` 不再由 `if isExpanded` 条件创建/销毁。折叠态仅将宽度设为 0，并组合 opacity、disabled、hit testing 与 accessibility hidden 隐藏交互；内部 `FileExplorerView` / `GitChangesView` 因此持续挂载，tabs、dirty buffer 与其他 view state 保留。
+### 3.4 宽度规则
 
-**四、Inspector 外壳。** 原 `ViewTabBar`（中央 4-tab）删除。dock 折叠时只显示 36pt 右侧 rail，作为重新打开 Files / Git 的入口；rail 使用 15pt 图标和 2pt 活动色条标识上次选中的 tab。展开后 rail 隐藏，由 `RightDockView` 的 28pt 平面 tab header 承担切换，active tab 以背景色阶和 2pt 底边标识。
+| 状态 | 下限 | 上限 |
+|------|------|------|
+| 只显示列表（文件树 / 变更列表） | 280 | min(560, hostWidth × 0.55) |
+| 面板内显示编辑器或 diff（T4 / T5 前的过渡） | 520 | hostWidth × 0.55 |
+| 全屏（过渡） | — | hostWidth |
 
-项目上下文不再独占一行：active project 名称直接排在 tab 右侧，缩写路径降级为它的 tooltip，Finder 入口与全屏、折叠三个图标按钮固定在 header 右端。项目名使用 `layoutPriority(-1)` + 中部截断，dock 拖窄时优先让位给 tab 和图标按钮。dock 外壳因此从 104pt（32 tab + 40 项目条 + 32 面板 header）压到 57pt（28 + 1 分隔线 + 28）。
+窗口上限优先于下限，小窗口不会把卡片挤出屏幕。持久化的宽度在启动时夹到 280–560；编辑器在面板里时拖宽可以超过 560，回到只看列表时按 560 显示。
 
-面板 header 统一使用 `AppSpacing.headerHeight`，该常量与 `editorTabBarHeight` 同为 28pt——两者不等时，Files tab 左栏工具栏（32pt）与右栏编辑器 tab 栏（28pt）之间的分隔线会出现可见台阶。Files / Git 面板的工具栏不再显示 "EXPLORER" / "CHANGES" 标题，面板身份已由上方 tab 标注。
+### 3.5 过渡期：编辑器与 diff 仍在面板内（T4 / T5 删除）
 
-### 3.4 持久化
+- Files 工具条仍有「仅编辑器」「显示 / 隐藏编辑器」按钮（`filesShowsTree` / `filesShowsEditor`），Changes 工具条仍有「显示 / 隐藏 diff」（`gitShowsDiff`）。在列表里点文件或改动会自动打开编辑器 / diff。
+- 编辑器或 diff 显示时，面板下限升到 520、上限放宽到主列的 55%，保证两栏都可用。
+- 此时 Tab 行在 Files / Changes 左侧多出一个「Fullscreen Panel」按钮，面板盖住卡片；点终端 tab、⌘1–9、⌃1–9、`+`、View › Terminal 或收起面板都会退出全屏。
+- `FileExplorerView` 的 ⌘S / ⌘W、`GitChangesView` 的 ⌘↩ 仍只在面板展开且对应 tab 在前时生效。
 
-| 字段 | 持久化 | Key |
-|------|-------|-----|
-| `RightDockStore.isExpanded` | UserDefaults | `openowl.rightDock.isExpanded` |
-| `RightDockStore.activeTab` | UserDefaults | `openowl.rightDock.activeTab` |
-| `RightDockStore.width` | UserDefaults | `openowl.rightDock.width` |
-| `RightDockStore.isFullscreen` | ❌ | — |
-| `ProjectStore.freeTerminals` | ❌ | — |
-| `ProjectStore.activeFreeTerminalID` | ❌ | — |
+### 3.6 Tab 行（TabStrip）
 
-启动时若没有 active project（包括首次启动）→ 自动 activate 第一个 free terminal。
+- 终端组读 `workspace.visibleTabs`（当前 namespace 的 tab），标题 = 焦点 pane 的 shell 标题，否则 tab 自己的标题（`TerminalWorkspaceStore.displayTitle(for:)`，卡片头部共用）。
+- tab 胶囊高 28、圆角 7；选中底色 `selected` + 1pt `chipBorder` 描边，用 `matchedGeometryEffect` 在 tab 间滑动；减弱动态效果时改为淡入淡出。
+- tab 中任一 pane 在 `GhosttyAppManager.remoteOwners` 里时，图标从终端换成青色手机。
+- tab 放得下时 `+` 紧跟在最后一个 tab 后；放不下时 tab 区横向滚动，`+` 固定在滚动区外（ScrollView 内的按钮在 macOS 上会丢失点击）。
+- 侧栏隐藏时左侧留出红绿灯位置，并显示「显示侧栏」按钮；空白处拖动窗口、双击按系统设置缩放 / 最小化。
+- Changes 按钮的数字 = `GitStatusSnapshot.changeCount`（已暂存 + 修改 + 未跟踪），与状态栏同源。
+- 终端组之后预留给 T4：1×16 竖线 + 文件 / diff tab（`EditorStore.tabs`）。
+
+### 3.7 终端卡片（MainCard）
+
+- 背景 `card`、1pt 边框、圆角 10、内容裁切；外圈 3pt 光晕画在 10pt 间距里。
+- 边框状态：焦点 pane 被远程接管 → `remoteBorder` + 青色 10% 光晕；终端是 first responder（`GhosttyAppManager.keyboardFocusPaneID` 落在当前 tab）→ 强调色 50% + 8% 光晕；否则 `border`。边框变化 120ms（`AppMotion.focus`），只作用在边框层，不带动终端布局。
+- 头部 36pt：终端图标、焦点 pane 标题（13/500）、cwd（`panePwds`，`~` 缩写、中部截断，未上报前不显示）、分支 chip（`gitStore.statusSnapshot.branch`）、Split Right / Split Down 按钮（调 `splitCurrent(axis:)`，与 ⌘D / ⇧⌘D 同一入口）。
+- 接管横幅：焦点 pane 在 `remoteOwners` 里时，`RemoteTakeoverBanner` 以 overlay 贴在头部下方、盖在终端顶部，不挤压 pane（Pin desktop size 时桌面尺寸必须不变）。分屏里非焦点的被接管 pane 保留自己的 overlay：青色边框 + 紧凑横幅（无「点击收回」提示）。
+- `keyboardFocusPaneID` 由 `TerminalNSView.becomeFirstResponder` / `resignFirstResponder` 写入。
 
 ## 4. 注意事项
 
-- **删除 ViewTab enum。** 以前调用 `navigationStore.activate(.terminal/.gitChanges/...)` 的代码全部迁移。如果新增功能要"切换主区域显示某 view"，请直接操作 `RightDockStore`。
-- **Free Terminal 行的 title** 来自 ghostty surface 通过 OSC 0/2 设置的 pane title（与 ghostty quick terminal 一致）。shell 启动后 zsh 会自动设置 title 为 cwd 末段；初始显示 "Terminal"。
-- **关闭最后一个 free terminal** 在 UI 层（hover button 不显示）和 model 层（`removeFreeTerminal` 早返回）双重保护。
-- **Right Dock 宽度是持久化偏好，不是无条件布局宽度。** 启动或窗口变窄后，`effectiveWidth` 会按当前窗口重新限制普通 dock 宽度，保证 Terminal 不会被历史宽度挤到只剩几列。
-- **Right Dock 展开/收起动画、手动调宽与窗口 live resize 期间暂停 PTY resize，但 Terminal view 仍裁到当前 bounds。** 这样避免多次 SIGWINCH 破坏 scrollback，同时防止 Metal 层继续按旧宽度绘制到 Files/Git 面板背后。freeze 期间 `TerminalNSView.setFrameSize` 的自动 sync 也会被 suppress，直到动画或拖拽结束后强制同步最终尺寸。
-- **手动调宽被折叠或进入 dock fullscreen 打断时立即结束 interactive resize。** 这两种状态都会移除/隐藏 resize handle，`RightDockStore` 同步清除交互 flag；正常 drag end 仍立即清除，不依赖 timeout。
-- **Right Dock 全屏时 Terminal 仍后台运行。** Terminal 的 `frame(width: 0)` + `clipped()` 隐藏视图但不卸载 ghostty surface，shell 进程不受影响。隐藏期间不会把 0/1px 尺寸同步给 libghostty，pane 保留上一次可用 PTY 尺寸；退出全屏恢复显示时会按当前 bounds 强制重同步，避免 TUI 仍按旧列数绘制。
-- **`activeKind` 和 `activeProjectID` 不要双向同步。** 内部代码读 `activeKind`，写优先用 `activate(_:)`。`activeProjectID` 的直接赋值仍兼容（didSet 自动清 `activeFreeTerminalID`），但不再推荐。
+- **宽度是偏好，不是无条件布局宽度。** `effectiveWidth` 每次布局按当前主列重新夹取，保证卡片不会被历史宽度挤到只剩几列。
+- **开合动画、拖宽、窗口 live resize 期间暂停 PTY resize，但终端仍裁到当前 bounds。** `TerminalPanel` 把 `shouldFreezeTerminalResize && !isFullscreen` 传给 `TerminalScrollView.freezeTerminalWidth`；冻结期间 `TerminalNSView.setFrameSize` 的自动同步被 suppress，结束后强制同步一次最终尺寸，避免多次 SIGWINCH 破坏 scrollback。
+- **收起或进入全屏会立即结束拖宽。** 这两种状态都会移除 resize handle，store 同步清除交互标志，不依赖超时。
+- **全屏时终端仍在后台运行。** 卡片宽 0 + 透明，终端隐藏期间不把 0/1px 尺寸同步给 libghostty，恢复显示时按当前 bounds 强制重同步。
+- **面板开合 / 切 tab 会结束当前文本编辑并清空 first responder**（`ContentView.resignFirstResponderForTabSwitch`），避免隐藏中的输入框继续吃键盘。
+- **`activeKind` 和 `activeProjectID` 不要双向同步。** 内部代码读 `activeKind`，写用 `activate(_:)`。
 
 ## 5. 相关需求
 
-- [REQ-007-right-dock.md](../requirements/REQ-007-right-dock.md)
+- [REQ-011 Zed 风格界面重构](../requirements/REQ-011-zed-ui-redesign.md)
+- [REQ-007 Right Dock](../requirements/REQ-007-right-dock.md)（界面部分已被取代）
 
 ## 6. 更新记录
 
 | 日期 | 变更 | 作者 |
 |------|------|------|
+| 2026-11-08 | REQ-011 T3：Right Dock 改为检视面板。`RightDockStore` → `InspectorStore`（tab `files` / `changes`，旧值 `git` 映射为 `changes`；默认宽 340、范围 280–560，读入时夹取；`toggle(_:)`；删 `collapse()`）；删除 `RightDockRail`、`RightDockView` 头部与 `RailChrome`；`ResizeHandle` 移入 `InspectorPanel`，热区为卡片与面板之间的 10pt 间隙；新增 `TabStrip`（所有 Space 的终端 tab、`+`、Files / Changes 按钮与改动数）与 `MainCard`（卡片边框 / 焦点光晕 / 头部 / 接管横幅）；⌘T 在项目可用，⌘1–9 切当前 Space 的 tab，⌃1–9 切 Space，View 菜单 Files ⌘⇧E / Changes ⌘⇧G；面板开合加 220ms spring。编辑器 / diff 仍在面板内，全屏按钮临时移到 Tab 行（§3.5） | Claude |
 | 2026-10-06 | 移除 Teammates 第三 tab（v1.1.7 加入后整体下架）。`RightDockTab` 只保留 `files` / `git`，`contentArea` 不再挂载 `TeammatesView`，`showsDetailForActiveTab` 去掉 teammates 分支；扫描器与单测一并删除，存档见 `docs/archive/FEAT-012-teammates.md` | Codex |
 | 2026-08-09 | Files / Git 继续以 opacity 常驻保留状态，但非当前 tab 同步从 accessibility tree 隐藏，VoiceOver 不再访问不可见控件 | Codex |
 | 2026-07-31 | `ContentView` 以 width 0 + opacity/disabled/hit-testing/accessibility hidden 保持 `RightDockView` 常驻；折叠或进入 fullscreen 时结束 interactive resize freeze | Codex |

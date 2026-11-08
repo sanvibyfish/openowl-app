@@ -163,7 +163,7 @@ openOwl 先注入宿主所需的 `TERMINFO_DIRS` 与 `GHOSTTY_SHELL_FEATURES`，
 - [REQ-007: Right Dock + 独立 Terminals](../requirements/REQ-007-right-dock.md)
 - [FEAT-001: libghostty 集成指南](001-libghostty-integration.md)
 - [FEAT-002: 终端分屏系统](002-terminal-split.md)
-- [FEAT-008: Right Dock + 独立 Terminals](008-right-dock.md)
+- [FEAT-008: 检视面板 + Tab 行 + 终端卡片](008-right-dock.md)
 
 ## 7. 更新记录
 

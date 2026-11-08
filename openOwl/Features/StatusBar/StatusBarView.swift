@@ -18,7 +18,7 @@ struct StatusBarView: View {
                 path: abbreviatedActivePath,
                 projectName: activeProjectName,
                 branch: gitStore.statusSnapshot?.branch,
-                changesCount: totalChangesCount
+                changesCount: gitStore.statusSnapshot?.changeCount ?? 0
             )
 
             if !ghosttyManager.remoteOwners.isEmpty {
@@ -63,13 +63,6 @@ struct StatusBarView: View {
             return nil
         }
         return (url.standardizedFileURL.path as NSString).abbreviatingWithTildeInPath
-    }
-
-    private var totalChangesCount: Int {
-        guard let snapshot = gitStore.statusSnapshot else { return 0 }
-        return snapshot.staged.count
-            + snapshot.modified.count
-            + snapshot.untracked.count
     }
 }
 

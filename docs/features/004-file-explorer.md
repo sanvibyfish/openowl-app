@@ -31,7 +31,7 @@ NSOutlineView 驱动的文件树 + 模糊搜索 Quick Open + 文件预览 + Git 
 1. 每个项目独立记录已打开文件 tab 路径与当前 active tab
 2. App 重启或切回项目时按磁盘当前内容重新加载文件
 3. 不持久化未保存的编辑缓冲区；项目/worktree/free terminal 上下文变更前同步执行 dirty tab auto-save
-4. Right Dock 折叠时 `FileExplorerView` 仍常驻，当前 tabs、dirty buffer 与 editor session 不会因折叠销毁
+4. 检视面板（原 Right Dock）收起时 `FileExplorerView` 仍常驻，当前 tabs、dirty buffer 与 editor session 不会因折叠销毁
 
 ## 3. 技术实现
 

@@ -520,6 +520,16 @@ final class TerminalWorkspaceStore {
         activeTabID = nsTabs.first?.id
     }
 
+    /// Title shown for a tab in the tab row and the card header: the focused
+    /// pane's shell title, else the tab's own title.
+    func displayTitle(for tab: TerminalTabState) -> String {
+        if let paneID = tab.focusedPaneID ?? tab.splitTree.firstPaneID,
+           let title = paneTitles[paneID], !title.isEmpty {
+            return title
+        }
+        return tab.title
+    }
+
     /// Tabs for the currently active namespace
     var visibleTabs: [TerminalTabState] {
         guard let activeNamespace else { return tabs }

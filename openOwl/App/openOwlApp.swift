@@ -9,7 +9,7 @@ struct openOwlApp: App {
     @State private var gitChangesStore = GitChangesStore()
     @State private var fileExplorerStore = FileExplorerStore()
     @State private var claudeStatusStore = ClaudeStatusStore()
-    @State private var rightDockStore = RightDockStore()
+    @State private var inspectorStore = InspectorStore()
     /// Remote session control server (REQ-010). Starts with the app; the socket
     /// is 0600 in Application Support so only this user can attach.
     @State private var remoteServer: RemoteControlServer?
@@ -36,7 +36,7 @@ struct openOwlApp: App {
                 .environment(gitChangesStore)
                 .environment(fileExplorerStore)
                 .environment(claudeStatusStore)
-                .environment(rightDockStore)
+                .environment(inspectorStore)
                 .environment(appDelegate.resourceMonitor)
                 .onAppear {
                     // Apply saved appearance preference (system/light/dark)
@@ -45,7 +45,7 @@ struct openOwlApp: App {
                     appDelegate.workspaceStore = workspaceStore
                     appDelegate.ghosttyManager = ghosttyManager
                     appDelegate.projectStore = projectStore
-                    appDelegate.rightDockStore = rightDockStore
+                    appDelegate.inspectorStore = inspectorStore
                     appDelegate.fileExplorerStore = fileExplorerStore
                     workspaceStore.destroyPaneHandler = { [weak ghosttyManager] paneID in
                         ghosttyManager?.destroyPane(paneID)
@@ -62,7 +62,7 @@ struct openOwlApp: App {
                     ghosttyManager.onOpenUrl = { urlString in
                         handleTerminalOpenURL(urlString,
                             workspaceStore: workspaceStore,
-                            rightDockStore: rightDockStore)
+                            inspectorStore: inspectorStore)
                     }
                     syncActiveProjectContext()
                     // Only start the control socket once ghostty is ready: the
@@ -96,10 +96,10 @@ struct openOwlApp: App {
                 .onChange(of: projectStore.activeFreeTerminalID) { _, _ in
                     syncActiveProjectContext()
                 }
-                .onChange(of: rightDockStore.isExpanded) { _, _ in
+                .onChange(of: inspectorStore.isExpanded) { _, _ in
                     syncActiveProjectContext()
                 }
-                .onChange(of: rightDockStore.activeTab) { _, _ in
+                .onChange(of: inspectorStore.activeTab) { _, _ in
                     syncActiveProjectContext()
                 }
                 .onChange(of: gitChangesStore.statusSnapshot?.branch) { _, _ in
@@ -193,7 +193,7 @@ struct openOwlApp: App {
     @MainActor
     private func handleTerminalOpenURL(_ urlString: String,
                                        workspaceStore: TerminalWorkspaceStore,
-                                       rightDockStore: RightDockStore) -> Bool {
+                                       inspectorStore: InspectorStore) -> Bool {
         // External web URLs — let ghostty's default handler open them in
         // the system browser.
         if urlString.hasPrefix("http://") || urlString.hasPrefix("https://") {
@@ -220,8 +220,8 @@ struct openOwlApp: App {
             return false
         }
 
-        let wasExpanded = rightDockStore.isExpanded && rightDockStore.activeTab == .files
-        rightDockStore.expand(tab: .files)
+        let wasExpanded = inspectorStore.isExpanded && inspectorStore.activeTab == .files
+        inspectorStore.expand(tab: .files)
         // When the dock was collapsed (or showing a different tab), FileExplorerView
         // is conditionally mounted by ContentView and its `onReceive` subscription
         // doesn't exist yet at this point in the runloop. Posting synchronously
@@ -272,11 +272,11 @@ struct openOwlApp: App {
         case .none:
             cwd = nil
         }
-        guard let cwd, rightDockStore.isExpanded else { return }
-        switch rightDockStore.activeTab {
+        guard let cwd, inspectorStore.isExpanded else { return }
+        switch inspectorStore.activeTab {
         case .files:
             fileExplorerStore.setProject(cwd)
-        case .git:
+        case .changes:
             gitChangesStore.setPreferredDirectory(cwd)
         }
     }

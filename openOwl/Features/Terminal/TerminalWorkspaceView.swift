@@ -12,42 +12,29 @@ struct TerminalWorkspaceView: View {
     @Environment(GhosttyAppManager.self) private var ghosttyManager
     @Environment(ProjectStore.self) private var projectStore
 
-    private var isFreeTerminalActive: Bool {
-        if case .freeTerminal = projectStore.activeKind { return true }
-        return false
-    }
-
     var body: some View {
-        VStack(spacing: 0) {
-            // Free-terminal namespace gets a ghostty-style tab bar.
-            // Project terminals don't — they use sidebar worktrees + split
-            // panes (⌘D / ⇧⌘D) for layout instead.
-            if isFreeTerminalActive {
-                FreeTerminalTabBar()
+        // Tabs live in the TabStrip above the card (REQ-011).
+        ZStack {
+            // Mount every terminal tab across namespaces — switching tabs
+            // or projects is just an opacity flip, so SwiftUI never detaches
+            // the inactive TerminalNSView from its window. Each pane's
+            // metalLayer is hidden when its tab isn't active, so background
+            // tabs don't render but their surfaces stay alive (and OSC 7
+            // still updates their pwd).
+            ForEach(workspace.tabs) { tab in
+                let isActiveTab = tab.id == workspace.activeTabID
+                TerminalTabContentView(
+                    ghosttyApp: ghosttyApp,
+                    tab: tab,
+                    isWorkspaceVisible: isVisible && isActiveTab,
+                    projectPath: cwdForActiveKind()
+                )
+                .opacity(isActiveTab ? 1 : 0)
+                .allowsHitTesting(isActiveTab)
+                .accessibilityHidden(!isVisible || !isActiveTab)
             }
-
-            ZStack {
-                // Mount every terminal tab across namespaces — switching tabs
-                // or projects is just an opacity flip, so SwiftUI never detaches
-                // the inactive TerminalNSView from its window. Each pane's
-                // metalLayer is hidden when its tab isn't active, so background
-                // tabs don't render but their surfaces stay alive (and OSC 7
-                // still updates their pwd).
-                ForEach(workspace.tabs) { tab in
-                    let isActiveTab = tab.id == workspace.activeTabID
-                    TerminalTabContentView(
-                        ghosttyApp: ghosttyApp,
-                        tab: tab,
-                        isWorkspaceVisible: isVisible && isActiveTab,
-                        projectPath: cwdForActiveKind()
-                    )
-                    .opacity(isActiveTab ? 1 : 0)
-                    .allowsHitTesting(isActiveTab)
-                    .accessibilityHidden(!isVisible || !isActiveTab)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
             workspace.focusPaneHandler = { [weak ghosttyManager] paneID in
                 DispatchQueue.main.async {
@@ -168,8 +155,12 @@ private struct TerminalTabContentView: View {
                         )
                         // Over the terminal, not in the stack: the banner must
                         // not shrink the pane while the desktop keeps its size.
+                        // The focused pane's banner sits under the card header.
                         .overlay {
-                            RemoteTakeoverOverlay(paneID: paneID)
+                            RemoteTakeoverOverlay(
+                                paneID: paneID,
+                                isFocusedPane: paneID == (tab.focusedPaneID ?? tab.splitTree.firstPaneID)
+                            )
                         }
                     }
                     .frame(width: max(frame.width, 1), height: max(frame.height, 1))

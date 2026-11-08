@@ -23,6 +23,19 @@ final class GhosttyAppManager {
     /// so the pane banner, status bar and settings can show the takeover.
     private(set) var remoteOwners: [UUID: RemoteOwner] = [:]
 
+    /// Pane whose terminal view is first responder; nil while keyboard focus
+    /// is elsewhere (inspector, a text field). Drives the main card's focus
+    /// border (REQ-011).
+    private(set) var keyboardFocusPaneID: UUID?
+
+    func noteKeyboardFocus(_ focused: Bool, paneID: UUID) {
+        if focused {
+            keyboardFocusPaneID = paneID
+        } else if keyboardFocusPaneID == paneID {
+            keyboardFocusPaneID = nil
+        }
+    }
+
     private(set) var launchProfile = GhosttyLaunchProfile(
         configCommand: nil,
         fallbackShell: "/bin/zsh"

@@ -21,7 +21,7 @@
 | 005 | 本地部署服务 | ⏸️ Archived | [archive/FEAT-005-local-deployment.md](../archive/FEAT-005-local-deployment.md) |
 | 006 | 项目管理侧边栏（Space Sidebar） | ✅ Done | [006-project-sidebar.md](006-project-sidebar.md) |
 | 007 | UI 设计系统（REQ-011 Zed 风格 token） | 🟡 In Progress | [007-ui-design-system.md](007-ui-design-system.md) |
-| 008 | Right Dock + 独立 Terminals | ✅ Done | [008-right-dock.md](008-right-dock.md) |
+| 008 | 检视面板 + Tab 行 + 终端卡片（原 Right Dock） | 🟡 In Progress | [008-right-dock.md](008-right-dock.md) |
 | 009 | 文件日志系统 (AppLogger) | ✅ Done | [009-app-logger.md](009-app-logger.md) |
 | 010 | 进程资源异常监控 | 🟡 In Progress | [010-resource-monitor.md](010-resource-monitor.md) |
 | 011 | Ghostty 风格终端 AppleScript 控制 | ✅ Done | [011-terminal-applescript.md](011-terminal-applescript.md) |
@@ -54,7 +54,7 @@
 ### 基础设施 (Infrastructure)
 
 - [006-project-sidebar.md](006-project-sidebar.md) — Space Sidebar（Home / 项目 / worktree）、隐藏标题栏、Worktree 右键操作、持久化
-- [008-right-dock.md](008-right-dock.md) — 右侧可折叠 inspector + free terminals + ContentView（左 rail / 终端 / 右 dock）
+- [008-right-dock.md](008-right-dock.md) — 主列布局：Tab 行（终端 tab、Files / Changes 按钮）、终端卡片、卡片样式的检视面板（InspectorStore）
 - [009-app-logger.md](009-app-logger.md) — 文件日志系统，写入 ~/Library/Logs/openOwl/，打包后可查看
 - [010-resource-monitor.md](010-resource-monitor.md) — 当前用户进程的内存与 CPU 异常采样、系统通知和告警冷却
 
@@ -76,6 +76,7 @@
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-08 | 008：REQ-011 T3 Right Dock 改为检视面板（`InspectorStore`，Files / Changes，340pt、280–560），新增 Tab 行（`TabStrip`）与终端卡片（`MainCard`），删除 Right Dock Rail / 头部，状态 ✅ Done → 🟡 In Progress（编辑器 / diff 待 T4 / T5 移入卡片）；002：⌘T 在项目可用、⌘1–9 切 tab、⌃1–9 切 Space、接管横幅移到卡片头部下方。完整 XCTest 497 tests / 48 suites 通过 |
 | 2026-11-08 | 006：REQ-011 T2 `SpaceSidebar` 替代 Project Rail 与会话列表，窗口改隐藏标题栏（红绿灯在侧栏 48pt 顶部行），free terminal 收敛为唯一的 Home；008：同步 free terminal API。完整 XCTest 487 tests / 47 suites 通过 |
 | 2026-11-08 | 007：REQ-011 T1 落地 Zed 风格 token（`AppPalette` 动态亮/暗色、`AppMotion`、布局尺寸）与状态栏改版，状态 🔵 Draft → 🟡 In Progress；010：状态栏显示 openOwl 进程树的 CPU / 内存；001：状态栏前台进程 chip 移除。完整 XCTest 493 tests / 46 suites 通过 |
 | 2026-10-06 | 012：Teammates 面板整体移除（Right Dock 回到 Files / Git 两 tab，删除三个扫描器与 17 个单测），文档归档至 `docs/archive/FEAT-012-teammates.md`；004：修复 ⌘P Quick Open 在 Files tab 未打开时按下无反应，以及切换项目后仍展示旧项目结果的问题。完整 XCTest 428 tests / 36 suites 通过 |

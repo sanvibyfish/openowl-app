@@ -1,16 +1,19 @@
 import SwiftUI
 
-/// Teal frame + top banner over a pane a remote client is attached to
-/// (REQ-010). Reads `remoteOwners` itself so a takeover only re-renders this
-/// overlay, not the pane hosting the terminal view.
+/// Teal frame + compact banner over a remote-owned pane that is not the
+/// focused pane of its tab. The focused pane's takeover shows as the full
+/// banner under the main card header instead (`MainCard`). Reads
+/// `remoteOwners` itself so a takeover only re-renders this overlay, not the
+/// pane hosting the terminal view.
 struct RemoteTakeoverOverlay: View {
     let paneID: UUID
+    let isFocusedPane: Bool
 
     @Environment(GhosttyAppManager.self) private var ghosttyManager
 
     var body: some View {
-        if let owner = ghosttyManager.remoteOwners[paneID] {
-            RemoteTakeoverBanner(owner: owner) {
+        if !isFocusedPane, let owner = ghosttyManager.remoteOwners[paneID] {
+            RemoteTakeoverBanner(owner: owner, isCompact: true) {
                 ghosttyManager.takeBackRemoteSize(paneID: paneID)
             }
             .frame(maxHeight: .infinity, alignment: .top)
@@ -25,6 +28,8 @@ struct RemoteTakeoverOverlay: View {
 
 struct RemoteTakeoverBanner: View {
     let owner: RemoteOwner
+    /// Narrow split panes: no "click to take back" hint, tighter padding.
+    var isCompact = false
     let onTakeBack: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -49,11 +54,13 @@ struct RemoteTakeoverBanner: View {
             Spacer(minLength: 8)
 
             if !owner.pinned {
-                Text("Click the pane or type to take back")
-                    .font(.system(size: 12))
-                    .foregroundStyle(AppPalette.remoteBannerSecondary)
-                    .lineLimit(1)
-                    .layoutPriority(-1)
+                if !isCompact {
+                    Text("Click the pane or type to take back")
+                        .font(.system(size: 12))
+                        .foregroundStyle(AppPalette.remoteBannerSecondary)
+                        .lineLimit(1)
+                        .layoutPriority(-1)
+                }
 
                 Button(action: onTakeBack) {
                     Text("Take back")
@@ -70,7 +77,9 @@ struct RemoteTakeoverBanner: View {
                 .fixedSize()
             }
         }
-        .padding(EdgeInsets(top: 8, leading: 14, bottom: 8, trailing: 10))
+        .padding(isCompact
+                 ? EdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 6)
+                 : EdgeInsets(top: 8, leading: 14, bottom: 8, trailing: 10))
         .background(AppPalette.remoteBannerBackground)
         .overlay(alignment: .bottom) {
             Rectangle()

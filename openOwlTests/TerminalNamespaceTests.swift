@@ -39,6 +39,44 @@ struct TerminalNamespaceTests {
         #expect(store.paneInfos(for: termNS).count == 1)
     }
 
+    // MARK: - ⌘T / "+" (newTab() in the active Space)
+
+    /// Every Space has a tab row (REQ-011): ⌘T and "+" call `newTab()` with no
+    /// namespace, which must land in the active project and show in its row.
+    @Test @MainActor func newTab_inProjectNamespace_addsVisibleActiveTab() {
+        let store = TerminalWorkspaceStore()
+        let projectNS: TerminalNamespace = .project("proj-A")
+        let homeNS: TerminalNamespace = .freeTerminal(UUID())
+        store.switchNamespace(homeNS)
+        store.switchNamespace(projectNS)
+        #expect(store.visibleTabs.count == 1)
+
+        let tabID = store.newTab()
+
+        #expect(store.namespace(forTabID: tabID) == projectNS)
+        #expect(store.visibleTabs.map(\.id).last == tabID)
+        #expect(store.visibleTabs.count == 2)
+        #expect(store.activeTabID == tabID)
+        #expect(store.paneInfos(for: homeNS).count == 1)
+    }
+
+    /// Tab chip and card header name the focused pane, not whichever pane
+    /// reported a title last.
+    @Test @MainActor func displayTitle_followsFocusedPane() {
+        let store = TerminalWorkspaceStore()
+        store.switchNamespace(.project("proj-A"))
+        #expect(store.displayTitle(for: store.visibleTabs[0]) == "Tab 1")
+
+        let firstPane = store.visibleTabs[0].focusedPaneID!
+        let secondPane = store.split(paneID: firstPane, direction: .right)!
+        store.updateTitle(for: firstPane, title: "vim")
+        store.updateTitle(for: secondPane, title: "htop")
+        #expect(store.displayTitle(for: store.visibleTabs[0]) == "htop")
+
+        store.focusPane(firstPane)
+        #expect(store.displayTitle(for: store.visibleTabs[0]) == "vim")
+    }
+
     // MARK: - switchNamespace
 
     @Test @MainActor func switchNamespace_seedsInitialTabIfEmpty() {

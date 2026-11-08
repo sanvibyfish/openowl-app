@@ -10,8 +10,8 @@
 
 ## 2. 用户流程
 
-1. **新建标签**: Cmd+T 创建新终端标签，**仅在 free terminal 下可用**（项目 namespace 不绘制 tab bar，标签没有可见入口，故菜单项置灰）
-2. **分屏**: Cmd+D 水平分屏 / Cmd+Shift+D 垂直分屏
+1. **新建标签**: Cmd+T 或 Tab 行的 `+` 在当前 Space（Home、项目、worktree 都一样）新建终端标签；Cmd+1–9 选当前 Space 的第 N 个标签，Ctrl+1–9 切换侧栏第 N 个 Space（见 [FEAT-008](008-right-dock.md)）
+2. **分屏**: Cmd+D 水平分屏 / Cmd+Shift+D 垂直分屏，或终端卡片头部的 Split Right / Split Down 按钮
 3. **切换焦点**: Cmd+Option+方向键 在窗格间导航
 4. **调整大小**: 拖拽分割线，双击分割线均分所有窗格
 5. **放大/还原**: 双击窗格顶部的三点手柄，或 Cmd+Shift+Return（菜单 Terminal → Maximize Pane，标题随状态切换 Restore Pane）。放大态下手柄保留——那是鼠标唯一的返回入口——但不再可拖动
@@ -69,7 +69,7 @@ indirect enum TerminalSplitNode: Equatable {
 - 多窗格仅轻微弱化非 focused pane，不绘制焦点边框，避免分隔边缘出现突兀的 accent 高亮
 - `TerminalNSView` 的焦点回调只同步 `focusedPaneID`；侧栏点击 pane 时先切换到所属 main/worktree namespace，再选中对应分屏并单次请求 first responder，避免跨 worktree 显示空白或焦点请求自循环造成终端闪屏
 - 项目最后一个 terminal 的关闭是事务性操作：`closeCurrent` 在销毁 surface 前调用宿主审批 closure；如果 editor 无法保存 dirty tab 并拒绝 context 切换，tab、selection 和 surface 全部保持原状
-- Free Terminal 标签采用 28pt 平面连续 tab bar，active tab 通过背景层级与终端内容连接
+- 标签显示在主列顶部 48pt 的 Tab 行（`TabStrip`），每个 Space 都有；标签区和分屏区包在终端卡片（`MainCard`）里：卡片头部显示焦点 pane 的标题、cwd、分支与分屏按钮，终端拿到键盘焦点时卡片边框变强调色。焦点 pane 被远程接管时接管横幅贴在卡片头部下方，非焦点 pane 被接管时在该 pane 顶部显示紧凑横幅。详见 [FEAT-008](008-right-dock.md) §3.6–3.7
 - 关闭窗格后焦点转移到最近的邻居（Euclidean 距离）
 - 标签按项目隔离：切换项目只显示该项目的标签
 
@@ -81,6 +81,7 @@ indirect enum TerminalSplitNode: Equatable {
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-08 | REQ-011 T3：删除只在 free terminal 显示的 `FreeTerminalTabBar`，改为所有 Space 都有的 `TabStrip`；⌘T 在项目 namespace 放开（菜单与键盘监听都只要求有活动 namespace），⌘1–9 统一为切当前 Space 的标签（项目里不再切项目），⌃1–9 切 Space；终端外套 `MainCard`（头部 + 分屏按钮 + 焦点边框），远程接管横幅从每个 pane 上移到卡片头部下方，非焦点 pane 保留紧凑横幅；多 pane 的非焦点弱化遮罩不变 |
 | 2026-08-22 | 失败提示改为指向日志（原文案只是重述失败，不可操作），实现由手搓 NSBox + 8 条 AutoLayout 约束压缩为居中 autoresizing label；AppleScript 对失败 pane 的输入返回终态错误，避免脚本重试永不成功的目标。**「重新挂载不重试」的契约保持不变** |
 | 2026-08-14 | `ghostty_surface_new()` 失败时在原 pane 显示可访问的原生错误卡片 `Terminal surface failed to initialize`；pane 不自动移除，失败状态阻止重新挂载时重试创建或重复添加 UI |
 | 2026-08-09 | 修复嵌套分屏的 pane 拖拽只能命中部分窗格：pane 主体重排改由每个 `TerminalScrollView` 在 AppKit 层处理，与文件拖入共用原生拖放入口；`PaneHandleNSView` 同样在 AppKit 层接收手柄到手柄的中心交换。不在 `TerminalNSView` 上方挂 SwiftUI drop target。隐藏 tab/pane 同步注销拖放类型，避免不可见终端抢走文件或 pane 拖拽 |

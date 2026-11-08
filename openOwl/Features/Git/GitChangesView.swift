@@ -5,7 +5,7 @@ import SwiftUI
 struct GitChangesView: View {
     @Environment(GitChangesStore.self) private var store
     @Environment(ProjectStore.self) private var projectStore
-    @Environment(RightDockStore.self) private var rightDockStore
+    @Environment(InspectorStore.self) private var inspectorStore
     @State private var confirmationAction: GitConfirmationAction?
     @State private var selectedIDs: Set<String> = []
     @State private var lastClickedID: String?
@@ -25,7 +25,7 @@ struct GitChangesView: View {
 
     var body: some View {
         Group {
-            if rightDockStore.gitShowsDiff {
+            if inspectorStore.gitShowsDiff {
                 HSplitView {
                     // Hard min so HSplitView cannot squeeze the graph mid-circle
                     // or commit message mid-glyph (was the "left side clipped" bug).
@@ -68,7 +68,7 @@ struct GitChangesView: View {
     }
 
     private func syncRepositoryIfActive() {
-        guard rightDockStore.isExpanded && rightDockStore.activeTab == .git else { return }
+        guard inspectorStore.isExpanded && inspectorStore.activeTab == .changes else { return }
         guard let url = projectStore.activeProjectURL else { return }
         store.setPreferredDirectory(url)
     }
@@ -138,18 +138,18 @@ struct GitChangesView: View {
             .accessibilityLabel("Refresh")
             .disabled(store.isRefreshing || store.isRunningCommand)
 
-            Button { rightDockStore.gitShowsDiff.toggle() } label: {
-                Image(systemName: rightDockStore.gitShowsDiff
+            Button { inspectorStore.gitShowsDiff.toggle() } label: {
+                Image(systemName: inspectorStore.gitShowsDiff
                     ? "square.lefthalf.filled"
                     : "square.split.2x1")
             }
             .buttonStyle(.icon(
-                isActive: rightDockStore.gitShowsDiff,
+                isActive: inspectorStore.gitShowsDiff,
                 font: AppFonts.toolbarIcon,
                 size: 24
             ))
-            .help(rightDockStore.gitShowsDiff ? "Hide diff" : "Show diff")
-            .accessibilityLabel(rightDockStore.gitShowsDiff ? "Hide diff" : "Show diff")
+            .help(inspectorStore.gitShowsDiff ? "Hide diff" : "Show diff")
+            .accessibilityLabel(inspectorStore.gitShowsDiff ? "Hide diff" : "Show diff")
         }
         .padding(.horizontal, 6)
         .panelToolHeader(background: AppPalette.elevated)
@@ -254,7 +254,7 @@ struct GitChangesView: View {
         // the dock is closed or showing a different tab — this view stays mounted
         // for @State preservation (commit message draft, expanded hunks, etc.).
         .background {
-            if rightDockStore.isExpanded && rightDockStore.activeTab == .git, commitEnabled {
+            if inspectorStore.isExpanded && inspectorStore.activeTab == .changes, commitEnabled {
                 Button("") { store.commit() }
                     .keyboardShortcut(.return, modifiers: [.command])
                     .hidden()
@@ -481,8 +481,8 @@ struct GitChangesView: View {
                         onSelect: { hash in
                             // Same auto-expand: a commit click in list-only mode
                             // would otherwise update state with no visible result.
-                            if !rightDockStore.gitShowsDiff {
-                                rightDockStore.gitShowsDiff = true
+                            if !inspectorStore.gitShowsDiff {
+                                inspectorStore.gitShowsDiff = true
                             }
                             store.selectCommit(hash)
                         },
@@ -1225,8 +1225,8 @@ struct GitChangesView: View {
         lastClickedID = change.id
         // Picking a change in list-only mode auto-expands the diff so the
         // click has a visible effect.
-        if !rightDockStore.gitShowsDiff {
-            rightDockStore.gitShowsDiff = true
+        if !inspectorStore.gitShowsDiff {
+            inspectorStore.gitShowsDiff = true
         }
         store.selectChange(change)
     }

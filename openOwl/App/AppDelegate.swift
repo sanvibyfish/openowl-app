@@ -128,7 +128,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     weak var ghosttyManager: GhosttyAppManager?
     var workspaceStore: TerminalWorkspaceStore?
     weak var projectStore: ProjectStore?
-    weak var rightDockStore: RightDockStore?
+    weak var inspectorStore: InspectorStore?
     weak var fileExplorerStore: FileExplorerStore?
     private var localKeyMonitor: Any?
     let resourceMonitor = ResourceMonitor()
@@ -300,8 +300,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard let mainMenu = NSApp.mainMenu else { return }
 
         let terminal = NSMenuItem(title: "Terminal", action: #selector(menuShowTerminal), keyEquivalent: "")
-        let git = NSMenuItem(title: "Git Changes", action: #selector(menuShowGit), keyEquivalent: "")
-        let files = NSMenuItem(title: "File Explorer", action: #selector(menuShowFiles), keyEquivalent: "")
+        let changes = NSMenuItem(title: "Changes", action: #selector(menuToggleChanges), keyEquivalent: "g")
+        changes.keyEquivalentModifierMask = [.command, .shift]
+        let files = NSMenuItem(title: "Files", action: #selector(menuToggleFiles), keyEquivalent: "e")
+        files.keyEquivalentModifierMask = [.command, .shift]
         let quickOpen = NSMenuItem(title: "Quick Open", action: #selector(menuQuickOpen), keyEquivalent: "p")
         let toggleSidebar = NSMenuItem(title: "Toggle Sidebar", action: #selector(menuToggleSidebar), keyEquivalent: "s")
         toggleSidebar.keyEquivalentModifierMask = [.control, .command]
@@ -318,8 +320,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             viewMenu.insertItem(toggleSidebar, at: 0)
             viewMenu.insertItem(quickOpen, at: 0)
             viewMenu.insertItem(.separator(), at: 0)
+            viewMenu.insertItem(changes, at: 0)
             viewMenu.insertItem(files, at: 0)
-            viewMenu.insertItem(git, at: 0)
             viewMenu.insertItem(terminal, at: 0)
             return
         }
@@ -327,8 +329,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // No SwiftUI View menu (unexpected, but don't lose the commands).
         let menu = NSMenu(title: "View")
         menu.addItem(terminal)
-        menu.addItem(git)
         menu.addItem(files)
+        menu.addItem(changes)
         menu.addItem(.separator())
         menu.addItem(quickOpen)
         menu.addItem(toggleSidebar)
@@ -372,11 +374,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         workspaceStore?.newTab()
     }
 
-    /// True only in the free-terminal namespace — see validateMenuItem.
+    /// Every Space has a tab row (REQ-011), so ⌘T works in projects too; a
+    /// tab needs a Space to belong to.
     private var canOpenNewTab: Bool {
-        guard let namespace = workspaceStore?.activeNamespace else { return false }
-        if case .freeTerminal = namespace { return true }
-        return false
+        workspaceStore?.activeNamespace != nil
     }
 
     @objc private func menuCloseTab() {
@@ -428,17 +429,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func menuShowTerminal() {
-        // Terminal owns the center view — only action needed is to drop fullscreen
-        // if the right dock is currently masking it.
-        rightDockStore?.isFullscreen = false
+        // Terminal owns the card — only action needed is to drop fullscreen
+        // if the inspector is currently covering it.
+        inspectorStore?.isFullscreen = false
     }
 
-    @objc private func menuShowGit() {
-        rightDockStore?.expand(tab: .git)
+    @objc private func menuToggleChanges() {
+        inspectorStore?.toggle(.changes)
     }
 
-    @objc private func menuShowFiles() {
-        rightDockStore?.expand(tab: .files)
+    @objc private func menuToggleFiles() {
+        inspectorStore?.toggle(.files)
     }
 
     @objc private func menuQuickOpen() {
@@ -463,17 +464,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // NSMenuItemValidation is implicitly conformed via NSObject
 
     @objc func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        // Terminal occupies the center area unless the right dock is fullscreen.
-        let terminalOnly = !(rightDockStore?.isFullscreen ?? false)
+        // Terminal occupies the card unless the inspector is fullscreen.
+        let terminalOnly = !(inspectorStore?.isFullscreen ?? false)
         // Menu key-equivalents run before NSEvent local monitors. The firstResponder
         // guard must match handleLocalKeyDown so shortcuts don't fire when the search
         // TextField (or any other non-terminal control) has focus.
         let terminalFocused = terminalOnly && NSApp.keyWindow?.firstResponder is TerminalNSView
 
         switch menuItem.action {
-        // Tabs are a free-terminal affordance — only that namespace draws a tab
-        // bar. In a project, ⌘T created a tab with no visible entry point and
-        // switched to it; projects lay out with worktrees plus splits instead.
+        // Gated on terminal focus like ⌘W / ⌘D so text fields keep ⌘T.
         case #selector(menuNewTab):
             return terminalFocused && canOpenNewTab
 
@@ -620,37 +619,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return true
         }
 
-        guard flags.contains(.command) else { return false }
-        guard !flags.contains(.control), !flags.contains(.option) else { return false }
-
-        // Cmd+number: context-sensitive switch.
-        //  • Free-terminal active → switch among that namespace's tabs (ghostty style).
-        //  • Project active        → switch projects (terminal + sidebar + cwd + git + files).
-        if let chars = event.charactersIgnoringModifiers?.lowercased(),
-           let tabNumber = Int(chars), (1...9).contains(tabNumber),
-           !flags.contains(.shift) {
-            guard let projectStore else { return false }
-            let index = tabNumber - 1
-
-            if case .freeTerminal = projectStore.activeKind {
-                let visibleTabs = workspaceStore.visibleTabs
-                guard index < visibleTabs.count else { return true }
-                rightDockStore?.isFullscreen = false
-                workspaceStore.selectTab(id: visibleTabs[index].id)
-                return true
-            }
-
-            let tabs = projectStore.orderedProjectTabs
-            guard index < tabs.count else { return true }
-            // Switching projects with Cmd+1..9 should also surface the terminal.
-            rightDockStore?.isFullscreen = false
-            projectStore.activateProject(id: tabs[index].id)
+        if let shortcut = NumberShortcut(characters: event.charactersIgnoringModifiers, flags: flags) {
+            handleNumberShortcut(shortcut, workspaceStore: workspaceStore)
             return true
         }
 
+        guard flags.contains(.command) else { return false }
+        guard !flags.contains(.control), !flags.contains(.option) else { return false }
+
         // All other terminal shortcuts only work when the terminal is visible
-        // (i.e. right dock is not currently in fullscreen mode).
-        guard !(rightDockStore?.isFullscreen ?? false) else { return false }
+        // (i.e. the inspector is not covering it in fullscreen mode).
+        guard !(inspectorStore?.isFullscreen ?? false) else { return false }
 
         // Cmd+Shift+Return: toggle maximize/restore current pane (terminal tab only)
         if flags == [.command, .shift], event.keyCode == 36 {
@@ -734,6 +713,24 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Out-of-range numbers are swallowed too, so they never reach the shell.
+    private func handleNumberShortcut(_ shortcut: NumberShortcut, workspaceStore: TerminalWorkspaceStore) {
+        switch shortcut {
+        case .tab(let index):
+            let tabs = workspaceStore.visibleTabs
+            guard tabs.indices.contains(index) else { return }
+            inspectorStore?.isFullscreen = false
+            workspaceStore.selectTab(id: tabs[index].id)
+        case .space(let index):
+            guard let projectStore else { return }
+            let rows = SpaceRow.rows(homeID: projectStore.freeTerminalID, orderedProjects: projectStore.orderedProjectTabs)
+            guard rows.indices.contains(index) else { return }
+            // Switching Spaces should also surface the terminal.
+            inspectorStore?.isFullscreen = false
+            projectStore.activate(rows[index].namespace)
+        }
+    }
+
     private func routeTerminalFallbackKeyDown(_ event: NSEvent, flags: NSEvent.ModifierFlags) -> Bool {
         let isEscape = event.keyCode == 53 && (flags.isEmpty || flags == [.shift])
         let isControlC = flags == [.control] && event.charactersIgnoringModifiers?.lowercased() == "c"
@@ -747,7 +744,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             keyName,
             NSApp.keyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
         )
-        guard !(rightDockStore?.isFullscreen ?? false) else {
+        guard !(inspectorStore?.isFullscreen ?? false) else {
             AppLogger.log(
                 "keyboard-routing",
                 "fallback blocked key=%@ reason=right-dock-fullscreen",
@@ -820,6 +817,24 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             terminalView.acceptsTerminalKeyboardInput ? 1 : 0
         )
         return handled
+    }
+}
+
+// MARK: - Number Shortcuts
+
+/// ⌘1–9 selects a tab of the current Space; ⌃1–9 activates a Space in
+/// sidebar order, Home first (REQ-011). Indexes are zero-based.
+enum NumberShortcut: Equatable {
+    case tab(Int)
+    case space(Int)
+
+    init?(characters: String?, flags: NSEvent.ModifierFlags) {
+        guard let characters, let number = Int(characters), (1...9).contains(number) else { return nil }
+        switch flags.intersection([.command, .shift, .control, .option]) {
+        case [.command]: self = .tab(number - 1)
+        case [.control]: self = .space(number - 1)
+        default: return nil
+        }
     }
 }
 

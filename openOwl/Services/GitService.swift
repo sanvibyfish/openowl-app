@@ -42,6 +42,8 @@ struct GitStatusSnapshot {
 
     var hasStagedChanges: Bool { !staged.isEmpty }
     var hasAnyChanges: Bool { hasStagedChanges || !modified.isEmpty || !untracked.isEmpty }
+    /// Count shown in the status bar and on the tab row's Changes button.
+    var changeCount: Int { staged.count + modified.count + untracked.count }
 }
 
 struct GitLogEntry: Identifiable {

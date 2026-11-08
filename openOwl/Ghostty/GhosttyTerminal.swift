@@ -528,6 +528,7 @@ class TerminalNSView: NSView, NSMenuItemValidation {
             appManager?.activeSurface = surface
             onFocus?()
         }
+        appManager?.noteKeyboardFocus(true, paneID: paneID)
         return super.becomeFirstResponder()
     }
 
@@ -535,6 +536,7 @@ class TerminalNSView: NSView, NSMenuItemValidation {
         if let surface {
             ghostty_surface_set_focus(surface, false)
         }
+        appManager?.noteKeyboardFocus(false, paneID: paneID)
         return super.resignFirstResponder()
     }
 

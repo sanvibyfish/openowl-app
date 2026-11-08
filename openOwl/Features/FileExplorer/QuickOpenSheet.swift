@@ -4,7 +4,7 @@ import SwiftUI
 
 struct QuickOpenPanel: View {
     @Environment(FileExplorerStore.self) private var store
-    @Environment(RightDockStore.self) private var rightDockStore
+    @Environment(InspectorStore.self) private var inspectorStore
     @State private var selectedIndex: Int = 0
 
     private static let maxResults = 50
@@ -114,7 +114,7 @@ struct QuickOpenPanel: View {
     private func openMatch(_ match: FileQuickOpenMatch) {
         let nodeID = match.node.id
         store.dismissQuickOpen()
-        rightDockStore.expand(tab: .files)
+        inspectorStore.expand(tab: .files)
         DispatchQueue.main.async {
             store.selectNode(nodeID)
         }

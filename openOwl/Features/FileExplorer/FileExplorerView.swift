@@ -270,7 +270,7 @@ enum FileEditorSessionPersistence {
 // MARK: - Bounds observer (AppKit → SwiftUI)
 
 /// Reports NSView bounds after AppKit layout — more reliable than GeometryReader
-/// alone when the host RightDock animates from width 0.
+/// alone when the host InspectorPanel animates from width 0.
 private struct EditorBoundsObserver: NSViewRepresentable {
     var onChange: (CGSize) -> Void
 
@@ -384,7 +384,7 @@ struct FileExplorerView: View {
     @Environment(FileExplorerStore.self) private var store
     @Environment(ProjectStore.self) private var projectStore
     @Environment(GitChangesStore.self) private var gitStore
-    @Environment(RightDockStore.self) private var rightDockStore
+    @Environment(InspectorStore.self) private var inspectorStore
 
     // Tab management
     @State private var editorInstanceID = UUID()
@@ -464,14 +464,14 @@ struct FileExplorerView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            if rightDockStore.filesShowsTree && rightDockStore.filesShowsEditor {
+            if inspectorStore.filesShowsTree && inspectorStore.filesShowsEditor {
                 treePanel
                     .frame(width: treePanelWidth)
 
                 treePanelDivider
 
                 editorPanel
-            } else if rightDockStore.filesShowsTree {
+            } else if inspectorStore.filesShowsTree {
                 treePanel
                     .frame(maxWidth: .infinity)
             } else {
@@ -499,16 +499,16 @@ struct FileExplorerView: View {
         .onDisappear(perform: handleDisappear)
         // Shortcuts are gated on right-dock visibility — without this gate, Cmd+S / Cmd+W
         // would fire even while the dock is closed or showing a different tab (the view
-        // stays mounted for @State preservation, see RightDockView).
+        // stays mounted for @State preservation, see InspectorPanel).
         .background {
-            if rightDockStore.isExpanded && rightDockStore.activeTab == .files {
+            if inspectorStore.isExpanded && inspectorStore.activeTab == .files {
                 Button("") { saveCurrentTab() }
                     .keyboardShortcut("s", modifiers: [.command])
                     .hidden()
             }
         }
         .background {
-            if rightDockStore.isExpanded && rightDockStore.activeTab == .files, !openTabs.isEmpty {
+            if inspectorStore.isExpanded && inspectorStore.activeTab == .files, !openTabs.isEmpty {
                 Button("") { closeActiveTab() }
                     .keyboardShortcut("w", modifiers: [.command])
                     .hidden()
@@ -745,28 +745,28 @@ struct FileExplorerView: View {
                 .disabled(store.isRefreshing)
 
                 Button {
-                    rightDockStore.filesShowsTree = false
-                    rightDockStore.filesShowsEditor = true
+                    inspectorStore.filesShowsTree = false
+                    inspectorStore.filesShowsEditor = true
                 } label: {
                     Image(systemName: "sidebar.right")
                 }
                 .buttonStyle(.icon(font: AppFonts.toolbarIcon, size: 24))
                 .help("Editor only")
                 .accessibilityLabel("Editor only")
-                .disabled(!rightDockStore.filesShowsEditor || openTabs.isEmpty)
+                .disabled(!inspectorStore.filesShowsEditor || openTabs.isEmpty)
 
-                Button { rightDockStore.filesShowsEditor.toggle() } label: {
-                    Image(systemName: rightDockStore.filesShowsEditor
+                Button { inspectorStore.filesShowsEditor.toggle() } label: {
+                    Image(systemName: inspectorStore.filesShowsEditor
                         ? "square.lefthalf.filled"
                         : "square.split.2x1")
                 }
                 .buttonStyle(.icon(
-                    isActive: rightDockStore.filesShowsEditor,
+                    isActive: inspectorStore.filesShowsEditor,
                     font: AppFonts.toolbarIcon,
                     size: 24
                 ))
-                .help(rightDockStore.filesShowsEditor ? "Hide editor" : "Show editor")
-                .accessibilityLabel(rightDockStore.filesShowsEditor ? "Hide editor" : "Show editor")
+                .help(inspectorStore.filesShowsEditor ? "Hide editor" : "Show editor")
+                .accessibilityLabel(inspectorStore.filesShowsEditor ? "Hide editor" : "Show editor")
             }
             .padding(.horizontal, 6)
             .panelToolHeader(background: AppPalette.base)
@@ -788,8 +788,8 @@ struct FileExplorerView: View {
                         store.selectNode(node.id)
                         // Picking a file in list-only mode auto-expands the editor —
                         // otherwise the click would be a silent no-op.
-                        if !rightDockStore.filesShowsEditor {
-                            rightDockStore.filesShowsEditor = true
+                        if !inspectorStore.filesShowsEditor {
+                            inspectorStore.filesShowsEditor = true
                         }
                         openFileInTab(node)
                     },
@@ -797,8 +797,8 @@ struct FileExplorerView: View {
                     onDiscard: { node in discardFile(node) },
                     onOpenDiff: { node in
                         // Same auto-expand for the diff entry point.
-                        if !rightDockStore.filesShowsEditor {
-                            rightDockStore.filesShowsEditor = true
+                        if !inspectorStore.filesShowsEditor {
+                            inspectorStore.filesShowsEditor = true
                         }
                         openDiff(node)
                     },
@@ -854,7 +854,7 @@ struct FileExplorerView: View {
         VStack(spacing: 0) {
             HStack(spacing: 2) {
                 Button {
-                    rightDockStore.filesShowsTree = true
+                    inspectorStore.filesShowsTree = true
                 } label: {
                     Image(systemName: "sidebar.left")
                 }
@@ -2200,7 +2200,7 @@ struct FileExplorerView: View {
             forFileURL: node.url,
             repositoryCandidateURL: store.projectURL ?? node.url.deletingLastPathComponent()
         )
-        rightDockStore.expand(tab: .git)
+        inspectorStore.expand(tab: .changes)
     }
 
     // MARK: - Helpers

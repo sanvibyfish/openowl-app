@@ -5,7 +5,7 @@ struct ContentView: View {
     @Environment(GhosttyAppManager.self) var ghosttyManager
     @Environment(FileExplorerStore.self) var fileExplorerStore
     @Environment(ProjectStore.self) var projectStore
-    @Environment(RightDockStore.self) var rightDockStore
+    @Environment(InspectorStore.self) var inspector
     @Environment(TerminalWorkspaceStore.self) var workspaceStore
 
     @AppStorage(SpaceSidebar.visibleKey) private var isSidebarVisible = true
@@ -15,7 +15,8 @@ struct ContentView: View {
     var body: some View {
         GeometryReader { geo in
             let leftChrome = isSidebarVisible ? SpaceSidebar.clampedWidth(sidebarWidth) : 0
-            let hostWidth = max(0, geo.size.width - leftChrome)
+            // Width the card and the inspector share inside the side gutters.
+            let hostWidth = max(0, geo.size.width - leftChrome - 2 * AppSpacing.cardGutter)
 
             HStack(spacing: 0) {
                 if isSidebarVisible {
@@ -28,44 +29,45 @@ struct ContentView: View {
                 }
 
                 VStack(spacing: 0) {
-                    mainTopBar
+                    TabStrip(showsSidebarButton: !isSidebarVisible) {
+                        isSidebarVisible = true
+                    }
 
-                    // Center + right dock
+                    // Card + inspector. The inspector stays mounted at width 0
+                    // while collapsed so its views keep their state.
                     HStack(spacing: 0) {
-                        terminalContent
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .frame(width: rightDockStore.isFullscreen ? 0 : nil)
-                            .clipped()
+                        MainCard {
+                            terminalContent
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(width: inspector.isFullscreen ? 0 : nil)
+                        .opacity(inspector.isFullscreen ? 0 : 1)
 
-                        softVerticalDivider
-                            .frame(width: rightDockStore.isExpanded ? 1 : 0)
-                            .opacity(rightDockStore.isExpanded ? 1 : 0)
-
-                        RightDockView(hostWidth: hostWidth)
+                        InspectorPanel(hostWidth: hostWidth)
                             .frame(
-                                width: rightDockStore.isExpanded
-                                    ? rightDockStore.effectiveWidth(hostWidth: hostWidth)
+                                width: inspector.isExpanded
+                                    ? inspector.effectiveWidth(hostWidth: hostWidth)
                                     : 0
                             )
                             .frame(maxHeight: .infinity)
-                            .opacity(rightDockStore.isExpanded ? 1 : 0)
-                            .disabled(!rightDockStore.isExpanded)
-                            .allowsHitTesting(rightDockStore.isExpanded)
-                            .accessibilityHidden(!rightDockStore.isExpanded)
-                            .clipped()
-
-                        if !rightDockStore.isExpanded {
-                            RightDockRail()
-                        }
+                            .padding(.leading, inspector.isExpanded && !inspector.isFullscreen ? AppSpacing.cardGutter : 0)
+                            .opacity(inspector.isExpanded ? 1 : 0)
+                            .disabled(!inspector.isExpanded)
+                            .allowsHitTesting(inspector.isExpanded)
+                            .accessibilityHidden(!inspector.isExpanded)
                     }
+                    .padding(.horizontal, AppSpacing.cardGutter)
+                    .padding(.bottom, AppSpacing.cardGutter)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .animation(AppMotion.inspector.animation(reduceMotion: reduceMotion), value: inspector.isExpanded)
+                    .animation(AppMotion.inspector.animation(reduceMotion: reduceMotion), value: inspector.isFullscreen)
                 }
             }
             .animation(AppMotion.sidebar.animation(reduceMotion: reduceMotion), value: isSidebarVisible)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 StatusBarView()
             }
-            .background(AppPalette.base)
+            .background(AppPalette.windowBase)
         }
         // Hidden title bar: the sidebar header / top bar run under the
         // traffic lights.
@@ -98,22 +100,22 @@ struct ContentView: View {
             guard !presented else { return }
             // Hand the keyboard back after the panel closes, otherwise the
             // window is left with no first responder and keys go nowhere.
-            guard !rightDockStore.isFullscreen else { return }
+            guard !inspector.isFullscreen else { return }
             if let paneID = workspaceStore.activeFocusedPaneID {
                 _ = ghosttyManager.focusPane(paneID)
             }
         }
-        .onChange(of: rightDockStore.activeTab) { _, _ in
+        .onChange(of: inspector.activeTab) { _, _ in
             resignFirstResponderForTabSwitch()
         }
-        .onChange(of: rightDockStore.isExpanded) { _, newValue in
-            AppLogger.log("resize", "RightDock.isExpanded -> %@ activeTab=%@",
-                          newValue ? "TRUE" : "FALSE", rightDockStore.activeTab.rawValue)
+        .onChange(of: inspector.isExpanded) { _, newValue in
+            AppLogger.log("resize", "Inspector.isExpanded -> %@ activeTab=%@",
+                          newValue ? "TRUE" : "FALSE", inspector.activeTab.rawValue)
             resignFirstResponderForTabSwitch()
         }
-        .onChange(of: rightDockStore.isFullscreen) { _, newValue in
-            AppLogger.log("resize", "RightDock.isFullscreen -> %@ activeTab=%@",
-                          newValue ? "TRUE" : "FALSE", rightDockStore.activeTab.rawValue)
+        .onChange(of: inspector.isFullscreen) { _, newValue in
+            AppLogger.log("resize", "Inspector.isFullscreen -> %@ activeTab=%@",
+                          newValue ? "TRUE" : "FALSE", inspector.activeTab.rawValue)
         }
     }
 
@@ -134,40 +136,12 @@ struct ContentView: View {
         }
     }
 
-    /// Top row of the main column: drags the window, and while the sidebar is
-    /// hidden leaves room for the traffic lights and offers "show sidebar".
-    private var mainTopBar: some View {
-        HStack(spacing: 0) {
-            if !isSidebarVisible {
-                SidebarIconButton(systemImage: "sidebar.left", help: "Show Sidebar (⌃⌘S)") {
-                    isSidebarVisible = true
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.leading, isSidebarVisible ? 10 : WindowChrome.trafficLightsInset)
-        .frame(height: WindowChrome.topRowHeight)
-        .background {
-            ZStack {
-                AppPalette.windowBase
-                WindowDragArea()
-            }
-        }
-    }
-
-    private var softVerticalDivider: some View {
-        Rectangle()
-            .fill(AppPalette.border)
-            .frame(width: 1)
-            .frame(maxHeight: .infinity)
-    }
-
     @ViewBuilder
     private var terminalContent: some View {
         if ghosttyManager.isReady {
             TerminalWorkspaceView(
                 ghosttyApp: ghosttyManager.app!,
-                isVisible: !rightDockStore.isFullscreen
+                isVisible: !inspector.isFullscreen
             )
         } else if let error = ghosttyManager.error {
             VStack(spacing: 12) {

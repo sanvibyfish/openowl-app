@@ -126,15 +126,15 @@ worktree 的创建与归档流程都住在 `ProjectStore`，视图只调用它 �
 
 ```
 ┌───────────────┬──────────────────────────────┐
-│ ●●● openOwl ⌕◧│ 顶部行 48pt（拖动窗口）          │
-│ Spaces       +├────────────────────────┬─────┤
-│ ~ Home        │ Terminal (主舞台)        │Dock │
-│ A app    main │ (+ FreeTerminalTabBar)  │/rail│
-│     ⑂ dev/x   │                         │     │
-│ ───────────── │                         │     │
-│ Settings      │                         │     │
-│ Remote  Ready │                         │     │
-├───────────────┴────────────────────────┴─────┤
+│ ●●● openOwl ⌕◧│ TabStrip 48pt  tabs + Files Chg│
+│ Spaces       +├──────────────────┬───────────┤
+│ ~ Home        │ MainCard         │ Inspector │
+│ A app    main │ (header + 终端)   │ (Files /  │
+│     ⑂ dev/x   │                  │  Changes) │
+│ ───────────── │                  │           │
+│ Settings      │                  │           │
+│ Remote  Ready │                  │           │
+├───────────────┴──────────────────┴───────────┤
 │ StatusBar                                     │
 └───────────────────────────────────────────────┘
 ```
@@ -144,7 +144,8 @@ worktree 的创建与归档流程都住在 `ProjectStore`，视图只调用它 �
 - 点击行 = `ProjectStore.activate(namespace)`，项目走 `activateProject`，同样经过 editor context 审批（有未保存文件时先保存，失败则不切换）
 - 远程图标：`SpaceRow.remoteNamespaces` 把 `remoteOwners` 的 paneID 经 `TerminalWorkspaceStore.location(of:)` 映射到 namespace
 - **隐藏标题栏**：`WindowGroup` 用 `.windowStyle(.hiddenTitleBar)`，`ContentView` 忽略顶部安全区，侧栏头部和主列顶部行从窗口顶边开始。`TrafficLightsPositioner` 把标题栏容器拉高到 48pt 并把三个按钮垂直居中（窗口 resize、退出全屏后 AppKit 会重排标题栏，届时重新定位）；侧栏头部左侧留 78pt 给红绿灯。内容盖住了标题栏，所以拖动窗口靠 `WindowDragArea`（侧栏头部、主列顶部行的空白处），双击按系统设置缩放 / 最小化
-- 主列顶部行目前只负责拖动窗口和收起时的“展开侧栏”按钮，T3 的 tab 行放在这里
+- 主列顶部行是 Tab 行（`TabStrip`，REQ-011 T3）：终端 tab、Files / Changes 按钮，空白处拖动窗口，侧栏收起时显示“展开侧栏”按钮；见 [FEAT-008](008-right-dock.md)
+- ⌃1–9 激活本列表第 N 行的 Space（Home = 1），与侧栏点击走同一个 `activate`
 
 ### 3.8 持久化的界面状态（UserDefaults）
 
@@ -184,6 +185,7 @@ worktree 的创建与归档流程都住在 `ProjectStore`，视图只调用它 �
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-08 | REQ-011 T3：主列顶部行改为 `TabStrip`，窗口结构图换成卡片 + 检视面板；⌃1–9 按本列表顺序切 Space |
 | 2026-11-08 | REQ-011 T2：`SpaceSidebar` 替代 `ProjectRail` + `ProjectSessionList`（两文件删除）；Home / 项目 / 缩进 worktree 列表、右键菜单承接原 popover 与会话列表的全部操作、远程接管手机图标、Settings / Remote access 底部行、宽度 220–360 可拖并持久化、⌃⌘S 收起；窗口改隐藏标题栏，红绿灯居中于 48pt 顶部行。free terminal 收敛为唯一的 Home（删除 `addFreeTerminal` / `removeFreeTerminal` / `FreeTerminalItem`）；删除只被旧 rail 使用的 `activateLastProject`、`activeRootProject`、`paneInfos(for: String)`、`RailChrome.leftWidth`。worktree 归档 / 创建 / 改名流程移到 `WorktreeActions.swift`，逻辑不变 |
 | 2026-10-11 | 修复安全作用域书签从未在启动时恢复：`load()` 的恢复循环位于迁移分支之前且正常分支提前 `return`，于是只要 `openowl.json` 可读就完全跳过 —— 授权只在"本次会话添加过项目"时存在，项目一被移除 `~/Documents` 就整体变 `Operation not permitted`（终端里的 GitHub runner 因此读不到 `.credentials_rsaparams`、连 `run-helper.sh` 都 exec 不了）。现改为在 `init` 中 `load()` + `seedDefaultProjectIfNeeded()` 之后统一恢复，覆盖 store 文件 / UserDefaults 迁移 / 默认项目三条路径；`startAccessing` 同时改为幂等，避免重复 start 泄漏扩展 |
 | 2026-08-03 | 项目失活改为事务性顺序：先完成 editor context 审批并切到 free terminal，再删除项目最后一个 terminal；审批失败时不再产生空 namespace 或销毁 surface |
