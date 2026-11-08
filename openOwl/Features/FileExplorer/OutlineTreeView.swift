@@ -4,6 +4,7 @@ struct OutlineTreeView: NSViewControllerRepresentable {
     @Environment(FileExplorerStore.self) private var store
 
     var onSelectFile: ((FileExplorerNode) -> Void)?
+    var onOpenFile: ((FileExplorerNode) -> Void)?
     var onStage: ((FileExplorerNode) -> Void)?
     var onDiscard: ((FileExplorerNode) -> Void)?
     var onOpenDiff: ((FileExplorerNode) -> Void)?
@@ -19,6 +20,7 @@ struct OutlineTreeView: NSViewControllerRepresentable {
     func makeNSViewController(context: Context) -> OutlineTreeViewController {
         let controller = OutlineTreeViewController()
         controller.onSelectFile = onSelectFile
+        controller.onOpenFile = onOpenFile
         controller.onStage = onStage
         controller.onDiscard = onDiscard
         controller.onOpenDiff = onOpenDiff
@@ -41,6 +43,7 @@ struct OutlineTreeView: NSViewControllerRepresentable {
     func updateNSViewController(_ controller: OutlineTreeViewController, context: Context) {
         // Update callbacks (they may capture new closures)
         controller.onSelectFile = onSelectFile
+        controller.onOpenFile = onOpenFile
         controller.onStage = onStage
         controller.onDiscard = onDiscard
         controller.onOpenDiff = onOpenDiff

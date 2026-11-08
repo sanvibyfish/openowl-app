@@ -7,16 +7,12 @@ struct InspectorStoreTests {
     private static let keyExpanded = "openowl.rightDock.isExpanded"
     private static let keyActiveTab = "openowl.rightDock.activeTab"
     private static let keyWidth = "openowl.rightDock.width"
-    private static let keyFilesShowsEditor = "openowl.rightDock.files.showsEditor"
-    private static let keyFilesShowsTree = "openowl.rightDock.files.showsTree"
     private static let keyGitShowsDiff = "openowl.rightDock.git.showsDiff"
 
     private static func clearDefaults() {
         UserDefaults.standard.removeObject(forKey: keyExpanded)
         UserDefaults.standard.removeObject(forKey: keyActiveTab)
         UserDefaults.standard.removeObject(forKey: keyWidth)
-        UserDefaults.standard.removeObject(forKey: keyFilesShowsEditor)
-        UserDefaults.standard.removeObject(forKey: keyFilesShowsTree)
         UserDefaults.standard.removeObject(forKey: keyGitShowsDiff)
     }
 
@@ -64,13 +60,6 @@ struct InspectorStoreTests {
         store.activeTab = .files
         store.activeTab = .changes
         #expect(UserDefaults.standard.string(forKey: Self.keyActiveTab) == "changes")
-        Self.clearDefaults()
-    }
-
-    @Test @MainActor func init_isFullscreenDefaultsFalse() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        #expect(store.isFullscreen == false)
         Self.clearDefaults()
     }
 
@@ -175,68 +164,6 @@ struct InspectorStoreTests {
         Self.clearDefaults()
     }
 
-    // MARK: - isFullscreen
-
-    @Test @MainActor func toggleFullscreen_doesNothingWhenCollapsed() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        #expect(store.isExpanded == false)
-
-        store.toggleFullscreen()
-        #expect(store.isFullscreen == false)
-        Self.clearDefaults()
-    }
-
-    @Test @MainActor func toggleFullscreen_togglesWhenExpanded() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        store.toggle(.changes)
-
-        store.toggleFullscreen()
-        #expect(store.isFullscreen == true)
-
-        store.toggleFullscreen()
-        #expect(store.isFullscreen == false)
-        Self.clearDefaults()
-    }
-
-    @Test @MainActor func collapsing_resetsFullscreen() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        store.toggle(.changes)
-        store.toggleFullscreen()
-        #expect(store.isFullscreen == true)
-
-        store.isExpanded = false
-        #expect(store.isFullscreen == false)
-        Self.clearDefaults()
-    }
-
-    @Test @MainActor func toggleSameTab_collapsesAndResetsFullscreen() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        store.toggle(.changes)
-        store.toggleFullscreen()
-        #expect(store.isFullscreen == true)
-
-        store.toggle(.changes)
-        #expect(store.isExpanded == false)
-        #expect(store.isFullscreen == false)
-        Self.clearDefaults()
-    }
-
-    @Test @MainActor func isFullscreen_notPersisted() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        store.toggle(.changes)
-        store.toggleFullscreen()
-        #expect(store.isFullscreen == true)
-
-        let store2 = InspectorStore()
-        #expect(store2.isFullscreen == false)
-        Self.clearDefaults()
-    }
-
     // MARK: - setWidth(_:hostWidth:)
 
     @Test @MainActor func setWidth_clampsToDetailMin() {
@@ -271,8 +198,8 @@ struct InspectorStoreTests {
         Self.clearDefaults()
     }
 
-    /// Interim until T4 / T5: with the editor / diff inside, the panel may
-    /// grow to the host cap like the old dock.
+    /// Interim until T5: with the diff inside, the panel may grow to the
+    /// host cap like the old dock.
     @Test @MainActor func setWidth_detailStopsAtHostCap() {
         Self.clearDefaults()
         let store = InspectorStore()
@@ -306,29 +233,12 @@ struct InspectorStoreTests {
         Self.clearDefaults()
     }
 
-    // MARK: - Detail toggles (filesShowsEditor / gitShowsDiff)
-
-    @Test @MainActor func filesShowsEditor_defaultsTrue() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        #expect(store.filesShowsEditor == true)
-        Self.clearDefaults()
-    }
+    // MARK: - Detail toggle (gitShowsDiff)
 
     @Test @MainActor func gitShowsDiff_defaultsTrue() {
         Self.clearDefaults()
         let store = InspectorStore()
         #expect(store.gitShowsDiff == true)
-        Self.clearDefaults()
-    }
-
-    @Test @MainActor func filesShowsEditor_persists() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        store.filesShowsEditor = false
-
-        let saved = UserDefaults.standard.object(forKey: Self.keyFilesShowsEditor) as? Bool
-        #expect(saved == false)
         Self.clearDefaults()
     }
 
@@ -342,20 +252,18 @@ struct InspectorStoreTests {
         Self.clearDefaults()
     }
 
-    @Test @MainActor func init_restoresDetailToggles() {
-        UserDefaults.standard.set(false, forKey: Self.keyFilesShowsEditor)
+    @Test @MainActor func init_restoresDetailToggle() {
         UserDefaults.standard.set(false, forKey: Self.keyGitShowsDiff)
 
         let store = InspectorStore()
-        #expect(store.filesShowsEditor == false)
         #expect(store.gitShowsDiff == false)
         Self.clearDefaults()
     }
 
-    @Test @MainActor func showsDetailForActiveTab_followsCurrentTab() {
+    /// Files is the tree alone since the editor moved into the main card.
+    @Test @MainActor func showsDetailForActiveTab_onlyForChangesWithDiff() {
         Self.clearDefaults()
         let store = InspectorStore()
-        store.filesShowsEditor = false
         store.gitShowsDiff = true
 
         store.activeTab = .files
@@ -424,7 +332,6 @@ struct InspectorStoreTests {
         Self.clearDefaults()
         let store = InspectorStore()
         store.activeTab = .files
-        store.filesShowsEditor = false
         store.width = 480
 
         let w = store.effectiveWidth(hostWidth: 1200)
@@ -432,13 +339,12 @@ struct InspectorStoreTests {
         Self.clearDefaults()
     }
 
-    /// A width dragged wide while the editor was showing falls back to the
-    /// 560 list maximum once only the tree is left.
+    /// A width dragged wide while the Changes diff was showing falls back to
+    /// the 560 list maximum on the Files tree.
     @Test @MainActor func effectiveWidth_listOnlyCapsAt560() {
         Self.clearDefaults()
         let store = InspectorStore()
         store.activeTab = .files
-        store.filesShowsEditor = false
         store.width = 700
 
         let w = store.effectiveWidth(hostWidth: 2000)
@@ -450,22 +356,10 @@ struct InspectorStoreTests {
         Self.clearDefaults()
         let store = InspectorStore()
         store.activeTab = .files
-        store.filesShowsEditor = false
 
         // Literal rather than a copy of the branch being tested.
         let w = store.effectiveWidth(hostWidth: 420)
         #expect(abs(w - 231) < 0.001) // 420 * 0.55, below the 280 list minimum
-        Self.clearDefaults()
-    }
-
-    @Test @MainActor func effectiveWidth_fullscreenFillsAvailable() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        store.toggle(.changes)
-        store.toggleFullscreen()
-
-        let w = store.effectiveWidth(hostWidth: 1000)
-        #expect(w == CGFloat(1000))
         Self.clearDefaults()
     }
 
@@ -489,19 +383,6 @@ struct InspectorStoreTests {
 
         store.toggle(.changes)
 
-        #expect(!store.isInteractingWithWidthResize)
-        Self.clearDefaults()
-    }
-
-    @Test @MainActor func enteringFullscreenInterruptsInteractiveResize() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        store.expand(tab: .changes)
-        store.beginInteractiveResize()
-
-        store.toggleFullscreen()
-
-        #expect(store.isFullscreen)
         #expect(!store.isInteractingWithWidthResize)
         Self.clearDefaults()
     }

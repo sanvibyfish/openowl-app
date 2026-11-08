@@ -1,14 +1,18 @@
 import SwiftUI
+import CodeEditSourceEditor
+import CodeEditLanguages
 
 /// Bottom status bar — quiet Zed-style strip (REQ-011): location · branch,
-/// remote count and openOwl's CPU / memory left; Claude incident and the
-/// command hint right. 30pt, 12pt muted text, no top divider.
+/// remote count and openOwl's CPU / memory left; Claude incident, the
+/// editor caret (file tab in front) and the command hint right. 30pt, 12pt
+/// muted text, no top divider.
 struct StatusBarView: View {
     @Environment(GitChangesStore.self) private var gitStore
     @Environment(ProjectStore.self) private var projectStore
     @Environment(GhosttyAppManager.self) private var ghosttyManager
     @Environment(ResourceMonitor.self) private var resourceMonitor
     @Environment(ClaudeStatusStore.self) private var claudeStatusStore
+    @Environment(EditorStore.self) private var editorStore
 
     static let height: CGFloat = AppSpacing.statusBarHeight
 
@@ -43,7 +47,17 @@ struct StatusBarView: View {
                 StatusBarClaudeIncidentChip()
             }
 
-            StatusBarCommandHint()
+            if editorStore.front == .editor,
+               let url = editorStore.activeTabURL,
+               let storage = editorStore.tabStorages[url] {
+                StatusBarEditorPosition(
+                    url: url,
+                    storage: storage,
+                    cursor: editorStore.editorState.cursorPositions?.first
+                )
+            }
+
+            KeyHint(keys: "⌘⇧P", label: "Commands")
         }
         .padding(.horizontal, 12)
         .frame(height: Self.height)
@@ -186,11 +200,15 @@ private struct StatusBarClaudeIncidentChip: View {
     }
 }
 
-/// "⌘⇧P Commands" — the palette itself arrives with REQ-011 T6.
-private struct StatusBarCommandHint: View {
+/// Keyboard hint: the keys in a bordered kbd box, then an optional label —
+/// "⌘⇧P Commands" here, "⌘S save" in the editor header, "⌘P" in Files.
+struct KeyHint: View {
+    let keys: String
+    let label: String?
+
     var body: some View {
         HStack(spacing: 6) {
-            Text("⌘⇧P")
+            Text(keys)
                 .font(AppFonts.meta)
                 .foregroundStyle(AppPalette.textMuted)
                 .padding(.horizontal, 5)
@@ -199,11 +217,54 @@ private struct StatusBarCommandHint: View {
                     RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusSmall, style: .continuous)
                         .strokeBorder(AppPalette.chipBorder, lineWidth: 1)
                 )
-            Text("Commands")
-                .font(AppFonts.statusBar)
-                .foregroundStyle(AppPalette.textMuted)
+            if let label {
+                Text(label)
+                    .font(AppFonts.statusBar)
+                    .foregroundStyle(AppPalette.textMuted)
+            }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// "Ln 12, Col 4 · Swift · UTF-8 · LF" while a text file is in front of the
+/// card. Files are only ever read and written as UTF-8.
+private struct StatusBarEditorPosition: View {
+    let url: URL
+    let storage: NSTextStorage
+    let cursor: CursorPosition?
+
+    var body: some View {
+        Text(parts.joined(separator: " · "))
+            .font(AppFonts.statusBar.monospacedDigit())
+            .foregroundStyle(AppPalette.textMuted)
+            .lineLimit(1)
+    }
+
+    private var parts: [String] {
+        var parts: [String] = []
+        // Line / column stay unknown (-1) until the editor reports a caret.
+        if let start = cursor?.start, start.line > 0, start.column > 0 {
+            parts.append("Ln \(start.line), Col \(start.column)")
+        }
+        parts.append(languageName)
+        parts.append("UTF-8")
+        parts.append(lineEnding)
+        return parts
+    }
+
+    private var languageName: String {
+        let language = CodeLanguage.detectLanguageFrom(url: url)
+        guard language.id != CodeLanguage.default.id else { return "Plain Text" }
+        return language.tsName.prefix(1).uppercased() + language.tsName.dropFirst()
+    }
+
+    /// Looks at the start of the buffer only: this redraws on every caret
+    /// move, and a mixed file is reported by its first line break anyway.
+    private var lineEnding: String {
+        let text = storage.string as NSString
+        let head = NSRange(location: 0, length: min(text.length, 64 * 1024))
+        return text.range(of: "\r\n", range: head).location == NSNotFound ? "LF" : "CRLF"
     }
 }
 

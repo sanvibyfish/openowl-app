@@ -52,6 +52,8 @@ final class OutlineTreeViewController: NSViewController {
     // MARK: - Callbacks
 
     var onSelectFile: ((FileExplorerNode) -> Void)?
+    /// Double click on a file (the single click before it already selected it).
+    var onOpenFile: ((FileExplorerNode) -> Void)?
     var onStage: ((FileExplorerNode) -> Void)?
     var onDiscard: ((FileExplorerNode) -> Void)?
     var onOpenDiff: ((FileExplorerNode) -> Void)?
@@ -285,7 +287,7 @@ final class OutlineTreeViewController: NSViewController {
                 outlineView.expandItem(item)
             }
         } else {
-            onSelectFile?(node)
+            onOpenFile?(node)
         }
     }
 

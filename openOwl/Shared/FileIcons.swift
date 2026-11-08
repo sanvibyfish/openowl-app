@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Centralized file icon and color mapping — eliminates duplication across
-/// FileExplorerView, QuickOpenSheet, and OutlineTreeCellView.
+/// QuickOpenSheet and OutlineTreeCellView.
 enum FileIcons {
     static func iconName(for url: URL) -> String {
         let ext = url.pathExtension.lowercased()

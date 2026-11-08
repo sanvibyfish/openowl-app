@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// Bordered card around the terminal (REQ-011): a 36pt header naming the
-/// focused pane, the remote-takeover banner under it, then the content. The
-/// border turns accent while a pane of the card has keyboard focus, and teal
-/// while the focused pane is driven by a remote client.
+/// Bordered card of the main column (REQ-011). With the terminal in front: a
+/// 36pt header naming the focused pane, the remote-takeover banner under it,
+/// then the content; with a file tab in front: `EditorCard`. Both stay
+/// mounted and `EditorStore.front` flips which one is visible. The border
+/// turns accent while a terminal pane of the card has keyboard focus, and
+/// teal while the focused pane is driven by a remote client.
 struct MainCard<Content: View>: View {
     @ViewBuilder let content: Content
 
+    @Environment(EditorStore.self) private var editorStore
     @Environment(TerminalWorkspaceStore.self) private var workspace
     @Environment(GhosttyAppManager.self) private var ghosttyManager
     @Environment(GitChangesStore.self) private var gitStore
@@ -22,23 +25,34 @@ struct MainCard<Content: View>: View {
         let activeTab = workspace.tabs.first { $0.id == workspace.activeTabID }
         let focusedPaneID = workspace.activeFocusedPaneID
         let remoteOwner = focusedPaneID.flatMap { ghosttyManager.remoteOwners[$0] }
-        let chrome = chrome(activeTab: activeTab, remoteOwner: remoteOwner)
+        let showsEditor = editorStore.front == .editor
+        let chrome = showsEditor ? Chrome.idle : chrome(activeTab: activeTab, remoteOwner: remoteOwner)
         let shape = RoundedRectangle(cornerRadius: AppSpacing.cardCornerRadius, style: .continuous)
 
-        VStack(spacing: 0) {
-            header(tab: activeTab, paneID: focusedPaneID)
+        ZStack {
+            VStack(spacing: 0) {
+                header(tab: activeTab, paneID: focusedPaneID)
 
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                // Over the content, not in the stack: the banner must not
-                // shrink the pane while a pinned viewer keeps the desktop size.
-                .overlay(alignment: .top) {
-                    if let focusedPaneID, let remoteOwner {
-                        RemoteTakeoverBanner(owner: remoteOwner) {
-                            ghosttyManager.takeBackRemoteSize(paneID: focusedPaneID)
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // Over the content, not in the stack: the banner must not
+                    // shrink the pane while a pinned viewer keeps the desktop size.
+                    .overlay(alignment: .top) {
+                        if let focusedPaneID, let remoteOwner {
+                            RemoteTakeoverBanner(owner: remoteOwner) {
+                                ghosttyManager.takeBackRemoteSize(paneID: focusedPaneID)
+                            }
                         }
                     }
-                }
+            }
+            .opacity(showsEditor ? 0 : 1)
+            .allowsHitTesting(!showsEditor)
+            .accessibilityHidden(showsEditor)
+
+            EditorCard()
+                .opacity(showsEditor ? 1 : 0)
+                .allowsHitTesting(showsEditor)
+                .accessibilityHidden(!showsEditor)
         }
         .background(AppPalette.card)
         .clipShape(shape)

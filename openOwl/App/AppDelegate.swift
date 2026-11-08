@@ -130,6 +130,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     weak var projectStore: ProjectStore?
     weak var inspectorStore: InspectorStore?
     weak var fileExplorerStore: FileExplorerStore?
+    weak var editorStore: EditorStore?
     private var localKeyMonitor: Any?
     let resourceMonitor = ResourceMonitor()
 
@@ -145,6 +146,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         installLocalKeyMonitor()
         // The worktree/pane session list is gone (REQ-011 T2); drop its key.
         UserDefaults.standard.removeObject(forKey: "openowl.ui.sessionListVisible")
+        // The Files panel lost its editor column (REQ-011 T4); drop its toggles.
+        UserDefaults.standard.removeObject(forKey: "openowl.rightDock.files.showsEditor")
+        UserDefaults.standard.removeObject(forKey: "openowl.rightDock.files.showsTree")
         #if DEBUG
         installDebugMenu()
         #endif
@@ -371,6 +375,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func menuNewTab() {
         guard canOpenNewTab else { return }
+        editorStore?.focusTerminal()
         workspaceStore?.newTab()
     }
 
@@ -380,8 +385,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         workspaceStore?.activeNamespace != nil
     }
 
+    /// ⌘W closes whatever is in front of the card: a file tab or the terminal.
     @objc private func menuCloseTab() {
-        closeCurrentTerminal()
+        if editorStore?.front == .editor {
+            editorStore?.closeActiveTab()
+        } else {
+            closeCurrentTerminal()
+        }
     }
 
     /// Shared by the Close Tab menu item and the ⌘W local monitor.
@@ -429,9 +439,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func menuShowTerminal() {
-        // Terminal owns the card — only action needed is to drop fullscreen
-        // if the inspector is currently covering it.
-        inspectorStore?.isFullscreen = false
+        editorStore?.focusTerminal()
     }
 
     @objc private func menuToggleChanges() {
@@ -464,23 +472,27 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // NSMenuItemValidation is implicitly conformed via NSObject
 
     @objc func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        // Terminal occupies the card unless the inspector is fullscreen.
-        let terminalOnly = !(inspectorStore?.isFullscreen ?? false)
+        // Terminal occupies the card unless a file tab is in front.
+        let terminalOnly = editorStore?.front != .editor
         // Menu key-equivalents run before NSEvent local monitors. The firstResponder
         // guard must match handleLocalKeyDown so shortcuts don't fire when the search
         // TextField (or any other non-terminal control) has focus.
         let terminalFocused = terminalOnly && NSApp.keyWindow?.firstResponder is TerminalNSView
 
         switch menuItem.action {
-        // Gated on terminal focus like ⌘W / ⌘D so text fields keep ⌘T.
+        // Gated on terminal focus like ⌘W / ⌘D so text fields keep ⌘T; with
+        // a file tab in front it brings the terminal back with a new tab.
         case #selector(menuNewTab):
-            return terminalFocused && canOpenNewTab
+            return (terminalFocused || !terminalOnly) && canOpenNewTab
+
+        // With a file tab in front, ⌘W closes it.
+        case #selector(menuCloseTab):
+            return terminalOnly ? terminalFocused : editorStore?.activeTabURL != nil
 
         // These shortcuts must only fire when a terminal NSView has focus.
         // Without the firstResponder guard, ⌘W/⌘D/⌘F would be consumed by the
         // menu before the search TextField ever sees them.
-        case #selector(menuCloseTab),
-             #selector(menuSplitHorizontal), #selector(menuSplitVertical):
+        case #selector(menuSplitHorizontal), #selector(menuSplitVertical):
             return terminalFocused
 
         // Search can be started even if the cursor is elsewhere in the terminal tab
@@ -524,8 +536,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let hasActiveTerminal = ghosttyManager?.needsConfirmQuit() ?? false
-        // The editor keeps unsaved buffers in view state and only writes them
-        // from `.onDisappear`, which macOS does not guarantee to run on quit.
+        // The editor keeps unsaved buffers in EditorStore and only writes them
+        // on context change / window disappear, which macOS does not run on quit.
         // Without this check ⌘Q dropped them with no prompt and no log.
         let unsaved = fileExplorerStore?.unsavedTabNames ?? []
 
@@ -627,9 +639,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard flags.contains(.command) else { return false }
         guard !flags.contains(.control), !flags.contains(.option) else { return false }
 
-        // All other terminal shortcuts only work when the terminal is visible
-        // (i.e. the inspector is not covering it in fullscreen mode).
-        guard !(inspectorStore?.isFullscreen ?? false) else { return false }
+        // With a file tab in front of the card only ⌘W is handled here: it
+        // closes that tab (as the Terminal menu's Close Tab does). Everything
+        // below is a terminal shortcut.
+        if let editorStore, editorStore.front == .editor {
+            guard flags == [.command],
+                  event.charactersIgnoringModifiers?.lowercased() == "w",
+                  editorStore.activeTabURL != nil else { return false }
+            editorStore.closeActiveTab()
+            return true
+        }
 
         // Cmd+Shift+Return: toggle maximize/restore current pane (terminal tab only)
         if flags == [.command, .shift], event.keyCode == 36 {
@@ -719,14 +738,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         case .tab(let index):
             let tabs = workspaceStore.visibleTabs
             guard tabs.indices.contains(index) else { return }
-            inspectorStore?.isFullscreen = false
+            editorStore?.focusTerminal()
             workspaceStore.selectTab(id: tabs[index].id)
         case .space(let index):
             guard let projectStore else { return }
             let rows = SpaceRow.rows(homeID: projectStore.freeTerminalID, orderedProjects: projectStore.orderedProjectTabs)
             guard rows.indices.contains(index) else { return }
             // Switching Spaces should also surface the terminal.
-            inspectorStore?.isFullscreen = false
+            editorStore?.focusTerminal()
             projectStore.activate(rows[index].namespace)
         }
     }
@@ -744,10 +763,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             keyName,
             NSApp.keyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
         )
-        guard !(inspectorStore?.isFullscreen ?? false) else {
+        guard editorStore?.front != .editor else {
             AppLogger.log(
                 "keyboard-routing",
-                "fallback blocked key=%@ reason=right-dock-fullscreen",
+                "fallback blocked key=%@ reason=editor-in-front",
                 keyName
             )
             return false

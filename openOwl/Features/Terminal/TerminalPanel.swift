@@ -53,7 +53,7 @@ struct TerminalPanel: NSViewRepresentable {
     func updateNSView(_ nsView: TerminalScrollView, context: Context) {
         nsView.terminalView.onFocus = onFocus
         nsView.workspace = workspace
-        nsView.freezeTerminalWidth = inspectorStore.shouldFreezeTerminalResize && !inspectorStore.isFullscreen
+        nsView.freezeTerminalWidth = inspectorStore.shouldFreezeTerminalResize
         nsView.setTerminalVisibility(isVisible)
     }
 }

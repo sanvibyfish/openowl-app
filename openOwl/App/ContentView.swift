@@ -7,6 +7,7 @@ struct ContentView: View {
     @Environment(ProjectStore.self) var projectStore
     @Environment(InspectorStore.self) var inspector
     @Environment(TerminalWorkspaceStore.self) var workspaceStore
+    @Environment(EditorStore.self) var editorStore
 
     @AppStorage(SpaceSidebar.visibleKey) private var isSidebarVisible = true
     @AppStorage(SpaceSidebar.widthKey) private var sidebarWidth = Double(AppSpacing.sidebarWidth)
@@ -40,8 +41,6 @@ struct ContentView: View {
                             terminalContent
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .frame(width: inspector.isFullscreen ? 0 : nil)
-                        .opacity(inspector.isFullscreen ? 0 : 1)
 
                         InspectorPanel(hostWidth: hostWidth)
                             .frame(
@@ -50,7 +49,7 @@ struct ContentView: View {
                                     : 0
                             )
                             .frame(maxHeight: .infinity)
-                            .padding(.leading, inspector.isExpanded && !inspector.isFullscreen ? AppSpacing.cardGutter : 0)
+                            .padding(.leading, inspector.isExpanded ? AppSpacing.cardGutter : 0)
                             .opacity(inspector.isExpanded ? 1 : 0)
                             .disabled(!inspector.isExpanded)
                             .allowsHitTesting(inspector.isExpanded)
@@ -60,7 +59,6 @@ struct ContentView: View {
                     .padding(.bottom, AppSpacing.cardGutter)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .animation(AppMotion.inspector.animation(reduceMotion: reduceMotion), value: inspector.isExpanded)
-                    .animation(AppMotion.inspector.animation(reduceMotion: reduceMotion), value: inspector.isFullscreen)
                 }
             }
             .animation(AppMotion.sidebar.animation(reduceMotion: reduceMotion), value: isSidebarVisible)
@@ -100,7 +98,7 @@ struct ContentView: View {
             guard !presented else { return }
             // Hand the keyboard back after the panel closes, otherwise the
             // window is left with no first responder and keys go nowhere.
-            guard !inspector.isFullscreen else { return }
+            guard editorStore.front == .terminal else { return }
             if let paneID = workspaceStore.activeFocusedPaneID {
                 _ = ghosttyManager.focusPane(paneID)
             }
@@ -112,10 +110,6 @@ struct ContentView: View {
             AppLogger.log("resize", "Inspector.isExpanded -> %@ activeTab=%@",
                           newValue ? "TRUE" : "FALSE", inspector.activeTab.rawValue)
             resignFirstResponderForTabSwitch()
-        }
-        .onChange(of: inspector.isFullscreen) { _, newValue in
-            AppLogger.log("resize", "Inspector.isFullscreen -> %@ activeTab=%@",
-                          newValue ? "TRUE" : "FALSE", inspector.activeTab.rawValue)
         }
     }
 
@@ -141,7 +135,7 @@ struct ContentView: View {
         if ghosttyManager.isReady {
             TerminalWorkspaceView(
                 ghosttyApp: ghosttyManager.app!,
-                isVisible: !inspector.isFullscreen
+                isVisible: editorStore.front == .terminal
             )
         } else if let error = ghosttyManager.error {
             VStack(spacing: 12) {

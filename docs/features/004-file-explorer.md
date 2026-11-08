@@ -6,7 +6,7 @@
 
 ## 1. 功能概述
 
-NSOutlineView 驱动的文件树 + 模糊搜索 Quick Open + 文件预览 + Git 状态标注 + 文件操作（复制/剪切/粘贴/删除/重命名）。
+NSOutlineView 驱动的文件树 + 模糊搜索 Quick Open + Git 状态标注 + 文件操作（复制/剪切/粘贴/删除/重命名）。文件树住在检视面板的 Files 页；文件以 tab 在主卡片里打开和编辑（REQ-011 T4 起，`EditorStore` + `EditorCard`，§3.8）。
 
 ## 2. 用户流程
 
@@ -18,9 +18,18 @@ NSOutlineView 驱动的文件树 + 模糊搜索 Quick Open + 文件预览 + Git 
 ### Quick Open
 1. Cmd+P 打开搜索面板（**不要求 Files tab 先被打开**：面板立即出现，文件索引若未就绪则在后台扫描完成后自动填充）
 2. 输入关键字，模糊匹配文件名（支持路径回退搜索）
-3. 方向键选择，Enter 打开文件
+3. 方向键选择，Enter 以临时 tab 在主卡片打开文件（不展开检视面板）；文件在树里时同步选中
 4. 搜索目标跟随当前侧栏活动项目；切项目后即使 Files tab 未打开，也不会回答上一个项目的文件
 5. 输入框始终持有键盘焦点：面板打开后输入、↑/↓、Enter、Escape 都由它接管，不会被终端抢走（实现见 `QuickOpenField`）
+
+### 打开与编辑文件（REQ-011 T4）
+1. Files 树**单击**文件 → 以**临时 tab**（preview）打开：标签斜体；已有临时 tab 时被新的替换（同一位置），同一时刻最多一个临时 tab
+2. **双击**树里的文件、双击 tab、开始编辑、⌘S 任一发生 → 固定（pin），标签恢复正体
+3. 终端里 ⌘ 点击文件路径同样以临时 tab 打开（不再展开检视面板）
+4. 打开或点文件 tab → 主卡片切到编辑器（`front = .editor`）；点终端 tab、`+`、⌘T、⌘1–9、⌃1–9、View › Terminal → 切回终端。两者都常驻，只切 opacity / 点击
+5. 编辑后 tab 的 × 变成圆点（hover 时仍是 ×），卡片头部显示 “Edited”；关闭 dirty tab（×、⌘W）弹 **Save / Don't Save / Cancel**：Save 写盘成功才关，写盘失败弹窗并保留 tab；Don't Save 丢弃改动；Cancel 什么都不做
+6. 编辑中文件在磁盘上被改（终端里 `echo x >> a.swift` 等）→ 卡片头部下方出现黄色横幅 “This file changed on disk while you were editing.”：**Reload from disk** 丢掉本地改动并读入磁盘版本；**Keep mine** 保留改动，下一次 ⌘S 直接覆盖磁盘版本。Show diff 按钮随 T5（diff 进卡片）加入
+7. 文件 tab 在前时，状态栏右侧显示 `Ln X, Col Y · 语言 · UTF-8 · LF`（CRLF 文件显示 CRLF）
 
 ### 文件操作
 - Cmd+C 复制 / Cmd+X 剪切 / Cmd+V 粘贴
@@ -31,7 +40,8 @@ NSOutlineView 驱动的文件树 + 模糊搜索 Quick Open + 文件预览 + Git 
 1. 每个项目独立记录已打开文件 tab 路径与当前 active tab
 2. App 重启或切回项目时按磁盘当前内容重新加载文件
 3. 不持久化未保存的编辑缓冲区；项目/worktree/free terminal 上下文变更前同步执行 dirty tab auto-save
-4. 检视面板（原 Right Dock）收起时 `FileExplorerView` 仍常驻，当前 tabs、dirty buffer 与 editor session 不会因折叠销毁
+4. tabs、dirty buffer 与 editor session 住在 `EditorStore`（与 App 同寿命），检视面板开合、切 Files / Changes 都不影响；编辑器视图 `EditorCard` 常驻在主卡片里
+5. 临时 tab 不写入 session；恢复出来的 tab 都是固定 tab
 
 ## 3. 技术实现
 
@@ -85,9 +95,10 @@ classifyGitState: GitFileChange → FileGitState
 
 ### 3.6 编辑器 Session 持久化
 
+- 读写方：`EditorStore`（REQ-011 T4 起；此前是 `FileExplorerView` 的 `@State`）。键与格式不变
 - 存储位置：`UserDefaults` key `openowl.fileExplorer.editorSessions.v1`
 - 命名空间：项目根目录标准化绝对路径
-- 内容：最多 10 个打开文件路径 + active file path
+- 内容：最多 10 个打开文件路径 + active file path；临时 tab 不写入（active 是临时 tab 时由 `normalize` 落到最后一个固定 tab）
 - 恢复：过滤不存在路径、目录、无法取得 size 的文件，以及不允许自动读取的文件。普通文本 `>= 50 MB` 不自动 restore/reload；图片 `> 50 MB` 不读取（恰好 50 MB 仍允许）
 - `fileSize(for:)` 与磁盘签名中的 size 缺失时返回 `nil`，不再以 `0` 绕过大文件与图片上限
 - 已打开 tab 记录磁盘签名（mtime + size + inode/fileIdentifier）；重复打开或切回 tab 时，非 dirty tab 会按磁盘当前内容刷新，dirty tab 不覆盖用户未保存编辑
@@ -100,12 +111,14 @@ classifyGitState: GitFileChange → FileGitState
 - **打开失败不落地空缓冲区**：权限被拒、文件在 stat 后被删、内容非 UTF-8 都会关闭该 tab 并报错。若代之以空字符串，磁盘签名校验仍会通过（磁盘没变），用户会看到一个可编辑的空文档，首次 ⌘S 就把原文件截断
 - **上下文变更先否决、后执行**：`ProjectStore` 在项目/worktree/free terminal 切换或删除的任何副作用前同步调用 editor preflight；auto-save 失败则整个 action 不发生，不会先切换 `activeProjectID` 或 terminal namespace 再恢复旧状态。`activeKind` 监听覆盖 free terminal A → B
 - **异步 worktree 操作分阶段审批**：创建 worktree 在首个 Git 副作用前审批；Git 成功后先把新 worktree 登记为 inactive，实际激活时再次审批。归档 active worktree 则在任何 `await` / Git 副作用前审批并切到 parent，归档 in-flight 期间禁止重新激活
-- **三个保存出口共享签名冲突否决**：⌘S、关闭 dirty tab、上下文变更前 save-all 都调用 `saveTab`；磁盘签名与打开时不一致或无法取得签名时拒绝覆盖，保留 dirty buffer。签名不一致时，首次拒绝会把当次观察到的磁盘签名记为新的确认基线，因此按提示再次 ⌘S 可以覆盖；若两次保存之间磁盘又变化，则再次拒绝。文件已不可用时不推进基线；覆盖成功后清除旧的保存失败横幅
-- **关闭 tab 时保存失败则不关闭**：dirty tab 的 buffer 是用户编辑的唯一副本，写盘失败或 storage 已被驱逐时弹窗并保留 tab。关闭 active tab A 后自动选择相邻 tab B，并通过正常 `switchToTab` / reload 流程核验 B 的磁盘内容
-- **错误横幅在两种布局下都渲染**：`errorBanner` 同时挂在 tree panel 与 editor-only panel。此前它只在 tree panel 内，而 editor-only 恰是长时间编辑、最可能触发保存失败的模式，错误对用户完全不可见
-- **未保存名称按 editor/window 隔离聚合**：每个 `FileExplorerView` 以自己的 token 发布 dirty tab 名称；view disappear 只移除该 token，不会清空其他窗口的数据。`AppDelegate` 读取 flattened、sorted 的计算结果，并与终端确认合并成一个退出提示；dock 折叠不会触发 view disappear
+- **三个保存出口共享签名冲突否决**：⌘S、关闭 dirty tab 时选 Save、上下文变更前 save-all 都调用 `saveTab`；磁盘签名与打开时不一致或无法取得签名时拒绝覆盖，保留 dirty buffer。签名不一致的拒绝把该 tab 记入 `conflicts`，卡片显示磁盘变更横幅（⌘S 不再另写错误行）
+- **覆盖授权只来自 Keep mine**（替代旧的“再按一次 ⌘S 覆盖”）：`resolveConflict(url, .keepMine)` 把当时的磁盘签名记入 `pendingOverwriteConfirmation`，下一次 ⌘S（或关闭时选 Save）可以覆盖这一版本；授权按签名记，之后磁盘再变则授权作废、横幅重新出现。批量保存（⌘Q、切上下文）从不消费授权。`.reload` 清掉 dirty 后走普通 reload（新 `NSTextStorage`）。文件已不可用时不推进基线；覆盖成功后清除旧的保存失败横幅
+- **冲突的发现时机**：FileWatcher 事件（`reloadOpenTabsAfterFileSystemChange`）与切回 / 重复打开 tab 时，dirty tab 的磁盘签名既不等于读入时的签名、也不等于已授权覆盖的签名 → 记入 `conflicts`；clean tab 照旧自动 reload
+- **关闭 dirty tab 先问 Save / Don't Save / Cancel**（`EditorStore.close(_:) -> Bool`，对话框可注入以便测试）：只有 Don't Save 会丢掉 buffer；Save 写盘失败或 storage 已被驱逐时弹窗并保留 tab。关闭 active tab A 后自动选择相邻 tab B，并通过正常 `switchToTab` / reload 流程核验 B 的磁盘内容
+- **错误横幅在两处都渲染**：`FileErrorBanner` 同时挂在 Files 检视面板和 `EditorCard`。编辑器常在面板收起时使用，保存失败必须在编辑器里看得到
+- **未保存名称按 editor 隔离聚合**：`EditorStore` 以自己的 token 发布 dirty tab 名称（`dirtyTabs` 的 `didSet`）给 `FileExplorerStore.publishUnsavedTabNames`。`AppDelegate` 读取 flattened、sorted 的计算结果，并与终端确认合并成一个退出提示。store 与 App 同寿命：窗口关闭时先 save-all + flush，写不进去的文件名继续留在列表里，⌘Q 仍会提示
 - 磁盘 reload 提交的是**新的** `NSTextStorage`，不改写编辑器持有的那个：直接 `replaceCharacters` 会绕过 `TextView.replaceCharacters`，让 `CEUndoManager` 保留指向旧内容的 range，后续 undo 会重放越界 range 抛出无法 catch 的 `NSRangeException`
-- 编辑器的 SwiftUI identity 是 `ObjectIdentifier(storage)`——跟随 **storage 对象是否被替换**，而不是磁盘状态。**不要改回磁盘签名**：`write(to:atomically:true)` 会替换 inode，所以每次 ⌘S 签名都会变，编辑器会被重建、`setTextStorage` 随之 `clearStack()` 清空撤销历史（见测试 `fileEditorDiskSignature_changesForOwnAtomicSaveOfSameLengthContent`）。reload 换对象 → 重建（光标夹取后恢复）；save 不换对象 → 编辑器原地存活
+- 编辑器（`EditorCard` 里的 `SourceEditor`）的 SwiftUI identity 是 `ObjectIdentifier(storage)`——跟随 **storage 对象是否被替换**，而不是磁盘状态。**不要改回磁盘签名**：`write(to:atomically:true)` 会替换 inode，所以每次 ⌘S 签名都会变，编辑器会被重建、`setTextStorage` 随之 `clearStack()` 清空撤销历史（见测试 `fileEditorDiskSignature_changesForOwnAtomicSaveOfSameLengthContent`）。reload 换对象 → 重建（光标夹取后恢复）；save 不换对象 → 编辑器原地存活
 - 每个 URL 的异步读取使用独立 request identity，并携带 project session generation 与读取前磁盘签名；提交结果前再次核验 request、session 与磁盘签名，过期读取不会覆盖较新内容
 - 打开/恢复/reload 的 pending activation 与读取身份分离；一个文件的 reload 完成不会清除另一个文件的待激活状态
 - 只有 reload（storage 对象被替换）才重建编辑器视图，光标位置按新 buffer 长度夹取后恢复；scroll 与 focus 不跨 reload 保留 —— 这是不触发 undo 越界崩溃的代价。保存不重建，编辑器交互状态完整保留
@@ -121,6 +134,24 @@ classifyGitState: GitFileChange → FileGitState
 - App 内删除 dirty 文件或包含 dirty tab 的目录会被阻止；成功删除会关闭 clean tab
 - 外部删除 clean 文件时关闭 tab；dirty tab 的内存 buffer 保留，并显示 backing file missing 错误，避免未保存内容丢失
 - rename/move 打断首次打开读取时，将 pending activation 映射到新 URL，并从新 URL 重启完整 activation 流程；成功或失败均按统一读取收尾结束 pending/loading，不把首次打开降级成 reload
+
+### 3.8 EditorStore 与主卡片（REQ-011 T4）
+
+```
+openOwl/Features/Editor/
+├── EditorStore.swift   # @MainActor @Observable：tab、buffer、签名、读取门禁、session、冲突；会话 / 签名 / 读取 / URL 迁移策略类型
+└── EditorCard.swift    # 卡片编辑器：头部、错误横幅、磁盘变更横幅、SourceEditor / 图片预览 / 大文件只读、⌘S
+```
+
+- `EditorStore` 由 `openOwlApp` 创建（持有 `FileExplorerStore`、`ProjectStore`），经 environment 注入；init 时向 `ProjectStore` 注册 context-change approver（save-all 失败则否决，并弹保存失败对话框）
+- `EditorTab { url, kind: .file, isPreview }`，`kind` 为 T5 的 `.diff` 预留
+- `front: .terminal | .editor`：`open` / `select` 设为 `.editor`，`focusTerminal()` 设回 `.terminal`；最后一个文件 tab 关闭或上下文切换清空 tab 时回到 `.terminal`
+- 入口：`open(url, preview:)`（树单击 / 双击、⌘P、终端 ⌘ 点击）、`select`、`pin`、`close`、`closeActiveTab`、`saveActiveTab`、`resolveConflict(url, .reload | .keepMine)`、`deleteNodes` / `approveMoves` / `migrateEditorState`（树的文件操作）
+- 生命周期由常驻的 `EditorCard` 驱动：`onAppear → attach()`（`FileExplorerStore.setProject` + 恢复 session）、`activeKind` 变化 → `activeContextDidChange()`（flush → setProject → 清空 → 恢复，顺序与原 `FileExplorerView` 一致）、`fileSystemRevision` 变化 → `reloadOpenTabsAfterFileSystemChange()`、`onDisappear → detach()`（save-all + flush）
+- 临时 tab 替换：旧临时 tab 以 `selectsNeighbor: false` 移除（不激活邻居），新 tab 插到原位置并在读取成功后激活；若新 tab 读取失败，它自己的移除发现没有 active tab，再选邻居
+- 快捷键：⌘S 是 `EditorCard` 上 `front == .editor` 时才挂的隐藏按钮；⌘W 由 `AppDelegate` 的键盘监听和 Terminal › Close Tab 菜单两处在 `front == .editor` 时都转给 `closeActiveTab()`；⌘T 菜单在编辑器在前时也可用（先切回终端再新建）。其余终端快捷键与 Escape / ⌃C 回落在编辑器在前时都不处理
+- Tab 行文件组：1×16 竖线后每个文件一个 chip：扩展名标记（swift 暖色、md 强调色）、文件名（临时 tab 斜体）、关闭钮（dirty 时 7pt 圆点）；单击选中、双击固定、右键 Keep Open / Close。选中底色与终端组共用一个 `matchedGeometryEffect`，在两组之间滑动
+- `FileExplorerView` 只剩文件树 + 头部（“Files”、当前文件夹名、⌘P 提示（可点）、刷新）；树控制器新增 `onOpenFile`（双击文件）
 
 ## 4. 注意事项
 
@@ -138,6 +169,7 @@ classifyGitState: GitFileChange → FileGitState
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-08 | REQ-011 T4：编辑器从检视面板搬进主卡片。编辑器状态与 tab 操作从 `FileExplorerView` 的 `@State` 原样迁到 `EditorStore`（session 键与格式不变；`ObjectIdentifier(storage)` identity、reload 换新 storage、读取 request / generation / 签名门禁、`failFileRead`、URL 迁移、context approver、⌘Q 未保存名称全部保留），视图迁到 `EditorCard`；新增临时 tab（单击 / ⌘P / 终端 ⌘ 点击，双击 / 编辑 / ⌘S 固定，不持久化）、Tab 行文件 chip、关闭 dirty tab 的 Save / Don't Save / Cancel、磁盘变更横幅（Reload from disk / Keep mine，取代“再按一次 ⌘S 覆盖”）、状态栏 Ln / Col；`FileExplorerView` 只剩文件树，删除 editor-only 模式、树 / 编辑器分隔条与编辑器开关。新增 `EditorStoreTests`（编辑器的持久化 / 策略测试一并从 `FileExplorerErrorHandlingTests` 移入）。完整 XCTest 500 tests / 49 suites 通过 |
 | 2026-10-06 | 修复 ⌘P Quick Open，四层缺陷：(1) `presentQuickOpen` 在文件索引为空时（默认 dock 停在 Git tab、Files 从未打开）直接 `return`，导致 ⌘P 完全无反应——现在无条件打开面板，并在后台扫描结束后通过 `refreshQuickOpenIfPresented()` 回填结果（`refresh()` / `refreshFullOnly()` 完成时触发）。(2) 目标项目改为优先采用调用方传入的活动项目（`fallback ?? self.projectURL`），避免索引停留在旧项目时 ⌘P 打开旧项目文件。(3) 搜索框改用 AppKit `NSTextField`（`QuickOpenField`）：SwiftUI `TextField` + `@FocusState` 在 ghostty 终端 `NSView` 上拿不下 first responder，面板出现但输入/↑/↓/Escape 全部落到 shell（“不会聚焦” + “终端乱跑”）；现在在挂到 window 后显式 `makeFirstResponder` 并轮询重试 500ms，键命令走 `NSTextFieldDelegate`。(4) 根因兜底：SwiftUI 插入 overlay 会重建终端 wrapper，`TerminalNSView.viewDidMoveToWindow` 的 reattach 分支无条件重聚焦、把刚拿到的焦点抢回去；新增 `TerminalFocusPolicy` 门禁（当前 first responder 是 NSTextField/NSTextView 时不抢）。面板打开期间 Escape 由 AppDelegate 键盘监听接管。新增 5 个回归测试（冷启动立即展示、跨项目重定向、搜索框抢占 first responder、焦点不抢占策略） |
 | 2026-08-27 | 修复文件树首行文字被从左侧裁掉的显示问题。根因是 `scrollRowToVisible` 在选中一个嵌套较深的文件时，会把 clip view 水平滚动到右侧来露出该行（其 cell 右缘超出面板），导致所有更浅的行被整体向左推、首字符和图标被裁掉；同时 `autoresizesOutlineColumn=false` + 只在 `viewDidAppear` 调一次 `sizeLastColumnToFit()` 会让列宽小于面板实际宽度，在右侧留下一段空白。修复：引入 `TreeClipView`（`NSClipView` 子类，把水平滚动原点恒定为 0——文件树只截断名称，永不横向平移），并在 `viewDidLayout` 里按 outline view 实际宽度同步列宽（带变更守卫，稳态零开销）。详见 postmortem `2026-08-27-file-tree-horizontal-clip.md` |
 | 2026-08-09 | 多文件 cut/move 部分失败后，pasteboard 仅保留失败 URL 和 cut pending，重试继续执行 move；rename/move 打断 pending initial read 时按新 URL 重启完整 activation，并正确结束 pending/loading。定向 FileExplorer 35 tests，完整 XCTest 419 tests / 35 suites 通过；SPM patch 已应用且 `git diff --check` 通过 |

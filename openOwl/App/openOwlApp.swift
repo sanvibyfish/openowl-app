@@ -7,7 +7,8 @@ struct openOwlApp: App {
     @State private var workspaceStore = TerminalWorkspaceStore()
     @State private var projectStore: ProjectStore
     @State private var gitChangesStore = GitChangesStore()
-    @State private var fileExplorerStore = FileExplorerStore()
+    @State private var fileExplorerStore: FileExplorerStore
+    @State private var editorStore: EditorStore
     @State private var claudeStatusStore = ClaudeStatusStore()
     @State private var inspectorStore = InspectorStore()
     /// Remote session control server (REQ-010). Starts with the app; the socket
@@ -24,6 +25,9 @@ struct openOwlApp: App {
         // (which triggers macOS TCC prompts in dev builds).
         let store = ProjectStore()
         _projectStore = State(wrappedValue: store)
+        let files = FileExplorerStore()
+        _fileExplorerStore = State(wrappedValue: files)
+        _editorStore = State(wrappedValue: EditorStore(files: files, projects: store))
         _ghosttyManager = State(wrappedValue: GhosttyAppManager())
     }
 
@@ -35,6 +39,7 @@ struct openOwlApp: App {
                 .environment(projectStore)
                 .environment(gitChangesStore)
                 .environment(fileExplorerStore)
+                .environment(editorStore)
                 .environment(claudeStatusStore)
                 .environment(inspectorStore)
                 .environment(appDelegate.resourceMonitor)
@@ -47,6 +52,7 @@ struct openOwlApp: App {
                     appDelegate.projectStore = projectStore
                     appDelegate.inspectorStore = inspectorStore
                     appDelegate.fileExplorerStore = fileExplorerStore
+                    appDelegate.editorStore = editorStore
                     workspaceStore.destroyPaneHandler = { [weak ghosttyManager] paneID in
                         ghosttyManager?.destroyPane(paneID)
                     }
@@ -62,7 +68,7 @@ struct openOwlApp: App {
                     ghosttyManager.onOpenUrl = { urlString in
                         handleTerminalOpenURL(urlString,
                             workspaceStore: workspaceStore,
-                            inspectorStore: inspectorStore)
+                            editorStore: editorStore)
                     }
                     syncActiveProjectContext()
                     // Only start the control socket once ghostty is ready: the
@@ -186,14 +192,14 @@ struct openOwlApp: App {
     }
 
     /// Resolve a URL/path string from ghostty's cmd+click action and, when
-    /// it points to a local file, open it in the file explorer's editor
-    /// area + reveal the dock. Returns `true` to suppress ghostty's
-    /// default `NSWorkspace.open` (which would have routed the path to
-    /// Finder or the user's default editor).
+    /// it points to a local file, open it as a preview tab in the main card.
+    /// Returns `true` to suppress ghostty's default `NSWorkspace.open`
+    /// (which would have routed the path to Finder or the user's default
+    /// editor).
     @MainActor
     private func handleTerminalOpenURL(_ urlString: String,
                                        workspaceStore: TerminalWorkspaceStore,
-                                       inspectorStore: InspectorStore) -> Bool {
+                                       editorStore: EditorStore) -> Bool {
         // External web URLs — let ghostty's default handler open them in
         // the system browser.
         if urlString.hasPrefix("http://") || urlString.hasPrefix("https://") {
@@ -220,24 +226,12 @@ struct openOwlApp: App {
             return false
         }
 
-        let wasExpanded = inspectorStore.isExpanded && inspectorStore.activeTab == .files
-        inspectorStore.expand(tab: .files)
-        // When the dock was collapsed (or showing a different tab), FileExplorerView
-        // is conditionally mounted by ContentView and its `onReceive` subscription
-        // doesn't exist yet at this point in the runloop. Posting synchronously
-        // would drop the notification. Defer one tick so SwiftUI has time to mount
-        // the view and register its subscriber.
-        let post = {
-            NotificationCenter.default.post(
-                name: .openFileFromTerminal,
-                object: nil,
-                userInfo: ["url": url]
-            )
-        }
-        if wasExpanded {
-            post()
-        } else {
-            DispatchQueue.main.async(execute: post)
+        editorStore.open(url, preview: true)
+        // If this file is inside the loaded tree, highlight it; otherwise
+        // leave the tree alone (we don't want cmd+click to retarget the
+        // explorer root).
+        if fileExplorerStore.nodeIndex[url.path] != nil {
+            fileExplorerStore.selectNode(url.path)
         }
         return true
     }

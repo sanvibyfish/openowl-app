@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// Card-styled panel right of the main card (REQ-011): Files or Changes.
-/// Both views stay mounted so their `@State` (editor tabs, commit drafts,
-/// scroll positions) survives tab switches and collapsing; the host keeps the
+/// Both views stay mounted so their `@State` (commit drafts, scroll
+/// positions) survives tab switches and collapsing; the host keeps the
 /// panel itself mounted at width 0 while collapsed.
 struct InspectorPanel: View {
     @Environment(InspectorStore.self) private var inspector
@@ -35,18 +35,16 @@ struct InspectorPanel: View {
         .overlay(shape.strokeBorder(AppPalette.border, lineWidth: 1))
         // The handle fills the gutter between the card and the panel.
         .overlay(alignment: .leading) {
-            if !inspector.isFullscreen {
-                ResizeHandle(
-                    // Drag from the edge the user can see: `width` is a stored
-                    // preference that effectiveWidth may floor or cap.
-                    currentWidth: inspector.effectiveWidth(hostWidth: hostWidth),
-                    onResizeStart: { inspector.beginInteractiveResize() },
-                    onResize: { inspector.setWidth($0, hostWidth: hostWidth) },
-                    onResizeEnd: { inspector.endInteractiveResize() }
-                )
-                .frame(width: AppSpacing.cardGutter)
-                .offset(x: -AppSpacing.cardGutter)
-            }
+            ResizeHandle(
+                // Drag from the edge the user can see: `width` is a stored
+                // preference that effectiveWidth may floor or cap.
+                currentWidth: inspector.effectiveWidth(hostWidth: hostWidth),
+                onResizeStart: { inspector.beginInteractiveResize() },
+                onResize: { inspector.setWidth($0, hostWidth: hostWidth) },
+                onResizeEnd: { inspector.endInteractiveResize() }
+            )
+            .frame(width: AppSpacing.cardGutter)
+            .offset(x: -AppSpacing.cardGutter)
         }
     }
 }

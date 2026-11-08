@@ -40,8 +40,8 @@ enum InspectorTab: String, CaseIterable, Hashable, Identifiable {
 final class InspectorStore {
     static let defaultWidth: CGFloat = AppSpacing.inspectorWidth
     static let widthRange: ClosedRange<CGFloat> = AppSpacing.inspectorWidthRange
-    /// Until T4 / T5 move the editor and diff into the main card they still
-    /// render inside the inspector, which then needs room for both columns.
+    /// Until T5 moves the diff into the main card it still renders inside
+    /// the Changes panel, which then needs room for both columns.
     static let minWidthWithDetail: CGFloat = 520
     /// Cap relative to the main column, so a small window keeps a usable card.
     static let maxWidthFraction: CGFloat = 0.55
@@ -49,8 +49,6 @@ final class InspectorStore {
     private static let keyExpanded = "openowl.rightDock.isExpanded"
     private static let keyActiveTab = "openowl.rightDock.activeTab"
     private static let keyWidth = "openowl.rightDock.width"
-    private static let keyFilesShowsEditor = "openowl.rightDock.files.showsEditor"
-    private static let keyFilesShowsTree = "openowl.rightDock.files.showsTree"
     private static let keyGitShowsDiff = "openowl.rightDock.git.showsDiff"
 
     var isExpanded: Bool {
@@ -58,7 +56,6 @@ final class InspectorStore {
             UserDefaults.standard.set(isExpanded, forKey: Self.keyExpanded)
             if !isExpanded {
                 endInteractiveResize()
-                isFullscreen = false
             }
             startResizeAnimation()
         }
@@ -70,15 +67,6 @@ final class InspectorStore {
 
     var width: CGFloat {
         didSet { UserDefaults.standard.set(Double(width), forKey: Self.keyWidth) }
-    }
-
-    /// Inspector covers the main card. Session-scoped — not persisted.
-    /// Interim until T4 / T5: only offered while the editor or diff is shown.
-    var isFullscreen: Bool = false {
-        didSet {
-            if isFullscreen { endInteractiveResize() }
-            startResizeAnimation()
-        }
     }
 
     /// True only during the ~400ms window after the panel starts opening or
@@ -96,22 +84,6 @@ final class InspectorStore {
         isAnimating || isInteractingWithWidthResize
     }
 
-    /// File explorer: false hides the editor pane, leaving only the tree.
-    var filesShowsEditor: Bool {
-        didSet {
-            if !filesShowsEditor { filesShowsTree = true }
-            UserDefaults.standard.set(filesShowsEditor, forKey: Self.keyFilesShowsEditor)
-        }
-    }
-
-    /// File explorer: false hides the tree pane, leaving only the editor.
-    var filesShowsTree: Bool {
-        didSet {
-            if !filesShowsTree { filesShowsEditor = true }
-            UserDefaults.standard.set(filesShowsTree, forKey: Self.keyFilesShowsTree)
-        }
-    }
-
     /// Changes: false hides the diff pane, leaving only the changes list.
     var gitShowsDiff: Bool {
         didSet { UserDefaults.standard.set(gitShowsDiff, forKey: Self.keyGitShowsDiff) }
@@ -124,12 +96,7 @@ final class InspectorStore {
         self.activeTab = InspectorTab(persisted: savedTab) ?? .changes
         let savedWidth = defaults.object(forKey: Self.keyWidth) as? Double
         self.width = Self.clamped(CGFloat(savedWidth ?? Double(Self.defaultWidth)))
-        self.filesShowsEditor = defaults.object(forKey: Self.keyFilesShowsEditor) as? Bool ?? true
-        self.filesShowsTree = defaults.object(forKey: Self.keyFilesShowsTree) as? Bool ?? true
         self.gitShowsDiff = defaults.object(forKey: Self.keyGitShowsDiff) as? Bool ?? true
-        if !filesShowsTree && !filesShowsEditor {
-            filesShowsTree = true
-        }
     }
 
     static func clamped(_ width: CGFloat) -> CGFloat {
@@ -154,12 +121,10 @@ final class InspectorStore {
         isInteractingWithWidthResize = false
     }
 
-    /// True if the active tab's detail panel (editor / diff) is currently visible.
+    /// True if the Changes panel is showing its diff column. Files is the
+    /// tree alone since the editor moved into the main card.
     var showsDetailForActiveTab: Bool {
-        switch activeTab {
-        case .files: return filesShowsEditor
-        case .changes: return gitShowsDiff
-        }
+        activeTab == .changes && gitShowsDiff
     }
 
     var currentMinWidth: CGFloat {
@@ -167,8 +132,8 @@ final class InspectorStore {
     }
 
     /// Widest the panel may get beside a main column of `hostWidth`. The list
-    /// alone stops at the 560 design maximum; with the editor / diff inside it
-    /// may grow to the host cap like the old dock did.
+    /// alone stops at the 560 design maximum; with the diff inside it may grow
+    /// to the host cap like the old dock did.
     func maxWidth(hostWidth: CGFloat) -> CGFloat {
         let hostCap = max(0, hostWidth * Self.maxWidthFraction)
         return showsDetailForActiveTab ? hostCap : min(Self.widthRange.upperBound, hostCap)
@@ -177,8 +142,7 @@ final class InspectorStore {
     /// Width the panel actually occupies. The host cap wins over the floor so
     /// a small window never pushes the card off screen.
     func effectiveWidth(hostWidth: CGFloat) -> CGFloat {
-        if isFullscreen { return max(0, hostWidth) }
-        return min(max(width, currentMinWidth), maxWidth(hostWidth: hostWidth))
+        min(max(width, currentMinWidth), maxWidth(hostWidth: hostWidth))
     }
 
     /// Files / Changes button and ⌘⇧E / ⌘⇧G:
@@ -199,12 +163,6 @@ final class InspectorStore {
     func expand(tab: InspectorTab) {
         activeTab = tab
         isExpanded = true
-    }
-
-    /// No-op when the panel is collapsed (no fullscreen without an open panel).
-    func toggleFullscreen() {
-        guard isExpanded else { return }
-        isFullscreen.toggle()
     }
 
     func setWidth(_ newWidth: CGFloat, hostWidth: CGFloat) {

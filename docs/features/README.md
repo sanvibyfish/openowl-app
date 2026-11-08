@@ -76,6 +76,7 @@
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-08 | 004：REQ-011 T4 编辑器搬进主卡片——`EditorStore`（原 `FileExplorerView` 的 `@State` 与 tab 操作，session 键与格式不变）+ `EditorCard`；临时 tab（斜体，单击 / ⌘P / 终端 ⌘ 点击打开，双击 / 编辑 / ⌘S 固定，不持久化）、关闭 dirty tab 的 Save / Don't Save / Cancel、磁盘变更横幅（Reload from disk / Keep mine 取代“再按一次 ⌘S 覆盖”）、状态栏 Ln / Col；Files 检视面板只剩文件树。008：Tab 行文件组、`MainCard` 按 `front` 切终端 / 编辑器、`InspectorStore` 删全屏与 Files 编辑器开关。完整 XCTest 500 tests / 49 suites 通过 |
 | 2026-11-08 | 008：REQ-011 T3 Right Dock 改为检视面板（`InspectorStore`，Files / Changes，340pt、280–560），新增 Tab 行（`TabStrip`）与终端卡片（`MainCard`），删除 Right Dock Rail / 头部，状态 ✅ Done → 🟡 In Progress（编辑器 / diff 待 T4 / T5 移入卡片）；002：⌘T 在项目可用、⌘1–9 切 tab、⌃1–9 切 Space、接管横幅移到卡片头部下方。完整 XCTest 497 tests / 48 suites 通过 |
 | 2026-11-08 | 006：REQ-011 T2 `SpaceSidebar` 替代 Project Rail 与会话列表，窗口改隐藏标题栏（红绿灯在侧栏 48pt 顶部行），free terminal 收敛为唯一的 Home；008：同步 free terminal API。完整 XCTest 487 tests / 47 suites 通过 |
 | 2026-11-08 | 007：REQ-011 T1 落地 Zed 风格 token（`AppPalette` 动态亮/暗色、`AppMotion`、布局尺寸）与状态栏改版，状态 🔵 Draft → 🟡 In Progress；010：状态栏显示 openOwl 进程树的 CPU / 内存；001：状态栏前台进程 chip 移除。完整 XCTest 493 tests / 46 suites 通过 |

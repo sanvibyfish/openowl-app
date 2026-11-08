@@ -157,12 +157,9 @@ enum AppSpacing {
     static let cornerRadius: CGFloat = 7
     /// Keyboard hints, badges.
     static let cornerRadiusSmall: CGFloat = 5
-    /// Matches `editorTabBarHeight` so a panel's tool header and the editor /
-    /// diff tab bar beside it sit on the same baseline — a 32/28 mismatch put
-    /// a visible step in the divider between the two columns.
+    /// Tool headers inside the Changes panel (toolbar, diff header).
     static let headerHeight: CGFloat = 28
     static let statusBarHeight: CGFloat = 30
-    static let editorTabBarHeight: CGFloat = 28
     static let listRowHeight: CGFloat = 26
 
     // REQ-011 layout

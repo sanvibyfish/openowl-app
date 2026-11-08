@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// Top row of the main column (REQ-011): the current Space's terminal tabs,
-/// "+", then the Files / Changes inspector toggles on the right. Empty parts
+/// a divider and the open files (EditorStore), "+", then the Files / Changes
+/// inspector toggles on the right. One active chip across both groups: the
+/// one whose content is in front of the card. Empty parts
 /// of the row drag the window; while the sidebar is hidden the row leaves
 /// room for the traffic lights and offers "show sidebar".
 struct TabStrip: View {
@@ -9,7 +11,7 @@ struct TabStrip: View {
     let onShowSidebar: () -> Void
 
     @Environment(TerminalWorkspaceStore.self) private var workspace
-    @Environment(InspectorStore.self) private var inspector
+    @Environment(EditorStore.self) private var editorStore
     @Environment(GitChangesStore.self) private var gitStore
     @Environment(GhosttyAppManager.self) private var ghosttyManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -27,29 +29,20 @@ struct TabStrip: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) {
                     terminalChips
+                    fileChips
                     newTabButton
                 }
                 HStack(spacing: 6) {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) { terminalChips }
+                        HStack(spacing: 6) {
+                            terminalChips
+                            fileChips
+                        }
                     }
                     newTabButton
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-
-            // Until T4 / T5 move the editor and diff into the card they only
-            // fit in the inspector; this widens it over the card.
-            if inspector.isExpanded && inspector.showsDetailForActiveTab {
-                SidebarIconButton(
-                    systemImage: inspector.isFullscreen
-                        ? "arrow.down.right.and.arrow.up.left"
-                        : "arrow.up.left.and.arrow.down.right",
-                    help: inspector.isFullscreen ? "Exit Fullscreen Panel" : "Fullscreen Panel"
-                ) {
-                    inspector.toggleFullscreen()
-                }
-            }
 
             InspectorToggleButton(tab: .files, shortcut: "⌘⇧E", badge: nil)
             InspectorToggleButton(tab: .changes, shortcut: "⌘⇧G", badge: gitStore.statusSnapshot?.changeCount)
@@ -64,23 +57,24 @@ struct TabStrip: View {
             }
         }
         .animation(AppMotion.tabChip.animation(reduceMotion: reduceMotion), value: workspace.visibleTabs.map(\.id))
+        .animation(AppMotion.tabChip.animation(reduceMotion: reduceMotion), value: editorStore.openTabs.map(\.id))
         .animation(AppMotion.selection.animation(reduceMotion: reduceMotion), value: workspace.activeTabID)
+        .animation(AppMotion.selection.animation(reduceMotion: reduceMotion), value: editorStore.activeTabURL)
+        .animation(AppMotion.selection.animation(reduceMotion: reduceMotion), value: editorStore.front)
     }
 
-    // REQ-011 T4: a 1×16 divider and the file / diff chips (EditorStore.tabs)
-    // follow the terminal chips.
     @ViewBuilder
     private var terminalChips: some View {
         let tabs = workspace.visibleTabs
         ForEach(tabs) { tab in
             TerminalTabChip(
                 title: workspace.displayTitle(for: tab),
-                isActive: workspace.activeTabID == tab.id,
+                isActive: editorStore.front == .terminal && workspace.activeTabID == tab.id,
                 isRemote: tab.splitTree.allPaneIDs.contains { ghosttyManager.remoteOwners[$0] != nil },
                 canClose: tabs.count > 1,
                 selection: selection,
                 onSelect: {
-                    inspector.isFullscreen = false
+                    editorStore.focusTerminal()
                     workspace.selectTab(id: tab.id)
                 },
                 onClose: { workspace.closeTab(id: tab.id) }
@@ -92,9 +86,34 @@ struct TabStrip: View {
         }
     }
 
+    /// A 1×16 divider, then one chip per open file.
+    @ViewBuilder
+    private var fileChips: some View {
+        if !editorStore.openTabs.isEmpty {
+            Rectangle()
+                .fill(AppPalette.inputBorder)
+                .frame(width: 1, height: 16)
+        }
+        ForEach(editorStore.openTabs) { tab in
+            FileTabChip(
+                tab: tab,
+                isActive: editorStore.front == .editor && editorStore.activeTabURL == tab.url,
+                isDirty: editorStore.dirtyTabs.contains(tab.url),
+                selection: selection,
+                onSelect: { editorStore.select(tab.url) },
+                onPin: { editorStore.pin(tab.url) },
+                onClose: { editorStore.close(tab.url) }
+            )
+            .transition(AppMotion.transition(
+                .scale(scale: 0.9, anchor: .leading).combined(with: .opacity),
+                reduceMotion: reduceMotion
+            ))
+        }
+    }
+
     private var newTabButton: some View {
         SidebarIconButton(systemImage: "plus", help: "New Tab (⌘T)") {
-            inspector.isFullscreen = false
+            editorStore.focusTerminal()
             workspace.newTab()
             workspace.notifyContextChange()
         }
@@ -167,7 +186,122 @@ private struct TerminalTabChip: View {
             if reduceMotion {
                 fill.transition(.opacity)
             } else {
-                fill.matchedGeometryEffect(id: "activeTerminalTab", in: selection)
+                fill.matchedGeometryEffect(id: TabChipSelection.id, in: selection)
+            }
+        } else if hovering {
+            shape.fill(AppPalette.hover)
+        }
+    }
+}
+
+/// Shared by terminal and file chips so the active fill slides across the
+/// divider between the two groups.
+private enum TabChipSelection {
+    static let id = "activeTab"
+}
+
+/// An open file: language tag, name (italic while preview), × — a dot while
+/// the buffer is unsaved, × again on hover. Double-click pins a preview.
+private struct FileTabChip: View {
+    let tab: EditorTab
+    let isActive: Bool
+    let isDirty: Bool
+    let selection: Namespace.ID
+    let onSelect: () -> Void
+    let onPin: () -> Void
+    let onClose: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let tag = languageTag {
+                Text(tag)
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(tagColor)
+            }
+
+            Text(tab.name)
+                .font(.system(size: 13))
+                .italic(tab.isPreview)
+                .foregroundStyle(isActive ? AppPalette.textPrimary : AppPalette.textMuted)
+                .lineLimit(1)
+                .truncationMode(.middle)
+
+            closeButton
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 4)
+        .frame(maxWidth: 220)
+        .frame(height: AppSpacing.tabChipHeight)
+        .background { background }
+        .contentShape(RoundedRectangle(cornerRadius: AppSpacing.tabChipCornerRadius, style: .continuous))
+        .onTapGesture(perform: onSelect)
+        .simultaneousGesture(TapGesture(count: 2).onEnded { onPin() })
+        .onHover { hovering = $0 }
+        .animation(AppMotion.hover.animation(reduceMotion: reduceMotion), value: hovering)
+        .help(tab.url.path)
+        .contextMenu {
+            if tab.isPreview {
+                Button("Keep Open", action: onPin)
+            }
+            Button("Close", action: onClose)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(tab.isPreview ? "\(tab.name), preview" : tab.name)
+        .accessibilityValue(isDirty ? "Edited" : "")
+        .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { onSelect() }
+    }
+
+    private var closeButton: some View {
+        Button(action: onClose) {
+            Group {
+                if isDirty && !hovering {
+                    Circle()
+                        .fill(AppPalette.textMuted)
+                        .frame(width: 7, height: 7)
+                } else {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(AppPalette.textMuted)
+                }
+            }
+            .frame(width: 20, height: 20)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // Space stays reserved so the chip does not jump on hover.
+        .opacity(isDirty || hovering || isActive ? 1 : 0)
+        .help(isDirty ? "Close (unsaved changes)" : "Close Tab")
+        .accessibilityLabel("Close tab \(tab.name)")
+    }
+
+    /// Lower-cased extension, e.g. "swift", "md"; none for extensionless files.
+    private var languageTag: String? {
+        let ext = tab.url.pathExtension.lowercased()
+        return ext.isEmpty ? nil : String(ext.prefix(5))
+    }
+
+    private var tagColor: Color {
+        switch tab.url.pathExtension.lowercased() {
+        case "swift": return AppPalette.modified
+        case "md", "markdown": return AppPalette.accent
+        default: return AppPalette.textFaint
+        }
+    }
+
+    @ViewBuilder
+    private var background: some View {
+        let shape = RoundedRectangle(cornerRadius: AppSpacing.tabChipCornerRadius, style: .continuous)
+        if isActive {
+            let fill = shape.fill(AppPalette.selected)
+                .overlay(shape.strokeBorder(AppPalette.chipBorder, lineWidth: 1))
+            if reduceMotion {
+                fill.transition(.opacity)
+            } else {
+                fill.matchedGeometryEffect(id: TabChipSelection.id, in: selection)
             }
         } else if hovering {
             shape.fill(AppPalette.hover)
