@@ -1,0 +1,43 @@
+# REQ-011: Zed 风格界面重构
+
+> 状态：🔵 Draft | 优先级：P1 | 创建日期：2026-11-08
+> 正文：https://claude.ai/artifact/VMebyHgaRxWeZrEhduC7Q6
+> 备份：R2 待指定 openOwl 私有桶，key `requirements/REQ-011-zed-ui-redesign.html`
+> 设计稿：https://claude.ai/artifact/UptuNM3GdYhUfxktzdLHER
+
+## 摘要
+
+把左侧 48pt Project Rail + 会话列表、右侧 Dock + Rail 换成 Zed / Herdr 式布局：
+- 宽侧栏 `SpaceSidebar` 列出 Home、项目和缩进的 worktree
+- 顶部一行 tab 同时放终端 tab 和文件 / diff tab（两组并排，中间竖线分隔）
+- 终端、文件、diff 都显示在带边框的卡片里；右上角 Files / Changes 展开 340pt 检视面板
+- 状态栏加 Remote、资源占用、⌘⇧P；新增命令面板
+- 远程接管在桌面可见：卡片横幅、侧栏 / tab 图标、状态栏计数、Settings › Remote access
+
+终端内核、Git 服务、文件监听、编辑器引擎（CodeEdit）、AppleScript 对象模型、远程控制协议都不改。不做 Agents 区、原生 iOS、GPUI。
+
+## 关键决策
+
+| # | 决策 | 理由 |
+|---|------|------|
+| 1 | 终端 tab 仍由 `TerminalWorkspaceStore` 持有，文件 / diff tab 由新的 `EditorStore` 持有，Tab 行并排画两组 | AppleScript 依赖终端 tab 模型；不建第三份合并列表 |
+| 2 | 编辑器状态从 `FileExplorerView` 的 `@State` 抽到 `EditorStore` | 编辑器要显示在主卡片里，不能再只活在 Dock 中 |
+| 3 | 单击打开临时 tab，双击 / 编辑 / ⌘S 固定 | 与 Zed、VS Code 一致 |
+| 4 | 磁盘变更用横幅（Reload / Keep mine / Show diff）替代“第二次 ⌘S 覆盖” | 冲突可见，不靠记忆 |
+| 5 | 远程接管状态由 `GhosttyAppManager.remoteOwners` 发布，删除 NSTextField 徽标 | SwiftUI 侧栏、tab、状态栏都要读到 |
+| 6 | 菜单与命令面板共用 `AppCommand` 注册表 | 单一命令定义 |
+| 7 | 远程接管（R1）可先于其他任务在现有界面上线 | 远程需求紧急，且不依赖新布局 |
+| 8 | 项目 namespace 也显示 tab 行并允许 ⌘T | 新布局每个 Space 都有 tab |
+
+待确认（正文 §11）：⌘1–9 语义、Home 是否合并多个 free terminal、Claude 故障提示位置、亮色主题、关闭脏 tab 的提示方式、Markdown 预览引擎、R2 备份桶。
+
+## 关联
+
+- 代码：`App/ContentView.swift`、`Features/Sidebar/*`、`Features/Terminal/TerminalWorkspaceView.swift`、`Features/FileExplorer/FileExplorerView.swift`、`Features/Git/GitChangesView.swift`、`App/RightDockStore.swift`、`Ghostty/GhosttyTerminal.swift`、`Remote/RemoteControlServer.swift`、`Shared/Constants.swift`
+- 文档：替代 [FEAT-006](../features/006-project-sidebar.md)、[FEAT-007](../features/007-ui-design-system.md)、[FEAT-008](../features/008-right-dock.md) 的界面部分；远程接管见 [REQ-010](REQ-010-remote-session.md)、[FEAT-002 远程会话](../features/002-remote-sessions.md)
+
+## 更新记录
+
+| 日期 | 变更 |
+|------|------|
+| 2026-11-08 | 初稿 |

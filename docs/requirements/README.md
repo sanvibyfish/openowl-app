@@ -24,6 +24,8 @@
 | 007 | Right Dock + 独立 Terminals | ✅ Done | [REQ-007-right-dock.md](REQ-007-right-dock.md) |
 | 008 | 终端 AppleScript 自动化 | ✅ Done | [008-terminal-applescript.md](008-terminal-applescript.md) |
 | 009 | 跨 Agent 消息总线 (Message Bus) | ❌ 已删除 | [REQ-009-message-bus.md](REQ-009-message-bus.md)（存档，2026-08-18 删除） |
+| 010 | 远程会话接管 | 🟡 In Progress | [REQ-010-remote-session.md](REQ-010-remote-session.md) |
+| 011 | Zed 风格界面重构 | 🔵 Draft | [REQ-011-zed-ui-redesign.md](REQ-011-zed-ui-redesign.md) |
 
 ## 分类
 
@@ -37,6 +39,8 @@
 
 - [REQ-006-claude-status-sidebar.md](REQ-006-claude-status-sidebar.md) — Claude 状态展示
 - [REQ-007-right-dock.md](REQ-007-right-dock.md) — Terminal 主工作区与 Right Dock
+- [REQ-010-remote-session.md](REQ-010-remote-session.md) — SSH 进来接管 pane（路线 B），原生 iOS 暂缓
+- [REQ-011-zed-ui-redesign.md](REQ-011-zed-ui-redesign.md) — 宽侧栏 + 统一 tab 行 + 卡片布局，替代 Rail / Right Dock
 
 ### Git 与文件
 
@@ -54,6 +58,7 @@
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-08 | 新增 REQ-011 Zed 风格界面重构（正文为 Artifact）；补登漏掉的 REQ-010 远程会话接管 |
 | 2026-08-21 | 状态一致性修正：REQ-001/002/003 补齐 docs-standards 要求的状态行（此前完全缺失）；REQ-006 索引由 ⏸️ On Hold 改为 ✅ Done（`ClaudeStatusStore` 已实现并接入 `ProjectRail`）；REQ-007 文档状态行由 🔵 Draft 改为 ✅ Done（Right Dock 已实现）；REQ-005 统一为 ⏸️ On Hold。状态表补入 ❌ 已删除 |
 | 2026-08-21 | REQ-002 修正分支管理虚标：分支切换/创建**未实现**（`GitService` 无 `checkout`/`branches`/`createBranch`），删除分支与 Fetch 虽有 service/store 实现但无可达 UI 路径，三条 `[x]` 均与代码不符 |
 | 2026-08-18 | REQ-009 跨 Agent 消息总线连同实现整体删除，文档转为设计存档 |
