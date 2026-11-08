@@ -8,31 +8,35 @@
 
 完整的 Git 工作流面板：文件变更列表、暂存/取消暂存、提交、Diff 查看、分支管理、远程操作（fetch/pull/push）、Git Graph 日志。
 
+REQ-011 T5 起分成两处：**Changes 检视面板**（`GitChangesView`：头部、提交框、Staged / Unstaged 列表、可折叠的 History）和主卡片里的 **diff tab**（`DiffCard`）。diff 不再挤在面板里。
+
 ## 2. 用户流程
 
 ### 暂存与提交
-1. 查看 Staged Changes 与 Changes 两个分区的文件列表（Changes 合并了 modified 与 untracked，untracked 以状态字母 `U` 区分）
-2. 点击文件查看 diff
-3. Stage / Unstage 单个文件或全部
+1. 查看 Staged 与 Unstaged 两个分区的文件列表（Unstaged 合并了 modified 与 untracked，untracked 以状态字母 `U` 区分）；每行：状态字母（左，着色）、文件名、目录
+2. 点击文件 → 主卡片以**临时 diff tab** 打开它的 diff（标签斜体 + “diff” 后缀，替换已有的临时 tab），列表里该文件高亮
+3. Stage / Unstage 单个文件或全部；diff 卡片头部的 **Stage file / Unstage file** 作用于当前 diff 的文件，暂存后 diff 跟着文件移到 Staged 那一侧继续显示
 4. 输入 commit message（或点击 AI 生成）
-5. 点击 Commit（未暂存时自动 stage all）
+5. 点击 **Commit N files**（未暂存时自动 stage all，N 为全部改动数；否则为已暂存数）
+6. diff 卡片头部的 **Open file** 以固定 tab 打开同一文件并把键盘焦点交给编辑器（文件已删除时不可用）
 
 ### 分支管理（未实现）
 
-Git Graph 工具栏当前只显示只读的分支名与 ahead/behind。切换分支、创建分支均无实现；删除分支的 service 与 store 方法存在，但确认动作 `GitConfirmationAction.deleteBranch` 从未被构造，没有可达的 UI 路径。
+Changes 头部只显示只读的分支名与 ahead/behind（`branch · ↑N ↓N`）。切换分支、创建分支均无实现；删除分支的 service 与 store 方法存在，但确认动作 `GitConfirmationAction.deleteBranch` 从未被构造，没有可达的 UI 路径。
 
 ### 远程操作
-- Pull（rebase + autostash）/ Push。Fetch 的 store 方法存在但未接入工具栏
+- Pull（rebase + autostash）/ Push，在 Changes 头部（与刷新按钮并排）。Fetch 的 store 方法存在但未接入
 
-### Git Graph
+### Git Graph（History）
+- 位于 Changes 面板列表下方的可折叠 **History** 分区，与 Staged / Unstaged 同在一个滚动区
 - 分页加载提交日志（每页 50 条）
 - 显示 hash、message、author、date、refs
-- 点击 commit 会在该行下展开本次修改的文件名，并显示 M/A/D/R 状态；再次点击同一 commit 收起
-- 点击展开的文件名会在右侧 commit diff 中定位并展开对应文件
-- 修改文件列表以 Git Graph 的 commit 展开区域为唯一入口；右侧仅显示全宽 commit diff，不再重复占用空间显示文件侧栏或 `Toggle file list` 控件
+- 点击 commit 会在该行下展开本次修改的文件名，并显示 M/A/D/R 状态；再次点击同一 commit 收起。点击 commit 会关闭已打开的 diff tab：Changes 的唯一选择此时归这个 commit
+- 点击展开的文件名 → 以临时 diff tab 打开该 commit 的 diff，展开并滚动到这个文件；该文件名在 History 里高亮
+- 修改文件列表以 Git Graph 的 commit 展开区域为唯一入口；diff tab 显示全宽 commit diff，不显示文件侧栏或 `Toggle file list` 控件
 - 右键 commit 可通过 `Copy Commit ID` 复制完整 commit hash
 - 列表底部保留一行高度的留白，使历史最后一条（包括 root commit）完整可见且可点击
-- 选中 commit 后，右侧 diff 明确区分加载中、正常 patch、空 patch 与加载失败
+- commit 的 diff tab 明确区分加载中、正常 patch、空 patch 与加载失败
 
 ## 3. 技术实现
 
@@ -108,8 +112,8 @@ GitChangesStore (@MainActor)
 - `GitGraphContentView` 在列表末尾增加一个 `graphRowHeight` 的底部 padding，避免最早一条提交被面板底边裁掉或无法点击
 - 选中的 commit 行下使用 `commitFiles` 展开 M/A/D/R 状态与 `lastPathComponent` 文件名；详情加载期间仅显示一行 `Loading changed files…`，`CommitRow` 的 chevron 表示展开状态
 - 展开区域的高度同时计入 Canvas 总高度及后续 commit 节点的纵坐标偏移，泳道跨过文件行后仍与下一节点对齐
-- 点击展开文件会设置 `selectedCommitFilePath`、解除该文件的折叠状态并更新 `scrollTarget`，使右侧 commit diff 滚动到对应文件
-- 右侧 commit diff 不再渲染重复的文件侧栏与显隐按钮，按文件拆分的 diff 使用全部可用宽度；Graph 中的文件点击仍沿用 `selectedCommitFilePath` 与 `scrollTarget` 定位右侧 section
+- 点击展开文件打开 `.commit(hash:path:)` diff tab；`DiffCard` 观察 diff tab 的 target，设置 `selectedCommitFilePath`、解除该文件的折叠状态并更新 `scrollTarget`，使 commit diff 滚动到对应文件
+- commit diff 不渲染重复的文件侧栏与显隐按钮，按文件拆分的 diff 使用全部可用宽度
 - `CommitRow` 的右键菜单将完整 `entry.hash` 写入系统剪贴板
 
 回归覆盖：`GitChangesStoreTests.repeatedLoadMoreRequestsDoNotDuplicateCommits` 在含 55 个 commit 的临时仓库中连续触发 3 次加载更多，最终必须得到恰好 55 个唯一 hash，并同时覆盖 root commit 未被日志解析遗漏；测试仓库的 root commit 新增 `root.txt`，选择该提交后还会验证文件列表为 `root.txt` 且 patch 包含 `+root content`。
@@ -120,6 +124,8 @@ GitChangesStore (@MainActor)
 
 ### 3.5 Diff 展示
 
+diff 渲染在主卡片的 `DiffCard`（`Features/Git/DiffCard.swift`，从原 `GitChangesView` 的 diff 面板原样迁出：unified 行、hunk 分隔条 / 展开未修改行、commit 按文件分段、图片 diff、`splitDiffByFile`）。只有 unified 一种渲染：side-by-side 在 2026-08-01 已删除，所以卡片头部不提供 Unified / Split 切换。
+
 选中文件后异步加载 diff：
 - Staged: `git diff --staged -- <path>`
 - Modified: `git diff -- <path>`
@@ -128,10 +134,11 @@ GitChangesStore (@MainActor)
 Commit diff 使用独立的详情状态，不以空字符串同时表示“尚未返回”“没有变更”和“加载失败”：
 
 - `GitService.commitFiles()` 使用 `git diff-tree --root`，使无 parent 的 root commit 也能返回首次提交引入的文件、文件计数与 patch
-- `isLoadingCommitDetail` 为 true 时，header 显示 `Loading commit`，内容区显示 spinner 与 `Loading commit diff`
+- `isLoadingCommitDetail` 为 true 时，header 的元信息显示 `Loading commit <hash>…`，内容区显示 spinner 与 `Loading commit diff`
 - 请求成功且 patch 非空时，显示按文件拆分的正常 diff
-- 请求成功但 patch 为空时，header 显示 `No changes`，内容区显示 `No changes in this commit`
-- 请求失败时，`commitDetailErrorMessage` 保存失败原因；header 显示 `Diff unavailable`，内容区显示 `Could not load commit diff` 与具体原因
+- 请求成功但 patch 为空时，内容区显示 `No changes in this commit`
+- 请求失败时，`commitDetailErrorMessage` 保存失败原因；header 元信息显示 `Diff unavailable · <hash>`，内容区显示 `Could not load commit diff` 与具体原因
+- 工作区 diff 的选择消失（文件已无改动、仓库切换）时，diff tab 保留，内容区显示 `No diff to show`
 - 选择另一 commit 时立即清除上一 commit 产生的全局详情错误；清理按错误来源/revision 校验，不得误删随后产生的新错误
 - 从失败的 commit 详情切回工作区文件时也立即按 error provenance/revision 清除该详情写入的全局错误，不等待新的工作区 diff 返回
 - 选择 commit、切回工作区文件或切换仓库时会清理上一请求的 loading / error；旧 commit 任务的 `defer` 仅能结束自身 hash 的 loading，不能提前结束新选择的加载态
@@ -143,6 +150,23 @@ Commit diff 使用独立的详情状态，不以空字符串同时表示“尚�
 路径解析回归覆盖：`SplitDiffByFileTests.quotedNonASCIIPath_parsedCorrectly` 使用八进制 UTF-8 编码的 `中文.swift` quoted header，验证 commit diff 能按正确文件名拆分。Debug UI 验收还确认 commit A 滚动后切换到 B/C，有 diff 的新提交滚动条回到顶部。
 
 仓库失效回归覆盖：`GitChangesStoreTests.failedRepositoryOpenClearsPreviousRepositoryState` 先打开含 status 与 log 的真实 Git 仓库，再打开非 Git 目录，验证仓库 URL、status、log 与分页状态被清空；随后再次调用 `refresh()`，旧仓库数据仍不得恢复。
+
+### 3.6 diff tab 与 Changes 检视面板（REQ-011 T5）
+
+- **状态归属**：diff 文本仍只在 `GitChangesStore`（单一选择：`selectedChange` 或 `selectedCommitHash`）。`EditorStore.diffTab` 只记录打开的是什么：`EditorTab(kind: .diff(DiffTarget))`，`DiffTarget = .workingTree | .commit(hash:, path:)`，url 为仓库根 + 文件路径。调用方先让 store 选中，再 `EditorStore.openDiff(target, url:)`
+- **diff tab 永远是临时 tab**，不能固定，所以最多一个；它与文件 tab 分开存放（没有 URL 键的 buffer），id 为 `.diff`，同一文件的 diff 与文件 tab 可以并存。`openDiff` 替换现有的临时文件 tab；临时打开文件会替换 diff tab；固定打开（Open file、树双击）保留 diff tab。不写入编辑器 session
+- `isDiffActive` 表示 diff tab 是当前选中的编辑器侧 tab；`activeTabURL` 继续指向它背后的文件 tab，编辑器保持挂载（undo 不丢）。⌘W 在 diff 在前时关闭 diff tab；⌘S 不作用；状态栏不显示 Ln / Col
+- `closeDiff()`：diff 在前时露出背后的文件 tab（没有就选最后一个文件 tab），一个文件 tab 都没有时回到终端
+- **入口**：Changes 行点击（`selectChange` + `.workingTree`）、History 展开文件点击（`.commit`）、Files 树 Open Changes 与编辑器磁盘变更横幅的 Show diff（`GitChangesStore.openDiff(forFileURL:repositoryCandidateURL:onSelected:)` 解析仓库、选中改动后回调，回调里打开 `.workingTree` tab；找不到改动时只在 Changes 面板提示 “No git diff for selected file.”，不开 tab）
+- **History 点击 commit 关闭 diff tab**：`selectCommit` 会清掉 `selectedChange`，store 的唯一选择从此属于这个 commit，原 diff tab 已无内容可显示
+- **选择跟随文件**：status 刷新后 `ensureSelectedDiffIsFresh` 按 `GitChangesStore.followedChange` 找延续的改动——同一 change → 同一 section 的同一路径 → 任一 section 的同一路径；diff 卡片里 Stage file 后 diff 跟到 Staged 一侧，而不是变空。文件完全没有改动时才清空选择（原有行为）
+- **高亮**：Changes 行在多选集合里，或 `diffTab.showsDiff(of:selectedChange:)` 为真（working-tree diff tab 且 store 选中的就是这一行）时高亮；History 文件行在 `diffTab.showsDiff(ofCommit:path:)` 为真时高亮
+- **DiffCard 头部**（36pt）：文件名（13/500）、`目录 · Staged | Unstaged | Untracked`（commit 为 `目录 · <hash>`）、`+N −N`（`diffLineCounts` 只统计 hunk 内的行；图片不显示）、Open file、Stage file / Unstage file（仅工作区 diff，主按钮色）
+- **DiffCard 常驻**：与终端、`EditorCard` 一起挂在 `MainCard` 的 ZStack 里，按 `front` + `isDiffActive` 切 opacity；commit 展开时 commit diff 已在后台布好，点文件名时滚动立即生效
+- **Changes 面板布局**：头部 36pt（“Changes”、`branch · ↑N ↓N`、Pull / Push / 刷新）→ 提交框（`Commit N files` 主按钮，⌘↩ 仍只在面板展开且 Changes 在前时生效）→ 一个滚动区：Staged、Unstaged、History（可折叠，标题不带计数）→ 底部 error / info 横幅。原 `HSplitView`、`VSplitView`、显示 / 隐藏 diff 按钮与 `InspectorStore.gitShowsDiff` 删除，旧键 `openowl.rightDock.git.showsDiff` 启动时清除
+- 状态字母颜色走 `AppPalette.modified / added / deleted`（`U` 用 added）
+
+回归覆盖：`GitChangesStoreTests.stagingSelectedChangeFollowsFileToStagedSection`（暂存后选择移到 staged 且 diff 重新加载）、`followedChangePrefersSameChangeThenSectionThenPath`；`openDiffKeepsSelectionWhenDockSyncsSameRepository` 断言回调收到文件 URL；`EditorStoreTests` 的 diff tab 用例（替换临时文件 tab、替换上一个 diff、临时文件替换 diff、固定打开保留 diff、关闭后露出文件 / 终端、不持久化、高亮映射）；`SplitDiffByFileTests.lineCounts_countOnlyHunkLines`。
 
 ## 4. 注意事项
 
@@ -159,6 +183,7 @@ Commit diff 使用独立的详情状态，不以空字符串同时表示“尚�
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-08 | REQ-011 T5：diff 搬进主卡片的 diff tab（`DiffCard`，从 `GitChangesView` 原样迁出 diff 面板、commit 分段、图片 diff、`splitDiffByFile`；只有 unified，无 Split 开关），头部加文件名 / 目录 · 分区 / +N −N / Open file / Stage file；`GitChangesView` 改为 Changes 检视面板（头部带分支与 ahead/behind、Pull / Push / 刷新，提交框 `Commit N files`，Staged / Unstaged + 可折叠 History，删除 HSplitView / VSplitView 与 diff 开关）；点改动或 commit 文件打开临时 diff tab 并高亮该行，点 commit 关闭 diff tab；`openDiff(forFileURL:)` 增加 `onSelected` 回调；status 刷新后选择按路径跟随文件（暂存后 diff 不变空）。完整 XCTest 501 tests / 49 suites 通过 |
 | 2026-08-14 | `git status` 增加专属 30 秒超时：超时 `SIGKILL` 真实 `Process`，并停止并发 `DispatchIO` 排空，避免后代 helper 占用 pipe 阻塞后续 status；diff/log/fetch/push 无统一 30 秒限制。`GitCommandGate` 以 token 清理正常/错误/超时 tail。`GitCommandGateTests` 覆盖串行、tail 回收及后代进程超时后 successor 继续执行 |
 | 2026-08-09 | commit auto-stage 与 Discard All 在变更前拒绝 unresolved conflicts 并保留 markers/status；Discard All 以 double-force clean 删除非 ignored 嵌套 Git repository，同时保留 ignored/staged。仓库切换立即淘汰旧 UI completion，但 command mutex 延续到底层 operation 退出；选择工作区 change 时按来源即时清理旧 commit-detail 全局错误。定向 GitService 28 tests、GitChangesStore 11 tests，完整 XCTest 419 tests / 35 suites 通过；SPM patch 已应用且 `git diff --check` 通过 |
 | 2026-08-09 | Right Dock Git 状态按真实 repository root 隔离 commit draft；仓库切换意图立即淘汰旧 command/AI/diff completion，工作区 diff 增加 revision + selection 门禁，commit 详情错误按来源即时清理。Stage All 改用 `git add -A`；Discard All 保留 index/staged、恢复 tracked 工作树并清除全部非 ignored untracked；补齐 unborn unstage、7 类冲突分组、quoted rename 内含箭头、untracked diff 退出码以及 commit message 进程句柄并发契约。定向 GitChangesStore 10 tests、GitService 40 tests、CommitMessageGenerator 2 tests，完整 XCTest 416 tests / 35 suites 通过；SPM patch 已应用且 `git diff --check` 通过 |

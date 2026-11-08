@@ -21,14 +21,16 @@ NSOutlineView 驱动的文件树 + 模糊搜索 Quick Open + Git 状态标注 + 
 3. 方向键选择，Enter 以临时 tab 在主卡片打开文件（不展开检视面板）；文件在树里时同步选中
 4. 搜索目标跟随当前侧栏活动项目；切项目后即使 Files tab 未打开，也不会回答上一个项目的文件
 5. 输入框始终持有键盘焦点：面板打开后输入、↑/↓、Enter、Escape 都由它接管，不会被终端抢走（实现见 `QuickOpenField`）
+6. Enter 打开后键盘焦点交给编辑器的文本视图，可以直接输入
 
 ### 打开与编辑文件（REQ-011 T4）
 1. Files 树**单击**文件 → 以**临时 tab**（preview）打开：标签斜体；已有临时 tab 时被新的替换（同一位置），同一时刻最多一个临时 tab
 2. **双击**树里的文件、双击 tab、开始编辑、⌘S 任一发生 → 固定（pin），标签恢复正体
 3. 终端里 ⌘ 点击文件路径同样以临时 tab 打开（不再展开检视面板）
+   - ⌘P、树里双击（固定打开）、终端 ⌘ 点击、diff 卡片的 Open file 打开后，键盘焦点移进编辑器；树里单击的临时打开把焦点留在树上，方便继续用方向键浏览
 4. 打开或点文件 tab → 主卡片切到编辑器（`front = .editor`）；点终端 tab、`+`、⌘T、⌘1–9、⌃1–9、View › Terminal → 切回终端。两者都常驻，只切 opacity / 点击
 5. 编辑后 tab 的 × 变成圆点（hover 时仍是 ×），卡片头部显示 “Edited”；关闭 dirty tab（×、⌘W）弹 **Save / Don't Save / Cancel**：Save 写盘成功才关，写盘失败弹窗并保留 tab；Don't Save 丢弃改动；Cancel 什么都不做
-6. 编辑中文件在磁盘上被改（终端里 `echo x >> a.swift` 等）→ 卡片头部下方出现黄色横幅 “This file changed on disk while you were editing.”：**Reload from disk** 丢掉本地改动并读入磁盘版本；**Keep mine** 保留改动，下一次 ⌘S 直接覆盖磁盘版本。Show diff 按钮随 T5（diff 进卡片）加入
+6. 编辑中文件在磁盘上被改（终端里 `echo x >> a.swift` 等）→ 卡片头部下方出现黄色横幅 “This file changed on disk while you were editing.”：**Reload from disk** 丢掉本地改动并读入磁盘版本；**Keep mine** 保留改动，下一次 ⌘S 直接覆盖磁盘版本；**Show diff** 以 diff tab 打开该文件的 **git** diff（磁盘版本对 index / HEAD）。没有“未保存缓冲区对磁盘版本”的 diff 来源，所以这里显示的是磁盘上相对仓库的改动，不是你的编辑与磁盘之间的差异
 7. 文件 tab 在前时，状态栏右侧显示 `Ln X, Col Y · 语言 · UTF-8 · LF`（CRLF 文件显示 CRLF）
 
 ### 文件操作
@@ -144,9 +146,10 @@ openOwl/Features/Editor/
 ```
 
 - `EditorStore` 由 `openOwlApp` 创建（持有 `FileExplorerStore`、`ProjectStore`），经 environment 注入；init 时向 `ProjectStore` 注册 context-change approver（save-all 失败则否决，并弹保存失败对话框）
-- `EditorTab { url, kind: .file, isPreview }`，`kind` 为 T5 的 `.diff` 预留
-- `front: .terminal | .editor`：`open` / `select` 设为 `.editor`，`focusTerminal()` 设回 `.terminal`；最后一个文件 tab 关闭或上下文切换清空 tab 时回到 `.terminal`
-- 入口：`open(url, preview:)`（树单击 / 双击、⌘P、终端 ⌘ 点击）、`select`、`pin`、`close`、`closeActiveTab`、`saveActiveTab`、`resolveConflict(url, .reload | .keepMine)`、`deleteNodes` / `approveMoves` / `migrateEditorState`（树的文件操作）
+- `EditorTab { url, kind: .file | .diff(DiffTarget), isPreview }`；`id` 为 `.file(url)` 或 `.diff`（同一文件的 diff 与文件 tab 可以同时打开）。diff tab 见 [FEAT-003](003-git-changes.md) §3.6
+- `front: .terminal | .editor`：`open` / `select` / `openDiff` / `selectDiff` 设为 `.editor`，`focusTerminal()` 设回 `.terminal`；最后一个文件 tab 关闭（且没有 diff tab）或上下文切换清空 tab 时回到 `.terminal`
+- 入口：`open(url, preview:, focusEditor:)`（树单击 / 双击、⌘P、终端 ⌘ 点击）、`select`、`pin`、`close`、`closeActiveTab`、`saveActiveTab`、`resolveConflict(url, .reload | .keepMine)`、`deleteNodes` / `approveMoves` / `migrateEditorState`（树的文件操作）；diff：`openDiff(target, url:)`、`selectDiff`、`closeDiff`
+- 打开后聚焦：`open(..., focusEditor: true)` 记下 `pendingEditorFocusURL`；`EditorCard` 在该文件在前、读取完成（`isEditorLoading` 落下、storage 就绪）时，下一轮 runloop 让 `SourceEditor` 的文本视图成为 first responder，再 `editorFocusDidLand()` 清掉请求。图片 tab 没有文本视图，不聚焦
 - 生命周期由常驻的 `EditorCard` 驱动：`onAppear → attach()`（`FileExplorerStore.setProject` + 恢复 session）、`activeKind` 变化 → `activeContextDidChange()`（flush → setProject → 清空 → 恢复，顺序与原 `FileExplorerView` 一致）、`fileSystemRevision` 变化 → `reloadOpenTabsAfterFileSystemChange()`、`onDisappear → detach()`（save-all + flush）
 - 临时 tab 替换：旧临时 tab 以 `selectsNeighbor: false` 移除（不激活邻居），新 tab 插到原位置并在读取成功后激活；若新 tab 读取失败，它自己的移除发现没有 active tab，再选邻居
 - 快捷键：⌘S 是 `EditorCard` 上 `front == .editor` 时才挂的隐藏按钮；⌘W 由 `AppDelegate` 的键盘监听和 Terminal › Close Tab 菜单两处在 `front == .editor` 时都转给 `closeActiveTab()`；⌘T 菜单在编辑器在前时也可用（先切回终端再新建）。其余终端快捷键与 Escape / ⌃C 回落在编辑器在前时都不处理
@@ -169,6 +172,7 @@ openOwl/Features/Editor/
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-08 | REQ-011 T5：`EditorTab.Kind` 加 `.diff(DiffTarget)`，`EditorStore` 增 `openDiff` / `selectDiff` / `closeDiff`（细节见 FEAT-003 §3.6）；磁盘变更横幅加 Show diff（打开该文件的 git diff，不是缓冲区对磁盘）；⌘P、树双击、终端 ⌘ 点击打开后键盘焦点移进编辑器（`focusEditor` / `pendingEditorFocusURL`），树单击仍留在树上 |
 | 2026-11-08 | REQ-011 T4：编辑器从检视面板搬进主卡片。编辑器状态与 tab 操作从 `FileExplorerView` 的 `@State` 原样迁到 `EditorStore`（session 键与格式不变；`ObjectIdentifier(storage)` identity、reload 换新 storage、读取 request / generation / 签名门禁、`failFileRead`、URL 迁移、context approver、⌘Q 未保存名称全部保留），视图迁到 `EditorCard`；新增临时 tab（单击 / ⌘P / 终端 ⌘ 点击，双击 / 编辑 / ⌘S 固定，不持久化）、Tab 行文件 chip、关闭 dirty tab 的 Save / Don't Save / Cancel、磁盘变更横幅（Reload from disk / Keep mine，取代“再按一次 ⌘S 覆盖”）、状态栏 Ln / Col；`FileExplorerView` 只剩文件树，删除 editor-only 模式、树 / 编辑器分隔条与编辑器开关。新增 `EditorStoreTests`（编辑器的持久化 / 策略测试一并从 `FileExplorerErrorHandlingTests` 移入）。完整 XCTest 500 tests / 49 suites 通过 |
 | 2026-10-06 | 修复 ⌘P Quick Open，四层缺陷：(1) `presentQuickOpen` 在文件索引为空时（默认 dock 停在 Git tab、Files 从未打开）直接 `return`，导致 ⌘P 完全无反应——现在无条件打开面板，并在后台扫描结束后通过 `refreshQuickOpenIfPresented()` 回填结果（`refresh()` / `refreshFullOnly()` 完成时触发）。(2) 目标项目改为优先采用调用方传入的活动项目（`fallback ?? self.projectURL`），避免索引停留在旧项目时 ⌘P 打开旧项目文件。(3) 搜索框改用 AppKit `NSTextField`（`QuickOpenField`）：SwiftUI `TextField` + `@FocusState` 在 ghostty 终端 `NSView` 上拿不下 first responder，面板出现但输入/↑/↓/Escape 全部落到 shell（“不会聚焦” + “终端乱跑”）；现在在挂到 window 后显式 `makeFirstResponder` 并轮询重试 500ms，键命令走 `NSTextFieldDelegate`。(4) 根因兜底：SwiftUI 插入 overlay 会重建终端 wrapper，`TerminalNSView.viewDidMoveToWindow` 的 reattach 分支无条件重聚焦、把刚拿到的焦点抢回去；新增 `TerminalFocusPolicy` 门禁（当前 first responder 是 NSTextField/NSTextView 时不抢）。面板打开期间 Escape 由 AppDelegate 键盘监听接管。新增 5 个回归测试（冷启动立即展示、跨项目重定向、搜索框抢占 first responder、焦点不抢占策略） |
 | 2026-08-27 | 修复文件树首行文字被从左侧裁掉的显示问题。根因是 `scrollRowToVisible` 在选中一个嵌套较深的文件时，会把 clip view 水平滚动到右侧来露出该行（其 cell 右缘超出面板），导致所有更浅的行被整体向左推、首字符和图标被裁掉；同时 `autoresizesOutlineColumn=false` + 只在 `viewDidAppear` 调一次 `sizeLastColumnToFit()` 会让列宽小于面板实际宽度，在右侧留下一段空白。修复：引入 `TreeClipView`（`NSClipView` 子类，把水平滚动原点恒定为 0——文件树只截断名称，永不横向平移），并在 `viewDidLayout` 里按 outline view 实际宽度同步列宽（带变更守卫，稳态零开销）。详见 postmortem `2026-08-27-file-tree-horizontal-clip.md` |

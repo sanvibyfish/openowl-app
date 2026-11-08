@@ -11,7 +11,7 @@
 ### P0 — 基础 Git 操作
 
 - [x] Git 状态获取：通过 `Process` 调用 `git status --porcelain=v1 --branch --untracked-files=all`
-- [x] 变更分组：Staged Changes 与 Changes 两个分区（Changes 合并 modified 与 untracked，untracked 以状态字母 `U` 区分）
+- [x] 变更分组：Staged 与 Unstaged 两个分区（Unstaged 合并 modified 与 untracked，untracked 以状态字母 `U` 区分）
 - [x] Stage/Unstage：单文件和批量操作 (`git add` / `git restore --staged`)
 - [x] 提交：多行 commit message，Cmd+Enter 快捷键
 - [x] Auto-stage：如果没有 staged 文件，提交时自动 stage 所有变更
@@ -27,7 +27,8 @@
 ### P0 — Diff 视图
 
 - [x] Unified diff 渲染（绿色加/红色减）
-- [x] 点击文件展开 diff
+- [x] 点击文件在主卡片以临时 diff tab 打开 diff，列表中该文件高亮（REQ-011 T5）
+- [x] diff 卡片头部提供 Open file（固定 tab 打开同一文件）与 Stage file / Unstage file；暂存 / 取消暂存后 diff 跟随该文件到另一分区继续显示
 - [x] 文件内容预览（语法高亮）
 - [x] 切换到 commit 时清空工作区多选与 range selection 锚点
 - [x] Git status 更新后裁剪已不存在文件的选择与失效锚点
@@ -37,12 +38,12 @@
 - [x] 切换 commit、工作区文件或仓库时必须清理旧详情状态；旧任务结束不得关闭新 commit 的 loading
 - [x] 切换 commit 时必须清空上一提交的文件折叠、侧栏文件选择与滚动位置，新 diff 从顶部开始
 - [x] Commit diff 必须解析 Git C 风格 quoted header，并正确还原 UTF-8 八进制转义的中文/非 ASCII 文件路径
-- [x] Commit 修改文件列表以 Git Log 的展开区域为唯一入口；右侧不得重复显示文件侧栏或 `Toggle file list` 控件，diff 使用全部可用宽度
+- [x] Commit 修改文件列表以 Git Log 的展开区域为唯一入口；diff 区不得重复显示文件侧栏或 `Toggle file list` 控件，diff 使用全部可用宽度
 - [x] 工作区 diff completion 必须同时校验 request revision、当前文件 selection 与 repository service/context；旧文件的成功或失败结果不得覆盖新选择
 - [x] untracked diff 仅把 `git diff --no-index` 退出码 0/1 视为合法结果，大于 1 必须显示错误
 - [x] quoted rename 路径即使文件名包含 ` -> ` 也必须正确解析 source/destination
 
-Commit diff 验收文案：加载中为 `Loading commit diff`，空 patch 为 `No changes in this commit`，失败为 `Could not load commit diff`；header 分别显示 `Loading commit`、`No changes`、`Diff unavailable`。
+Commit diff 验收文案：加载中为 `Loading commit diff`，空 patch 为 `No changes in this commit`，失败为 `Could not load commit diff`；diff 卡片头部元信息在加载中与失败时分别显示 `Loading commit <hash>…`、`Diff unavailable · <hash>`。
 
 自动化覆盖：`GitChangesStoreTests.repeatedLoadMoreRequestsDoNotDuplicateCommits` 选择 allow-empty commit 后断言 loading 正常结束、diff 为空且无详情错误；再选择不存在的 commit，断言 loading 结束并产生详情错误。
 
@@ -63,8 +64,8 @@ Commit diff 验收文案：加载中为 `Loading commit diff`，空 patch 为 `N
 
 - [x] 提交日志按每页 50 条分页加载
 - [x] 点击 commit 必须在该行下展开其修改过的文件名及 M/A/D/R 状态，加载期间显示单行 loading；再次点击同一 commit 必须收起
-- [x] 点击展开的文件名必须解除对应 diff 文件的折叠状态，并将右侧 commit diff 滚动到该文件
-- [x] 移除右侧文件侧栏后，Git Log 中展开文件的点击定位能力必须保持不变
+- [x] 点击展开的文件名必须以 diff tab 打开该 commit 的 diff，解除对应文件的折叠状态并滚动到该文件
+- [x] 移除 diff 区文件侧栏后，Git Log 中展开文件的点击定位能力必须保持不变
 - [x] commit 文件展开区域必须计入 Graph Canvas 高度与后续节点坐标，泳道跨越展开区域后仍与后续 commit 节点对齐
 - [x] commit 行右键菜单必须提供 `Copy Commit ID`，并复制完整 commit hash
 - [x] 同一仓库的加载更多请求必须串行化；底部 sentinel 重复出现不得以相同 `skip` 重复追加 commit
@@ -156,6 +157,7 @@ final class GitService {
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-08 | REQ-011 T5：diff 移到主卡片的 diff tab；分区改名 Staged / Unstaged；commit 文件点击打开 diff tab 并定位；diff 头部新增 Open file 与 Stage file / Unstage file，暂存后 diff 跟随文件；commit diff 头部状态文案随之调整 |
 | 2026-08-22 | 第二轮 cross-review 修复自身缺陷：① `discardAll` 的 unborn 分支此前以 `hasHead()` 为判据，而 HEAD 指向缺失 ref 时它同样返回 false，会清空持有完整跟踪树的索引并由 `clean` 删光工作区——改为要求 `rev-list --all --count == 0`，否则拒绝（关联 `discardAllRefusesToClearIndexWhenHeadIsBrokenRatherThanUnborn`）；② 命令超时的 SIGTERM 增加有界 SIGKILL 升级——此前 `waitUntilExit()` 在 drain deadline 之前，子进程忽略 SIGTERM 即永久阻塞，严格劣于被替换掉的 SIGKILL；③ drain 停滞不再抛错而是返回已读数据，否则启用 `core.fsmonitor` 的仓库（守护进程继承管道且长期存活）每次 status 都稳定失败；④ 超时判定改为仅在子进程非正常退出时胜出，避免与正常退出竞态时丢弃完整结果；⑤ 移除 `git rm --cached` 的 `allowedExitCodes: [0,128]` 与 `detectMainBranch` 的 main/master 猜测阶梯——两者都是上一轮自己新增的兜底；⑥ 缺 git 由 `preconditionFailure` 改为 `gitNotInstalled` 错误，不再让终端功能陪葬；⑦ `detectMainBranch` 删掉猜测阶梯后回落到**当前检出分支**（`symbolic-ref --short HEAD`）——只删不补会让「默认分支为 develop 且无 remote」的仓库无法再创建 worktree，且当时给出的修复提示 `git remote set-head origin -a` 在无 remote 时无法执行 |
 | 2026-08-21 | **`discardAll` 契约变更**：由 `checkout-index --all --force`（从 index 恢复，staged 内容因而幸存）改为 `git reset --hard HEAD` + `git clean -f -f -d`，空仓库走 `git rm -r --cached`。原实现下 UI 的「Discard all…」在 index 脏时是假的——而 `commit()` 自动 stage 使 index 脏成为常态，用户以为已丢弃的改动会在下次提交时一并提交。确认对话框同步写明「staged/unstaged/untracked 全部丢弃，且删除未跟踪的嵌套 Git repository」。关联 `discardAllResetsIndexAndRemovesEveryUntrackedPath` |
 | 2026-08-21 | 管道层加固：`GitPipeDrain` 的 DispatchIO 读错误不再被丢弃（此前读到一半 EIO/ECANCELED 仍照常 signal，`finish()` 返回截断数据而上游只看 exit code，于是半截 `git status`/`git diff` 被当作完整结果）；`finish()` 改为抛错并以 5 秒宽限期有界等待——子进程已退出后管道仍不 EOF 意味着孙进程（hook/credential helper/fsmonitor）继承了写端，此前会永久阻塞并连带锁死该仓库 gate lane 的全部后续 `status`。超时终止由 `SIGKILL` 改为 `SIGTERM`（SIGKILL 掉正在刷 index 的 git 会留下 stale `.git/index.lock`）。`fileData` 与 `hasUncommittedChanges` 收编进 `launchGit`/`status()`，不再各自绕开 drain、gate、重试与超时 |

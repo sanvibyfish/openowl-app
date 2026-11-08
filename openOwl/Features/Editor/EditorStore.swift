@@ -4,20 +4,49 @@ import CodeEditSourceEditor
 
 // MARK: - Editor Tab
 
-/// A file open in the main card (REQ-011). At most one tab is a preview: it
-/// renders italic and the next preview open replaces it; opening it again
-/// without preview, double-clicking its chip, editing it or ⌘S pins it.
+/// A file or a diff open in the main card (REQ-011). At most one tab is a
+/// preview: it renders italic and the next preview open replaces it; opening
+/// a file again without preview, double-clicking its chip, editing it or ⌘S
+/// pins it. A diff is always the preview and cannot be pinned.
 struct EditorTab: Identifiable, Equatable {
-    /// T5 adds `.diff`.
     enum Kind: Equatable {
         case file
+        case diff(DiffTarget)
+    }
+
+    /// A diff of a file and that file's own tab can be open together, so the
+    /// URL alone does not identify a tab. There is at most one diff tab.
+    enum ID: Hashable {
+        case file(URL)
+        case diff
     }
 
     var url: URL
     var kind: Kind = .file
     var isPreview: Bool
-    var id: URL { url }
+    var id: ID { kind == .file ? .file(url) : .diff }
     var name: String { url.lastPathComponent }
+
+    /// Whether a Changes row is the diff this tab shows. `GitChangesStore`
+    /// diffs one selection at a time; a working-tree diff tab displays it.
+    func showsDiff(of change: GitFileChange, selectedChange: GitFileChange?) -> Bool {
+        kind == .diff(.workingTree) && selectedChange?.id == change.id
+    }
+
+    /// Whether a file of an expanded commit in History is this tab's diff.
+    func showsDiff(ofCommit hash: String, path: String) -> Bool {
+        kind == .diff(.commit(hash: hash, path: path))
+    }
+}
+
+/// What a diff tab shows (REQ-011 T5). The diff text is not held here:
+/// `GitChangesStore` loads it for its one selection, which the opener points
+/// at the same diff before calling `EditorStore.openDiff`.
+enum DiffTarget: Equatable {
+    /// The file's staged, unstaged or untracked change: the Changes selection.
+    case workingTree
+    /// One file of a commit; `path` is relative to the repository root.
+    case commit(hash: String, path: String)
 }
 
 struct FileEditorSession: Codable, Equatable {
@@ -263,6 +292,17 @@ final class EditorStore {
 
     private(set) var openTabs: [EditorTab] = []
     private(set) var activeTabURL: URL?
+    /// The diff tab, kept beside the file tabs: it has none of their
+    /// URL-keyed buffers. Diffs always open as the preview, so there is at
+    /// most one. Never part of the persisted session.
+    private(set) var diffTab: EditorTab?
+    /// The diff tab is the selected tab. `activeTabURL` keeps naming the
+    /// file tab behind it, whose editor stays mounted.
+    private(set) var isDiffActive = false
+    /// Set by opens that hand the keyboard to the editor (⌘P, a pinned open,
+    /// terminal ⌘-click). EditorCard focuses the text view once that file's
+    /// editor is up, then clears it.
+    private(set) var pendingEditorFocusURL: URL?
     private(set) var tabStorages: [URL: NSTextStorage] = [:]
     private(set) var previewImage: NSImage?
     /// Read by the status bar for Ln / Col.
@@ -354,8 +394,14 @@ final class EditorStore {
         }
     }
 
+    /// The active file tab (the one behind the diff while the diff is selected).
     var activeTab: EditorTab? {
         openTabs.first { $0.url == activeTabURL }
+    }
+
+    /// File tabs, then the diff tab: the order the tab row draws them.
+    var tabs: [EditorTab] {
+        diffTab.map { openTabs + [$0] } ?? openTabs
     }
 
     var isActiveTabImage: Bool {
@@ -417,7 +463,47 @@ final class EditorStore {
     func select(_ url: URL) {
         guard openTabs.contains(where: { $0.url == url }) else { return }
         front = .editor
+        isDiffActive = false
         switchToTab(url)
+    }
+
+    /// Diff chip click.
+    func selectDiff() {
+        guard diffTab != nil else { return }
+        front = .editor
+        isDiffActive = true
+    }
+
+    // MARK: - Diff
+
+    /// Changes list, a file of an expanded commit, Files' Open Changes and the
+    /// disk-change banner: opens `target` for the file at `url` as the preview
+    /// tab — replacing a file preview or the previous diff — and brings it to
+    /// the card.
+    func openDiff(_ target: DiffTarget, url: URL) {
+        if let previewURL = openTabs.first(where: \.isPreview)?.url {
+            removeTab(previewURL, reason: "preview-replaced-by-diff", selectsNeighbor: false)
+        }
+        diffTab = EditorTab(url: url.standardizedFileURL, kind: .diff(target), isPreview: true)
+        isDiffActive = true
+        front = .editor
+        AppLogger.log("file-editor-state", "open-diff path=%@", url.path)
+    }
+
+    /// Diff chip ×, ⌘W while the diff is in front, and a commit click in
+    /// History (the Changes selection then belongs to the commit). The file
+    /// tab behind it comes forward; with no file tabs, the terminal does.
+    func closeDiff() {
+        guard diffTab != nil else { return }
+        let wasActive = isDiffActive
+        diffTab = nil
+        isDiffActive = false
+        if openTabs.isEmpty {
+            front = .terminal
+        } else if wasActive, activeTabURL == nil, pendingActivationURL == nil,
+                  let lastURL = openTabs.last?.url {
+            switchToTab(lastURL)
+        }
     }
 
     // MARK: - Edits
@@ -614,16 +700,22 @@ final class EditorStore {
     /// Files tree single click, ⌘P and terminal ⌘-click open a preview;
     /// a tree double click opens pinned. An already-open file is activated
     /// (and pinned when `preview` is false). Brings the editor to the card.
-    func open(_ url: URL, preview: Bool) {
+    ///
+    /// - Parameter focusEditor: move the keyboard into the editor once the
+    ///   file is up — for ⌘P, pinned opens and terminal ⌘-click, not for a
+    ///   tree single click, which keeps focus in the tree.
+    func open(_ url: URL, preview: Bool, focusEditor: Bool = false) {
         // Already-modal de-dupe: a runModal() below is currently waiting on
         // user input for this URL, ignore re-entrant calls (see hugeFilePending).
         if hugeFilePending.contains(url) { return }
+        pendingEditorFocusURL = focusEditor ? url : nil
 
         // Already open — switch and refresh from disk if the backing file changed.
         // Dirty tabs keep the in-memory buffer to avoid clobbering user edits.
         if openTabs.contains(where: { $0.url == url }) {
             if !preview { pin(url) }
             front = .editor
+            isDiffActive = false
             if activeTabURL != url {
                 switchToTab(url)
             } else {
@@ -678,7 +770,12 @@ final class EditorStore {
 
         // A preview takes the place of the existing preview tab (never dirty:
         // the first edit pins it). It is taken down without activating a
-        // neighbour — the new tab becomes active once its read lands.
+        // neighbour — the new tab becomes active once its read lands. The
+        // diff tab, when open, is that preview.
+        if preview {
+            diffTab = nil
+        }
+        isDiffActive = false
         let tab = EditorTab(url: url, isPreview: preview)
         if preview, let previewIndex = openTabs.firstIndex(where: \.isPreview) {
             removeTab(openTabs[previewIndex].url, reason: "preview-replaced", persist: false, selectsNeighbor: false)
@@ -1130,6 +1227,9 @@ final class EditorStore {
         previewImage = nil
         pendingActivationURL = nil
         isEditorLoading = false
+        diffTab = nil
+        isDiffActive = false
+        pendingEditorFocusURL = nil
         front = .terminal
         setHeavyProgress(nil, for: nil)
         if persist {
@@ -1553,8 +1653,17 @@ final class EditorStore {
     }
 
     func closeActiveTab() {
+        if isDiffActive {
+            closeDiff()
+            return
+        }
         guard let url = activeTabURL else { return }
         close(url)
+    }
+
+    /// EditorCard moved the keyboard into the editor `open` asked for.
+    func editorFocusDidLand() {
+        pendingEditorFocusURL = nil
     }
 
     /// Tears a tab down and moves the selection to a neighbour.
@@ -1603,7 +1712,12 @@ final class EditorStore {
             }
         }
         if openTabs.isEmpty {
-            front = .terminal
+            // The diff tab, if any, is all that is left on the editor side.
+            if diffTab == nil {
+                front = .terminal
+            } else {
+                isDiffActive = true
+            }
         }
         if persist {
             persistEditorSession(reason: reason)
@@ -1633,7 +1747,7 @@ final class EditorStore {
     /// ⌘S while the editor is in front. Pins a preview tab even when there
     /// is nothing to write.
     func saveActiveTab() {
-        guard let url = activeTabURL else { return }
+        guard !isDiffActive, let url = activeTabURL else { return }
         pin(url)
         guard dirtyTabs.contains(url),
               let storage = tabStorages[url] else { return }

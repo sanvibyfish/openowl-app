@@ -40,16 +40,12 @@ enum InspectorTab: String, CaseIterable, Hashable, Identifiable {
 final class InspectorStore {
     static let defaultWidth: CGFloat = AppSpacing.inspectorWidth
     static let widthRange: ClosedRange<CGFloat> = AppSpacing.inspectorWidthRange
-    /// Until T5 moves the diff into the main card it still renders inside
-    /// the Changes panel, which then needs room for both columns.
-    static let minWidthWithDetail: CGFloat = 520
     /// Cap relative to the main column, so a small window keeps a usable card.
     static let maxWidthFraction: CGFloat = 0.55
 
     private static let keyExpanded = "openowl.rightDock.isExpanded"
     private static let keyActiveTab = "openowl.rightDock.activeTab"
     private static let keyWidth = "openowl.rightDock.width"
-    private static let keyGitShowsDiff = "openowl.rightDock.git.showsDiff"
 
     var isExpanded: Bool {
         didSet {
@@ -84,11 +80,6 @@ final class InspectorStore {
         isAnimating || isInteractingWithWidthResize
     }
 
-    /// Changes: false hides the diff pane, leaving only the changes list.
-    var gitShowsDiff: Bool {
-        didSet { UserDefaults.standard.set(gitShowsDiff, forKey: Self.keyGitShowsDiff) }
-    }
-
     init() {
         let defaults = UserDefaults.standard
         self.isExpanded = defaults.object(forKey: Self.keyExpanded) as? Bool ?? false
@@ -96,7 +87,6 @@ final class InspectorStore {
         self.activeTab = InspectorTab(persisted: savedTab) ?? .changes
         let savedWidth = defaults.object(forKey: Self.keyWidth) as? Double
         self.width = Self.clamped(CGFloat(savedWidth ?? Double(Self.defaultWidth)))
-        self.gitShowsDiff = defaults.object(forKey: Self.keyGitShowsDiff) as? Bool ?? true
     }
 
     static func clamped(_ width: CGFloat) -> CGFloat {
@@ -121,28 +111,16 @@ final class InspectorStore {
         isInteractingWithWidthResize = false
     }
 
-    /// True if the Changes panel is showing its diff column. Files is the
-    /// tree alone since the editor moved into the main card.
-    var showsDetailForActiveTab: Bool {
-        activeTab == .changes && gitShowsDiff
-    }
-
-    var currentMinWidth: CGFloat {
-        showsDetailForActiveTab ? Self.minWidthWithDetail : Self.widthRange.lowerBound
-    }
-
-    /// Widest the panel may get beside a main column of `hostWidth`. The list
-    /// alone stops at the 560 design maximum; with the diff inside it may grow
-    /// to the host cap like the old dock did.
+    /// Widest the panel may get beside a main column of `hostWidth`: the 560
+    /// design maximum, or less in a small window.
     func maxWidth(hostWidth: CGFloat) -> CGFloat {
-        let hostCap = max(0, hostWidth * Self.maxWidthFraction)
-        return showsDetailForActiveTab ? hostCap : min(Self.widthRange.upperBound, hostCap)
+        min(Self.widthRange.upperBound, max(0, hostWidth * Self.maxWidthFraction))
     }
 
     /// Width the panel actually occupies. The host cap wins over the floor so
     /// a small window never pushes the card off screen.
     func effectiveWidth(hostWidth: CGFloat) -> CGFloat {
-        min(max(width, currentMinWidth), maxWidth(hostWidth: hostWidth))
+        min(max(width, Self.widthRange.lowerBound), maxWidth(hostWidth: hostWidth))
     }
 
     /// Files / Changes button and ⌘⇧E / ⌘⇧G:
@@ -166,7 +144,7 @@ final class InspectorStore {
     }
 
     func setWidth(_ newWidth: CGFloat, hostWidth: CGFloat) {
-        let floor = currentMinWidth
+        let floor = Self.widthRange.lowerBound
         let ceiling = max(floor, maxWidth(hostWidth: hostWidth))
         width = min(max(floor, newWidth), ceiling)
     }

@@ -174,4 +174,20 @@ diff --git "a/\344\270\255\346\226\207.swift" "b/\344\270\255\346\226\207.swift"
         #expect(sections[0].path == "new.swift")
         #expect(sections[0].status == .renamed)
     }
+
+    /// Diff card header +N / −N: header lines are not counted, a removed
+    /// line that begins with "-- " is.
+    @Test func lineCounts_countOnlyHunkLines() {
+        let diff = """
+        diff --git a/a.txt b/a.txt
+        --- a/a.txt
+        +++ b/a.txt
+        @@ -1,3 +1,3 @@
+         keep
+        --- old dashes
+        +new
+        +more
+        """
+        #expect(diffLineCounts(diff) == DiffLineCounts(added: 2, removed: 1))
+    }
 }

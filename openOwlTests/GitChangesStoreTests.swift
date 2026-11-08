@@ -320,13 +320,15 @@ struct GitChangesStoreTests {
         try "right dock diff\n".write(to: fileURL, atomically: true, encoding: .utf8)
 
         let store = GitChangesStore(initialDirectory: repositoryURL)
-        store.openDiff(forFileURL: fileURL, repositoryCandidateURL: repositoryURL)
+        var openedURL: URL?
+        store.openDiff(forFileURL: fileURL, repositoryCandidateURL: repositoryURL) { openedURL = $0 }
         store.setPreferredDirectory(repositoryURL)
 
         for _ in 0..<100 where store.selectedDiffText.isEmpty {
             try await Task.sleep(for: .milliseconds(20))
         }
 
+        #expect(openedURL == fileURL.standardizedFileURL)
         #expect(store.selectedChange?.path == "new-file.txt")
         #expect(store.selectedDiffText.contains("+right dock diff"))
 
@@ -645,5 +647,68 @@ extension GitChangesStoreTests {
         }
         #expect(store.selectedChange == nil, "stale selection should be cleared")
         #expect(store.selectedDiffText.isEmpty)
+    }
+}
+
+// MARK: - Selection follows the file across sections
+
+extension GitChangesStoreTests {
+    /// The diff tab's Stage file: the selection moves with the file to the
+    /// staged section and its diff reloads, instead of going blank.
+    @Test @MainActor
+    func stagingSelectedChangeFollowsFileToStagedSection() async throws {
+        let repositoryURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("openowl-git-follow-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: repositoryURL, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: repositoryURL) }
+
+        func runGit(_ arguments: [String]) throws {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+            process.arguments = ["git"] + arguments
+            process.currentDirectoryURL = repositoryURL
+            try process.run()
+            process.waitUntilExit()
+            #expect(process.terminationStatus == 0)
+        }
+
+        try runGit(["init", "--quiet"])
+        try runGit(["config", "user.name", "openOwl Tests"])
+        try runGit(["config", "user.email", "tests@openowl.local"])
+        let fileURL = repositoryURL.appendingPathComponent("file.txt")
+        try "base\n".write(to: fileURL, atomically: true, encoding: .utf8)
+        try runGit(["add", "file.txt"])
+        try runGit(["commit", "--quiet", "-m", "base"])
+        try "edited\n".write(to: fileURL, atomically: true, encoding: .utf8)
+
+        let store = GitChangesStore(initialDirectory: repositoryURL)
+        await store.openRepository(at: repositoryURL)
+        let change = try #require(store.statusSnapshot?.modified.first)
+        store.selectChange(change)
+        for _ in 0..<50 where store.selectedDiffText.isEmpty {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+
+        store.stage(change)
+        for _ in 0..<100 where store.selectedChange?.section != .staged || store.selectedDiffText.isEmpty {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+
+        #expect(store.selectedChange?.section == .staged)
+        #expect(store.selectedChange?.path == "file.txt")
+        #expect(store.selectedDiffText.contains("+edited"))
+    }
+
+    @Test @MainActor
+    func followedChangePrefersSameChangeThenSectionThenPath() {
+        let modified = GitFileChange(path: "a.swift", indexStatus: ".", workTreeStatus: "M", section: .modified)
+        let staged = GitFileChange(path: "a.swift", indexStatus: "M", workTreeStatus: ".", section: .staged)
+        let partlyStaged = GitFileChange(path: "a.swift", indexStatus: "M", workTreeStatus: "M", section: .modified)
+        let other = GitFileChange(path: "b.swift", indexStatus: ".", workTreeStatus: "M", section: .modified)
+
+        #expect(GitChangesStore.followedChange(modified, in: [staged, modified]) == modified)
+        #expect(GitChangesStore.followedChange(modified, in: [staged, partlyStaged]) == partlyStaged)
+        #expect(GitChangesStore.followedChange(modified, in: [other, staged]) == staged)
+        #expect(GitChangesStore.followedChange(modified, in: [other]) == nil)
     }
 }

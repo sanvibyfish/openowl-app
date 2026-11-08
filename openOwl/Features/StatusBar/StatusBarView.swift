@@ -47,7 +47,7 @@ struct StatusBarView: View {
                 StatusBarClaudeIncidentChip()
             }
 
-            if editorStore.front == .editor,
+            if editorStore.front == .editor, !editorStore.isDiffActive,
                let url = editorStore.activeTabURL,
                let storage = editorStore.tabStorages[url] {
                 StatusBarEditorPosition(

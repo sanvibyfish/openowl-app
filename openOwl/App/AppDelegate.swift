@@ -149,6 +149,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // The Files panel lost its editor column (REQ-011 T4); drop its toggles.
         UserDefaults.standard.removeObject(forKey: "openowl.rightDock.files.showsEditor")
         UserDefaults.standard.removeObject(forKey: "openowl.rightDock.files.showsTree")
+        // Diffs open as tabs in the main card (REQ-011 T5); drop the Changes diff toggle.
+        UserDefaults.standard.removeObject(forKey: "openowl.rightDock.git.showsDiff")
         #if DEBUG
         installDebugMenu()
         #endif
@@ -487,7 +489,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         // With a file tab in front, ⌘W closes it.
         case #selector(menuCloseTab):
-            return terminalOnly ? terminalFocused : editorStore?.activeTabURL != nil
+            return terminalOnly
+                ? terminalFocused
+                : editorStore?.activeTabURL != nil || editorStore?.isDiffActive == true
 
         // These shortcuts must only fire when a terminal NSView has focus.
         // Without the firstResponder guard, ⌘W/⌘D/⌘F would be consumed by the
@@ -645,7 +649,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if let editorStore, editorStore.front == .editor {
             guard flags == [.command],
                   event.charactersIgnoringModifiers?.lowercased() == "w",
-                  editorStore.activeTabURL != nil else { return false }
+                  editorStore.activeTabURL != nil || editorStore.isDiffActive else { return false }
             editorStore.closeActiveTab()
             return true
         }

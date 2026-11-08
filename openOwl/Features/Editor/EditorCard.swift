@@ -172,6 +172,7 @@ struct EditorCard: View {
     @Environment(EditorStore.self) private var editorStore
     @Environment(FileExplorerStore.self) private var files
     @Environment(ProjectStore.self) private var projectStore
+    @Environment(GitChangesStore.self) private var gitStore
 
     // Dirty tracking coordinator (shared across tab switches)
     @State private var editTracker = EditTracker()
@@ -187,7 +188,8 @@ struct EditorCard: View {
             if let url = editorStore.activeTabURL, editorStore.conflicts.contains(url) {
                 DiskChangeBanner(
                     onReload: { editorStore.resolveConflict(url, .reload) },
-                    onKeepMine: { editorStore.resolveConflict(url, .keepMine) }
+                    onKeepMine: { editorStore.resolveConflict(url, .keepMine) },
+                    onShowDiff: { showGitDiff(for: url) }
                 )
             }
 
@@ -212,6 +214,17 @@ struct EditorCard: View {
         .onDisappear {
             editorStore.detach()
         }
+        .onChange(of: isReadyForFocus) { _, ready in
+            guard ready else { return }
+            // Next turn: the SourceEditor for this storage registers its
+            // controller with the tracker during this update.
+            DispatchQueue.main.async {
+                if let textView = editTracker.controller?.textView {
+                    textView.window?.makeFirstResponder(textView)
+                }
+                editorStore.editorFocusDidLand()
+            }
+        }
         // ⌘S only while the editor is in front; ⌘W goes through the Terminal
         // menu's Close Tab, which routes to the editor in the same case.
         .background {
@@ -220,6 +233,28 @@ struct EditorCard: View {
                     .keyboardShortcut("s", modifiers: [.command])
                     .hidden()
             }
+        }
+    }
+
+    /// The file an open asked to focus is in front with its editor up.
+    private var isReadyForFocus: Bool {
+        guard let url = editorStore.pendingEditorFocusURL else { return false }
+        return editorStore.front == .editor
+            && !editorStore.isDiffActive
+            && editorStore.activeTabURL == url
+            && !editorStore.isEditorLoading
+            && editorStore.tabStorages[url] != nil
+    }
+
+    /// The banner's Show diff. Nothing diffs the unsaved buffer against the
+    /// changed file on disk, so this opens the file's git diff (disk against
+    /// the index or HEAD) — what changed on disk relative to the repository.
+    private func showGitDiff(for url: URL) {
+        gitStore.openDiff(
+            forFileURL: url,
+            repositoryCandidateURL: files.projectURL ?? url.deletingLastPathComponent()
+        ) { fileURL in
+            editorStore.openDiff(.workingTree, url: fileURL)
         }
     }
 
@@ -399,10 +434,11 @@ struct EditorCard: View {
 // MARK: - Disk Change Banner
 
 /// Under the header while the active dirty tab's file changed on disk.
-/// "Show diff" joins the two actions once diffs open in the card (REQ-011 T5).
+/// "Show diff" opens the file's git diff as the diff tab.
 private struct DiskChangeBanner: View {
     let onReload: () -> Void
     let onKeepMine: () -> Void
+    let onShowDiff: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
@@ -414,6 +450,8 @@ private struct DiskChangeBanner: View {
                 .foregroundStyle(AppPalette.warningBannerText)
                 .lineLimit(2)
             Spacer(minLength: 8)
+            Button("Show diff", action: onShowDiff)
+                .help("Open the file's git diff: the version on disk against the repository")
             Button("Reload from disk", action: onReload)
                 .help("Discard your unsaved edits and load the version on disk")
             Button("Keep mine", action: onKeepMine)

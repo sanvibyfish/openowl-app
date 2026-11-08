@@ -34,7 +34,7 @@ struct FileExplorerView: View {
                         editorStore.open(node.url, preview: true)
                     },
                     onOpenFile: { node in
-                        editorStore.open(node.url, preview: false)
+                        editorStore.open(node.url, preview: false, focusEditor: true)
                     },
                     onStage: { node in stageFile(node) },
                     onDiscard: { node in discardFile(node) },
@@ -145,7 +145,9 @@ struct FileExplorerView: View {
         gitStore.openDiff(
             forFileURL: node.url,
             repositoryCandidateURL: store.projectURL ?? node.url.deletingLastPathComponent()
-        )
+        ) { fileURL in
+            editorStore.openDiff(.workingTree, url: fileURL)
+        }
         inspectorStore.expand(tab: .changes)
     }
 }

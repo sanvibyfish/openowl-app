@@ -7,13 +7,11 @@ struct InspectorStoreTests {
     private static let keyExpanded = "openowl.rightDock.isExpanded"
     private static let keyActiveTab = "openowl.rightDock.activeTab"
     private static let keyWidth = "openowl.rightDock.width"
-    private static let keyGitShowsDiff = "openowl.rightDock.git.showsDiff"
 
     private static func clearDefaults() {
         UserDefaults.standard.removeObject(forKey: keyExpanded)
         UserDefaults.standard.removeObject(forKey: keyActiveTab)
         UserDefaults.standard.removeObject(forKey: keyWidth)
-        UserDefaults.standard.removeObject(forKey: keyGitShowsDiff)
     }
 
     // MARK: - init / defaults
@@ -166,57 +164,25 @@ struct InspectorStoreTests {
 
     // MARK: - setWidth(_:hostWidth:)
 
-    @Test @MainActor func setWidth_clampsToDetailMin() {
+    @Test @MainActor func setWidth_clampsToMinimum() {
         Self.clearDefaults()
         let store = InspectorStore()
-        // Detail visible → floor is minWidthWithDetail, not the list-only min.
-        store.activeTab = .changes
-        store.gitShowsDiff = true
-        store.setWidth(100, hostWidth: 2000)
-        #expect(store.width == InspectorStore.minWidthWithDetail)
-        Self.clearDefaults()
-    }
-
-    @Test @MainActor func setWidth_clampsToListMinWhenDetailHidden() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        store.activeTab = .changes
-        store.gitShowsDiff = false
         store.setWidth(100, hostWidth: 2000)
         #expect(store.width == 280)
         Self.clearDefaults()
     }
 
-    @Test @MainActor func setWidth_listOnlyStopsAt560() {
+    @Test @MainActor func setWidth_stopsAt560() {
         Self.clearDefaults()
         let store = InspectorStore()
-        store.activeTab = .changes
-        store.gitShowsDiff = false
-
         store.setWidth(2000, hostWidth: 2000)
         #expect(store.width == 560)
-        Self.clearDefaults()
-    }
-
-    /// Interim until T5: with the diff inside, the panel may grow to the
-    /// host cap like the old dock.
-    @Test @MainActor func setWidth_detailStopsAtHostCap() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        store.activeTab = .changes
-        store.gitShowsDiff = true
-
-        store.setWidth(2000, hostWidth: 1200)
-        #expect(abs(store.width - 660) < 0.001) // 1200 * 0.55
         Self.clearDefaults()
     }
 
     @Test @MainActor func setWidth_normalRange() {
         Self.clearDefaults()
         let store = InspectorStore()
-        store.activeTab = .changes
-        store.gitShowsDiff = false
-
         store.setWidth(400, hostWidth: 2000)
         #expect(store.width == 400)
         Self.clearDefaults()
@@ -225,106 +191,22 @@ struct InspectorStoreTests {
     @Test @MainActor func setWidth_handlesMaxBelowMin() {
         Self.clearDefaults()
         let store = InspectorStore()
-        store.activeTab = .changes
-        store.gitShowsDiff = true
-
         store.setWidth(500, hostWidth: 100)
-        #expect(store.width == InspectorStore.minWidthWithDetail)
-        Self.clearDefaults()
-    }
-
-    // MARK: - Detail toggle (gitShowsDiff)
-
-    @Test @MainActor func gitShowsDiff_defaultsTrue() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        #expect(store.gitShowsDiff == true)
-        Self.clearDefaults()
-    }
-
-    @Test @MainActor func gitShowsDiff_persists() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        store.gitShowsDiff = false
-
-        let saved = UserDefaults.standard.object(forKey: Self.keyGitShowsDiff) as? Bool
-        #expect(saved == false)
-        Self.clearDefaults()
-    }
-
-    @Test @MainActor func init_restoresDetailToggle() {
-        UserDefaults.standard.set(false, forKey: Self.keyGitShowsDiff)
-
-        let store = InspectorStore()
-        #expect(store.gitShowsDiff == false)
-        Self.clearDefaults()
-    }
-
-    /// Files is the tree alone since the editor moved into the main card.
-    @Test @MainActor func showsDetailForActiveTab_onlyForChangesWithDiff() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        store.gitShowsDiff = true
-
-        store.activeTab = .files
-        #expect(store.showsDetailForActiveTab == false)
-        store.activeTab = .changes
-        #expect(store.showsDetailForActiveTab == true)
+        #expect(store.width == 280)
         Self.clearDefaults()
     }
 
     // MARK: - effectiveWidth
 
-    @Test @MainActor func effectiveWidth_normalReturnsStoreWidth() {
+    @Test @MainActor func effectiveWidth_clampsPersistedWidthToCurrentHost() {
         Self.clearDefaults()
         let store = InspectorStore()
-        store.activeTab = .changes
-        store.gitShowsDiff = true
-        store.width = 560
+        store.width = 500
 
-        let w = store.effectiveWidth(hostWidth: 1200)
-        #expect(w == 560)
-        Self.clearDefaults()
-    }
-
-    @Test @MainActor func effectiveWidth_floorsBelowDetailMin() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        store.activeTab = .changes
-        store.gitShowsDiff = true
-        store.width = 320 // below minWidthWithDetail
-
-        let w = store.effectiveWidth(hostWidth: 1200)
-        #expect(w == InspectorStore.minWidthWithDetail)
-        Self.clearDefaults()
-    }
-
-    @Test @MainActor func effectiveWidth_normalClampsPersistedWidthToCurrentHost() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        store.activeTab = .changes
-        store.gitShowsDiff = true
-        store.width = 1000
-
-        // Literal, not maxNormalWidth(hostWidth:) — deriving the expectation
-        // from the code under test would pass for any maxWidthFraction.
-        // Tolerance because 900 * 0.55 lands on 495.00000000000006.
-        let w = store.effectiveWidth(hostWidth: 900)
-        #expect(abs(w - 495) < 0.001)
-        Self.clearDefaults()
-    }
-
-    /// The detail floor must not push the dock past what the window allows.
-    /// Without the outer `min`, this returns 520 and the panel overflows.
-    @Test @MainActor func effectiveWidth_hostCapBeatsDetailFloor() {
-        Self.clearDefaults()
-        let store = InspectorStore()
-        store.activeTab = .changes
-        store.gitShowsDiff = true
-        store.width = 320
-
+        // Literal, not maxWidth(hostWidth:) — deriving the expectation from
+        // the code under test would pass for any maxWidthFraction.
         let w = store.effectiveWidth(hostWidth: 800)
-        #expect(abs(w - 440) < 0.001) // 800 * 0.55, below minWidthWithDetail (520)
+        #expect(abs(w - 440) < 0.001) // 800 * 0.55
         Self.clearDefaults()
     }
 
@@ -339,8 +221,8 @@ struct InspectorStoreTests {
         Self.clearDefaults()
     }
 
-    /// A width dragged wide while the Changes diff was showing falls back to
-    /// the 560 list maximum on the Files tree.
+    /// A width persisted by the old dock (which could grow past 560) falls
+    /// back to the 560 maximum.
     @Test @MainActor func effectiveWidth_listOnlyCapsAt560() {
         Self.clearDefaults()
         let store = InspectorStore()

@@ -116,7 +116,7 @@ struct QuickOpenPanel: View {
         store.dismissQuickOpen()
         DispatchQueue.main.async {
             store.selectNode(node.id)
-            editorStore.open(node.url, preview: true)
+            editorStore.open(node.url, preview: true, focusEditor: true)
         }
     }
 }

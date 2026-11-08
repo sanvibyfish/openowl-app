@@ -226,7 +226,7 @@ struct openOwlApp: App {
             return false
         }
 
-        editorStore.open(url, preview: true)
+        editorStore.open(url, preview: true, focusEditor: true)
         // If this file is inside the loaded tree, highlight it; otherwise
         // leave the tree alone (we don't want cmd+click to retarget the
         // explorer root).

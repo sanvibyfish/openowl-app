@@ -396,6 +396,134 @@ struct EditorStoreTests {
         #expect(fixture.editor.openTabs.first?.isPreview == false)
     }
 
+    // MARK: - Diff tab
+
+    @Test @MainActor func openDiff_replacesFilePreviewAndComesToFront() async throws {
+        let fixture = try EditorFixture()
+        defer { fixture.tearDown() }
+        let a = try fixture.file("a.swift", "a\n")
+        let b = try fixture.file("b.swift", "b\n")
+
+        try await fixture.openAndWait(a, preview: false)
+        try await fixture.openAndWait(b, preview: true)
+        fixture.editor.focusTerminal()
+        fixture.editor.openDiff(.workingTree, url: b)
+
+        #expect(fixture.editor.openTabs.map(\.url) == [a])
+        #expect(fixture.editor.diffTab?.kind == .diff(.workingTree))
+        #expect(fixture.editor.diffTab?.isPreview == true)
+        #expect(fixture.editor.isDiffActive)
+        #expect(fixture.editor.front == .editor)
+        #expect(fixture.editor.tabs.map(\.id) == [.file(a), .diff])
+    }
+
+    @Test @MainActor func openDiff_replacesPreviousDiffAndCoexistsWithTheFileTab() async throws {
+        let fixture = try EditorFixture()
+        defer { fixture.tearDown() }
+        let a = try fixture.file("a.swift", "a\n")
+
+        try await fixture.openAndWait(a, preview: false)
+        fixture.editor.openDiff(.workingTree, url: a)
+        fixture.editor.openDiff(.commit(hash: "abc", path: "a.swift"), url: a)
+
+        #expect(fixture.editor.tabs.map(\.id) == [.file(a), .diff])
+        #expect(fixture.editor.diffTab?.kind == .diff(.commit(hash: "abc", path: "a.swift")))
+
+        // Pin is for file tabs; the diff stays the preview.
+        fixture.editor.pin(a)
+        #expect(fixture.editor.diffTab?.isPreview == true)
+    }
+
+    @Test @MainActor func filePreview_replacesDiffTab() async throws {
+        let fixture = try EditorFixture()
+        defer { fixture.tearDown() }
+        let a = try fixture.file("a.swift", "a\n")
+        let b = try fixture.file("b.swift", "b\n")
+
+        fixture.editor.openDiff(.workingTree, url: a)
+        try await fixture.openAndWait(b, preview: true)
+
+        #expect(fixture.editor.diffTab == nil)
+        #expect(!fixture.editor.isDiffActive)
+        #expect(fixture.editor.openTabs.map(\.url) == [b])
+    }
+
+    /// Open file from the diff card: a pinned open leaves the diff tab open
+    /// behind the file.
+    @Test @MainActor func pinnedOpen_keepsDiffTab() async throws {
+        let fixture = try EditorFixture()
+        defer { fixture.tearDown() }
+        let a = try fixture.file("a.swift", "a\n")
+
+        fixture.editor.openDiff(.workingTree, url: a)
+        try await fixture.openAndWait(a, preview: false)
+
+        #expect(fixture.editor.tabs.map(\.id) == [.file(a), .diff])
+        #expect(!fixture.editor.isDiffActive)
+
+        fixture.editor.selectDiff()
+        #expect(fixture.editor.isDiffActive)
+        fixture.editor.select(a)
+        #expect(!fixture.editor.isDiffActive)
+        #expect(fixture.editor.activeTabURL == a)
+    }
+
+    @Test @MainActor func closeDiff_revealsFileTabOrTerminal() async throws {
+        let fixture = try EditorFixture()
+        defer { fixture.tearDown() }
+        let a = try fixture.file("a.swift", "a\n")
+
+        fixture.editor.openDiff(.workingTree, url: a)
+        fixture.editor.closeActiveTab()  // ⌘W with the diff in front
+        #expect(fixture.editor.diffTab == nil)
+        #expect(fixture.editor.front == .terminal)
+
+        try await fixture.openAndWait(a, preview: false)
+        fixture.editor.openDiff(.workingTree, url: a)
+        fixture.editor.closeDiff()
+        #expect(fixture.editor.front == .editor)
+        #expect(!fixture.editor.isDiffActive)
+        #expect(fixture.editor.activeTabURL == a)
+    }
+
+    @Test @MainActor func diffTab_isNotPersisted() async throws {
+        let fixture = try EditorFixture()
+        defer { fixture.tearDown() }
+        let a = try fixture.file("a.swift", "a\n")
+        let b = try fixture.file("b.swift", "b\n")
+        fixture.editor.attach()
+
+        try await fixture.openAndWait(a, preview: false)
+        fixture.editor.openDiff(.workingTree, url: b)
+        fixture.editor.flushEditorSession(reason: "test")
+
+        let saved = try #require(FileEditorSessionPersistence.load(
+            forProjectKey: fixture.projectKey,
+            defaults: fixture.defaults
+        ))
+        #expect(saved.openFilePaths == [a.standardizedFileURL.path])
+    }
+
+    /// Changes rows and History files are highlighted by the diff tab.
+    @Test func diffTab_highlightMapping() {
+        let url = URL(fileURLWithPath: "/repo/a.swift")
+        let unstaged = GitFileChange(path: "a.swift", indexStatus: ".", workTreeStatus: "M", section: .modified)
+        let staged = GitFileChange(path: "a.swift", indexStatus: "M", workTreeStatus: ".", section: .staged)
+        let workingTree = EditorTab(url: url, kind: .diff(.workingTree), isPreview: true)
+        let commit = EditorTab(url: url, kind: .diff(.commit(hash: "abc", path: "a.swift")), isPreview: true)
+        let file = EditorTab(url: url, isPreview: false)
+
+        #expect(workingTree.showsDiff(of: unstaged, selectedChange: unstaged))
+        #expect(!workingTree.showsDiff(of: staged, selectedChange: unstaged))
+        #expect(!workingTree.showsDiff(of: unstaged, selectedChange: nil))
+        #expect(!commit.showsDiff(of: unstaged, selectedChange: unstaged))
+        #expect(!file.showsDiff(of: unstaged, selectedChange: unstaged))
+
+        #expect(commit.showsDiff(ofCommit: "abc", path: "a.swift"))
+        #expect(!commit.showsDiff(ofCommit: "def", path: "a.swift"))
+        #expect(!workingTree.showsDiff(ofCommit: "abc", path: "a.swift"))
+    }
+
     // MARK: - Closing a dirty tab
 
     @Test @MainActor func closeDirty_saveWritesThenCloses() async throws {

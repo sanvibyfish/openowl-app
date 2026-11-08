@@ -445,7 +445,14 @@ final class GitChangesStore {
         runCommand(operation: { try await $0.push() }, success: { self.infoMessage = "Push completed." })
     }
 
-    func openDiff(forFileURL fileURL: URL, repositoryCandidateURL: URL) {
+    /// Files' Open Changes and the editor's disk-change banner: selects the
+    /// file's change in the repository that contains it, then calls
+    /// `onSelected` with the file's URL so the caller can open the diff tab.
+    func openDiff(
+        forFileURL fileURL: URL,
+        repositoryCandidateURL: URL,
+        onSelected: @escaping @MainActor (URL) -> Void
+    ) {
         let standardized = fileURL.standardizedFileURL
         let candidate = repositoryCandidateURL.standardizedFileURL
         openDiffTask?.cancel()
@@ -463,12 +470,14 @@ final class GitChangesStore {
             guard statusSnapshot != nil else { return }
             if let change = changeForFileURL(standardized) {
                 selectChange(change)
+                onSelected(standardized)
                 return
             }
 
             await refresh()
             if let change = changeForFileURL(standardized) {
                 selectChange(change)
+                onSelected(standardized)
                 return
             }
 
@@ -628,13 +637,19 @@ final class GitChangesStore {
 
         diffRequestRevision &+= 1
         let requestRevision = diffRequestRevision
-        let selectedID = selected.id
         let allChanges = snapshot.staged + snapshot.modified + snapshot.untracked
-        guard let stillExisting = allChanges.first(where: { $0.id == selected.id }) else {
+        guard let stillExisting = Self.followedChange(selected, in: allChanges) else {
             selectedChange = nil
             selectedDiffText = ""
             return
         }
+        // Staging or unstaging moves the file to the other section under a new
+        // ID; the diff tab keeps showing that file instead of going blank.
+        if stillExisting.id != selected.id {
+            selectedChange = stillExisting
+            selectedDiffText = ""
+        }
+        let selectedID = stillExisting.id
 
         let capturedErrorRevision = errorRevision
         do {
@@ -658,6 +673,16 @@ final class GitChangesStore {
             selectedDiffText = ""
             setError(error)
         }
+    }
+
+    /// The change the selection continues as after a status refresh: the same
+    /// change, else the same file in the same section (its status letters
+    /// changed), else the same file in the other section (it was staged or
+    /// unstaged). `nil` once the file has no changes left.
+    static func followedChange(_ selected: GitFileChange, in changes: [GitFileChange]) -> GitFileChange? {
+        changes.first { $0.id == selected.id }
+            ?? changes.first { $0.path == selected.path && $0.section == selected.section }
+            ?? changes.first { $0.path == selected.path }
     }
 
     private func invalidateRepositoryTasks() {

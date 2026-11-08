@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Top row of the main column (REQ-011): the current Space's terminal tabs,
-/// a divider and the open files (EditorStore), "+", then the Files / Changes
+/// a divider and the open files and diff (EditorStore), "+", then the Files / Changes
 /// inspector toggles on the right. One active chip across both groups: the
 /// one whose content is in front of the card. Empty parts
 /// of the row drag the window; while the sidebar is hidden the row leaves
@@ -57,9 +57,10 @@ struct TabStrip: View {
             }
         }
         .animation(AppMotion.tabChip.animation(reduceMotion: reduceMotion), value: workspace.visibleTabs.map(\.id))
-        .animation(AppMotion.tabChip.animation(reduceMotion: reduceMotion), value: editorStore.openTabs.map(\.id))
+        .animation(AppMotion.tabChip.animation(reduceMotion: reduceMotion), value: editorStore.tabs.map(\.id))
         .animation(AppMotion.selection.animation(reduceMotion: reduceMotion), value: workspace.activeTabID)
         .animation(AppMotion.selection.animation(reduceMotion: reduceMotion), value: editorStore.activeTabURL)
+        .animation(AppMotion.selection.animation(reduceMotion: reduceMotion), value: editorStore.isDiffActive)
         .animation(AppMotion.selection.animation(reduceMotion: reduceMotion), value: editorStore.front)
     }
 
@@ -86,23 +87,33 @@ struct TabStrip: View {
         }
     }
 
-    /// A 1×16 divider, then one chip per open file.
+    /// A 1×16 divider, then one chip per open file, then the diff.
     @ViewBuilder
     private var fileChips: some View {
-        if !editorStore.openTabs.isEmpty {
+        let tabs = editorStore.tabs
+        if !tabs.isEmpty {
             Rectangle()
                 .fill(AppPalette.inputBorder)
                 .frame(width: 1, height: 16)
         }
-        ForEach(editorStore.openTabs) { tab in
+        ForEach(tabs) { tab in
+            let isDiff = tab.kind != .file
             FileTabChip(
                 tab: tab,
-                isActive: editorStore.front == .editor && editorStore.activeTabURL == tab.url,
-                isDirty: editorStore.dirtyTabs.contains(tab.url),
+                isActive: editorStore.front == .editor && (isDiff
+                    ? editorStore.isDiffActive
+                    : !editorStore.isDiffActive && editorStore.activeTabURL == tab.url),
+                isDirty: !isDiff && editorStore.dirtyTabs.contains(tab.url),
                 selection: selection,
-                onSelect: { editorStore.select(tab.url) },
-                onPin: { editorStore.pin(tab.url) },
-                onClose: { editorStore.close(tab.url) }
+                onSelect: { isDiff ? editorStore.selectDiff() : editorStore.select(tab.url) },
+                onPin: { if !isDiff { editorStore.pin(tab.url) } },
+                onClose: {
+                    if isDiff {
+                        editorStore.closeDiff()
+                    } else {
+                        editorStore.close(tab.url)
+                    }
+                }
             )
             .transition(AppMotion.transition(
                 .scale(scale: 0.9, anchor: .leading).combined(with: .opacity),
@@ -200,8 +211,9 @@ private enum TabChipSelection {
     static let id = "activeTab"
 }
 
-/// An open file: language tag, name (italic while preview), × — a dot while
-/// the buffer is unsaved, × again on hover. Double-click pins a preview.
+/// An open file or the diff: language tag, name (italic while preview; a diff
+/// is always a preview and adds a "diff" suffix), × — a dot while the buffer
+/// is unsaved, × again on hover. Double-click pins a file preview.
 private struct FileTabChip: View {
     let tab: EditorTab
     let isActive: Bool
@@ -213,6 +225,8 @@ private struct FileTabChip: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
+
+    private var isDiff: Bool { tab.kind != .file }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -229,6 +243,12 @@ private struct FileTabChip: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
 
+            if isDiff {
+                Text("diff")
+                    .font(.system(size: 11))
+                    .foregroundStyle(AppPalette.textFaint)
+            }
+
             closeButton
         }
         .padding(.leading, 10)
@@ -243,13 +263,13 @@ private struct FileTabChip: View {
         .animation(AppMotion.hover.animation(reduceMotion: reduceMotion), value: hovering)
         .help(tab.url.path)
         .contextMenu {
-            if tab.isPreview {
+            if tab.isPreview && !isDiff {
                 Button("Keep Open", action: onPin)
             }
             Button("Close", action: onClose)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(tab.isPreview ? "\(tab.name), preview" : tab.name)
+        .accessibilityLabel(isDiff ? "\(tab.name), diff" : (tab.isPreview ? "\(tab.name), preview" : tab.name))
         .accessibilityValue(isDirty ? "Edited" : "")
         .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { onSelect() }

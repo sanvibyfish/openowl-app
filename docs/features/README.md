@@ -21,7 +21,7 @@
 | 005 | 本地部署服务 | ⏸️ Archived | [archive/FEAT-005-local-deployment.md](../archive/FEAT-005-local-deployment.md) |
 | 006 | 项目管理侧边栏（Space Sidebar） | ✅ Done | [006-project-sidebar.md](006-project-sidebar.md) |
 | 007 | UI 设计系统（REQ-011 Zed 风格 token） | 🟡 In Progress | [007-ui-design-system.md](007-ui-design-system.md) |
-| 008 | 检视面板 + Tab 行 + 终端卡片（原 Right Dock） | 🟡 In Progress | [008-right-dock.md](008-right-dock.md) |
+| 008 | 检视面板 + Tab 行 + 终端卡片（原 Right Dock） | ✅ Done | [008-right-dock.md](008-right-dock.md) |
 | 009 | 文件日志系统 (AppLogger) | ✅ Done | [009-app-logger.md](009-app-logger.md) |
 | 010 | 进程资源异常监控 | 🟡 In Progress | [010-resource-monitor.md](010-resource-monitor.md) |
 | 011 | Ghostty 风格终端 AppleScript 控制 | ✅ Done | [011-terminal-applescript.md](011-terminal-applescript.md) |
@@ -37,7 +37,7 @@
 
 ### Git
 
-- [003-git-changes.md](003-git-changes.md) — 暂存/提交/Diff/分支管理/远程操作/Git Graph
+- [003-git-changes.md](003-git-changes.md) — Changes 检视面板（暂存/提交/远程操作/History）与主卡片 diff tab
 
 ### 文件系统 (File System)
 
@@ -76,6 +76,7 @@
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-08 | 003：REQ-011 T5 diff 搬进主卡片的 diff tab（`DiffCard`，临时 tab、Open file、Stage file / Unstage file、+N / −N），`GitChangesView` 改为 Changes 检视面板（Staged / Unstaged + 可折叠 History），选择按路径跟随文件；004：`EditorTab.Kind.diff`、磁盘变更横幅 Show diff、⌘P / 双击 / 终端 ⌘ 点击后焦点进编辑器；008：`MainCard` 第三层 `DiffCard`、Tab 行 diff chip、`InspectorStore` 删 diff 详情宽度，状态 🟡 → ✅ Done。完整 XCTest 501 tests / 49 suites 通过 |
 | 2026-11-08 | 004：REQ-011 T4 编辑器搬进主卡片——`EditorStore`（原 `FileExplorerView` 的 `@State` 与 tab 操作，session 键与格式不变）+ `EditorCard`；临时 tab（斜体，单击 / ⌘P / 终端 ⌘ 点击打开，双击 / 编辑 / ⌘S 固定，不持久化）、关闭 dirty tab 的 Save / Don't Save / Cancel、磁盘变更横幅（Reload from disk / Keep mine 取代“再按一次 ⌘S 覆盖”）、状态栏 Ln / Col；Files 检视面板只剩文件树。008：Tab 行文件组、`MainCard` 按 `front` 切终端 / 编辑器、`InspectorStore` 删全屏与 Files 编辑器开关。完整 XCTest 500 tests / 49 suites 通过 |
 | 2026-11-08 | 008：REQ-011 T3 Right Dock 改为检视面板（`InspectorStore`，Files / Changes，340pt、280–560），新增 Tab 行（`TabStrip`）与终端卡片（`MainCard`），删除 Right Dock Rail / 头部，状态 ✅ Done → 🟡 In Progress（编辑器 / diff 待 T4 / T5 移入卡片）；002：⌘T 在项目可用、⌘1–9 切 tab、⌃1–9 切 Space、接管横幅移到卡片头部下方。完整 XCTest 497 tests / 48 suites 通过 |
 | 2026-11-08 | 006：REQ-011 T2 `SpaceSidebar` 替代 Project Rail 与会话列表，窗口改隐藏标题栏（红绿灯在侧栏 48pt 顶部行），free terminal 收敛为唯一的 Home；008：同步 free terminal API。完整 XCTest 487 tests / 47 suites 通过 |

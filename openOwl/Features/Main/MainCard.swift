@@ -2,8 +2,9 @@ import SwiftUI
 
 /// Bordered card of the main column (REQ-011). With the terminal in front: a
 /// 36pt header naming the focused pane, the remote-takeover banner under it,
-/// then the content; with a file tab in front: `EditorCard`. Both stay
-/// mounted and `EditorStore.front` flips which one is visible. The border
+/// then the content; with a file tab in front: `EditorCard`; with the diff
+/// tab in front: `DiffCard`. All three stay mounted and `EditorStore.front`
+/// (plus `isDiffActive`) flips which one is visible. The border
 /// turns accent while a terminal pane of the card has keyboard focus, and
 /// teal while the focused pane is driven by a remote client.
 struct MainCard<Content: View>: View {
@@ -26,6 +27,7 @@ struct MainCard<Content: View>: View {
         let focusedPaneID = workspace.activeFocusedPaneID
         let remoteOwner = focusedPaneID.flatMap { ghosttyManager.remoteOwners[$0] }
         let showsEditor = editorStore.front == .editor
+        let showsDiff = showsEditor && editorStore.isDiffActive
         let chrome = showsEditor ? Chrome.idle : chrome(activeTab: activeTab, remoteOwner: remoteOwner)
         let shape = RoundedRectangle(cornerRadius: AppSpacing.cardCornerRadius, style: .continuous)
 
@@ -50,9 +52,14 @@ struct MainCard<Content: View>: View {
             .accessibilityHidden(showsEditor)
 
             EditorCard()
-                .opacity(showsEditor ? 1 : 0)
-                .allowsHitTesting(showsEditor)
-                .accessibilityHidden(!showsEditor)
+                .opacity(showsEditor && !showsDiff ? 1 : 0)
+                .allowsHitTesting(showsEditor && !showsDiff)
+                .accessibilityHidden(!showsEditor || showsDiff)
+
+            DiffCard()
+                .opacity(showsDiff ? 1 : 0)
+                .allowsHitTesting(showsDiff)
+                .accessibilityHidden(!showsDiff)
         }
         .background(AppPalette.card)
         .clipShape(shape)
