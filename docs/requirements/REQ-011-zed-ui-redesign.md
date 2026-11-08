@@ -29,7 +29,17 @@
 | 7 | 远程接管（R1）可先于其他任务在现有界面上线 | 远程需求紧急，且不依赖新布局 |
 | 8 | 项目 namespace 也显示 tab 行并允许 ⌘T | 新布局每个 Space 都有 tab |
 
-待确认（正文 §11）：⌘1–9 语义、Home 是否合并多个 free terminal、Claude 故障提示位置、亮色主题、关闭脏 tab 的提示方式、Markdown 预览引擎、R2 备份桶。
+待确认项（正文 §11）2026-11-08 用户决定“先按建议改，后面再调整”，暂定如下：
+
+| 项 | 暂定 |
+|----|------|
+| ⌘1–9 | 切当前 Space 的 tab；⌃1–9 切 Space |
+| Home | 侧栏只放一个 Home，多个 free terminal 改用 tab |
+| Claude 故障提示 | 状态栏右侧琥珀色 chip，右键 Open status page / Dismiss |
+| 亮色主题 | 保留 Appearance 设置，token 提供亮色对应值（暗色为基准） |
+| 关闭脏 tab | 保存 / 不保存 / 取消 |
+| Markdown 预览（T7） | 暂缓，引擎另定 |
+| R2 备份 | 暂不备份，待指定桶 |
 
 ## 关联
 
