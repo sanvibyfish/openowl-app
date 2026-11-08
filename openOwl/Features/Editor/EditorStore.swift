@@ -24,8 +24,12 @@ struct EditorTab: Identifiable, Equatable {
     var url: URL
     var kind: Kind = .file
     var isPreview: Bool
+    /// A Markdown file tab shows the rendered preview instead of its source
+    /// (REQ-011 T7). Session only; every newly opened tab starts on Source.
+    var showsMarkdownPreview = false
     var id: ID { kind == .file ? .file(url) : .diff }
     var name: String { url.lastPathComponent }
+    var isMarkdown: Bool { kind == .file && MarkdownDocument.isMarkdown(url) }
 
     /// Whether a Changes row is the diff this tab shows. `GitChangesStore`
     /// diffs one selection at a time; a working-tree diff tab displays it.
@@ -409,6 +413,24 @@ final class EditorStore {
         return isImageURL(url)
     }
 
+    /// The active tab is Markdown with its text loaded and editable size
+    /// (large-file mode stays on Source). Decides the card header's
+    /// Source / Preview control.
+    var activeTabSupportsMarkdownPreview: Bool {
+        guard let tab = activeTab, tab.isMarkdown else { return false }
+        return tabStorages[tab.url] != nil && !largeModeTabs.contains(tab.url)
+    }
+
+    /// The active tab is showing its rendered Markdown.
+    var showsMarkdownPreview: Bool {
+        activeTabSupportsMarkdownPreview && activeTab?.showsMarkdownPreview == true
+    }
+
+    /// ⌘⇧V: a Markdown file tab is in front of the card.
+    var canToggleMarkdownPreview: Bool {
+        front == .editor && !isDiffActive && activeTabSupportsMarkdownPreview
+    }
+
     // MARK: - Lifecycle (driven by EditorCard, which is always mounted)
 
     func attach() {
@@ -526,6 +548,13 @@ final class EditorStore {
 
     func enableLargeFileEditing(_ url: URL) {
         largeModeTabs.remove(url)
+    }
+
+    /// ⌘⇧V and the card header's Source / Preview control.
+    func toggleMarkdownPreview() {
+        guard canToggleMarkdownPreview,
+              let index = openTabs.firstIndex(where: { $0.url == activeTabURL }) else { return }
+        openTabs[index].showsMarkdownPreview.toggle()
     }
 
     // MARK: - File System Events

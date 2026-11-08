@@ -24,6 +24,7 @@ struct AppCommand: Identifiable {
         case quickOpen
         case commandPalette
         case toggleSidebar
+        case toggleMarkdownPreview
         case createWorktree
         case remoteAccess
         case settings
@@ -222,6 +223,13 @@ struct AppCommand: Identifiable {
                 defaults.set(!isVisible, forKey: SpaceSidebar.visibleKey)
             }
         ),
+        AppCommand(
+            .toggleMarkdownPreview, "Markdown Preview", palette: "Toggle Markdown Preview", image: "doc.richtext",
+            shortcut: key("v", [.command, .shift]), menu: .view, group: 2,
+            // Disabled elsewhere so ⇧⌘V still reaches the terminal.
+            isEnabled: { $0.canToggleMarkdownPreview },
+            perform: { $0.editor.toggleMarkdownPreview() }
+        ),
 
         // Palette only
         AppCommand(
@@ -281,6 +289,8 @@ struct AppCommandState: Equatable {
     var isPaneMaximized = false
     /// The active project (or a worktree's root) can take a new worktree.
     var canCreateWorktree = false
+    /// A Markdown file tab is in front (⇧⌘V switches Source / Preview).
+    var canToggleMarkdownPreview = false
 }
 
 /// The stores a command acts on.
@@ -306,7 +316,8 @@ struct AppCommandContext {
             editorHasClosableTab: editor.activeTabURL != nil || editor.isDiffActive,
             activeTabPaneCount: activeTab?.splitTree.leafCount ?? 0,
             isPaneMaximized: workspace.maximizedPaneID != nil,
-            canCreateWorktree: root.map { $0.branchPrefix != nil && !projects.isCreatingWorktree(rootID: $0.id) } ?? false
+            canCreateWorktree: root.map { $0.branchPrefix != nil && !projects.isCreatingWorktree(rootID: $0.id) } ?? false,
+            canToggleMarkdownPreview: editor.canToggleMarkdownPreview
         )
     }
 

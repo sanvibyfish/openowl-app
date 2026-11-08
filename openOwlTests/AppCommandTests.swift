@@ -41,8 +41,9 @@ struct AppCommandTests {
         let menu = AppCommand.all.filter { $0.menu == .view }
         #expect(menu.map(\.title) == [
             "Terminal", "Files", "Changes", "Quick Open", "Command Palette…", "Toggle Sidebar",
+            "Markdown Preview",
         ])
-        #expect(menu.map { $0.shortcut?.display } == [nil, "⇧⌘E", "⇧⌘G", "⌘P", "⇧⌘P", "⌃⌘S"])
+        #expect(menu.map { $0.shortcut?.display } == [nil, "⇧⌘E", "⇧⌘G", "⌘P", "⇧⌘P", "⌃⌘S", "⇧⌘V"])
     }
 
     @Test func menuShortcuts_areUnique() {
@@ -106,6 +107,12 @@ struct AppCommandTests {
         }
         state.terminalFocused = false
         #expect(!enabled(.focusDown, state))
+    }
+
+    @Test func markdownPreview_needsAMarkdownTabInFront() {
+        #expect(!enabled(.toggleMarkdownPreview, terminalFocused))
+        #expect(!enabled(.toggleMarkdownPreview, AppCommandState(front: .editor)))
+        #expect(enabled(.toggleMarkdownPreview, AppCommandState(front: .editor, canToggleMarkdownPreview: true)))
     }
 
     @Test func createWorktree_followsState() {

@@ -4,8 +4,8 @@ import CodeEditLanguages
 
 /// Bottom status bar — quiet Zed-style strip (REQ-011): location · branch,
 /// remote count and openOwl's CPU / memory left; Claude incident, the
-/// editor caret (file tab in front) and the command hint right. 30pt, 12pt
-/// muted text, no top divider.
+/// editor caret (file tab in front; word count for a Markdown preview) and
+/// the command hint right. 30pt, 12pt muted text, no top divider.
 struct StatusBarView: View {
     @Environment(GitChangesStore.self) private var gitStore
     @Environment(ProjectStore.self) private var projectStore
@@ -51,11 +51,15 @@ struct StatusBarView: View {
             if editorStore.front == .editor, !editorStore.isDiffActive,
                let url = editorStore.activeTabURL,
                let storage = editorStore.tabStorages[url] {
-                StatusBarEditorPosition(
-                    url: url,
-                    storage: storage,
-                    cursor: editorStore.editorState.cursorPositions?.first
-                )
+                if editorStore.showsMarkdownPreview {
+                    StatusBarMarkdownWords(storage: storage)
+                } else {
+                    StatusBarEditorPosition(
+                        url: url,
+                        storage: storage,
+                        cursor: editorStore.editorState.cursorPositions?.first
+                    )
+                }
             }
 
             Button {
@@ -272,6 +276,21 @@ private struct StatusBarEditorPosition: View {
         let text = storage.string as NSString
         let head = NSRange(location: 0, length: min(text.length, 64 * 1024))
         return text.range(of: "\r\n", range: head).location == NSNotFound ? "LF" : "CRLF"
+    }
+}
+
+/// "Markdown · 1,204 words" in place of Ln / Col while a Markdown tab shows
+/// its preview. Counts the source; the preview is not typed into, and a
+/// reload swaps the storage, which redraws this.
+private struct StatusBarMarkdownWords: View {
+    let storage: NSTextStorage
+
+    var body: some View {
+        let count = MarkdownDocument.wordCount(storage.string)
+        Text("Markdown · \(count.formatted()) \(count == 1 ? "word" : "words")")
+            .font(AppFonts.statusBar.monospacedDigit())
+            .foregroundStyle(AppPalette.textMuted)
+            .lineLimit(1)
     }
 }
 

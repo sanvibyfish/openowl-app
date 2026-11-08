@@ -192,6 +192,8 @@ enum AppMotion {
     case paletteIn
     case paletteOut
     case chevron
+    /// Markdown Source / Preview cross-fade.
+    case viewMode
 
     var duration: TimeInterval {
         switch self {
@@ -204,12 +206,13 @@ enum AppMotion {
         case .paletteIn: 0.14
         case .paletteOut: 0.10
         case .chevron: 0.16
+        case .viewMode: 0.14
         }
     }
 
     var animation: Animation {
         switch self {
-        case .hover, .focus, .chevron, .paletteIn, .paletteOut:
+        case .hover, .focus, .chevron, .paletteIn, .paletteOut, .viewMode:
             .easeOut(duration: duration)
         case .inspector:
             .spring(response: 0.28, dampingFraction: 0.9)

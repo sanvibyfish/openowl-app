@@ -173,6 +173,7 @@ struct EditorCard: View {
     @Environment(FileExplorerStore.self) private var files
     @Environment(ProjectStore.self) private var projectStore
     @Environment(GitChangesStore.self) private var gitStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // Dirty tracking coordinator (shared across tab switches)
     @State private var editTracker = EditTracker()
@@ -225,6 +226,13 @@ struct EditorCard: View {
                 editorStore.editorFocusDidLand()
             }
         }
+        // The SourceEditor stays mounted under the preview; it must not keep
+        // the keyboard, or typing would edit text nobody can see.
+        .onChange(of: editorStore.showsMarkdownPreview) { _, showsPreview in
+            guard showsPreview, let textView = editTracker.controller?.textView,
+                  textView.window?.firstResponder === textView else { return }
+            textView.window?.makeFirstResponder(nil)
+        }
         // ⌘S only while the editor is in front; ⌘W goes through the Terminal
         // menu's Close Tab, which routes to the editor in the same case.
         .background {
@@ -244,6 +252,8 @@ struct EditorCard: View {
             && editorStore.activeTabURL == url
             && !editorStore.isEditorLoading
             && editorStore.tabStorages[url] != nil
+            // Lands once the tab is back on Source.
+            && !editorStore.showsMarkdownPreview
     }
 
     /// The banner's Show diff. Nothing diffs the unsaved buffer against the
@@ -286,6 +296,14 @@ struct EditorCard: View {
             }
 
             Spacer(minLength: 8)
+
+            if editorStore.activeTabSupportsMarkdownPreview {
+                MarkdownModeControl(showsPreview: tab.showsMarkdownPreview) {
+                    editorStore.toggleMarkdownPreview()
+                }
+                KeyHint(keys: AppCommand.command(.toggleMarkdownPreview).shortcut!.display, label: nil)
+                    .padding(.trailing, 4)
+            }
 
             KeyHint(keys: "⌘S", label: "save")
         }
@@ -337,33 +355,44 @@ struct EditorCard: View {
                     if isLargeMode {
                         largeFileBanner(for: url)
                     }
-                    // Stays mounted while the terminal is in front (opacity 0).
-                    // Unmounting there would rebuild the editor on every switch
-                    // back, and rebuilding clears undo — see the .id note.
-                    SourceEditor(
-                        storage,
-                        language: isLargeMode ? CodeLanguage.default : CodeLanguage.detectLanguageFrom(url: url),
-                        configuration: isLargeMode ? readOnlyEditorConfiguration : editorConfiguration,
-                        state: $editorStore.editorState,
-                        coordinators: [editTracker]
-                    )
-                    // Identity tracks the storage object, not the file on disk.
-                    // A reload swaps in a new NSTextStorage and must rebuild the
-                    // editor around it; a save leaves the object alone and must
-                    // not — `write(atomically:)` replaces the inode, so keying
-                    // this on the disk signature rebuilt the editor on every ⌘S
-                    // and `setTextStorage` cleared the undo stack each time.
-                    .id(ObjectIdentifier(storage))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
-                    // Sole re-wrap trigger: AppKit reports real bounds after it
-                    // finishes layout, which covers inspector / sidebar resize
-                    // and tab switch without racing SwiftUI's timing.
-                    .background(
-                        EditorBoundsObserver { _ in
-                            editTracker.relayout()
+                    let showsPreview = editorStore.showsMarkdownPreview
+                    ZStack {
+                        // Stays mounted while the terminal is in front (opacity 0)
+                        // and under the Markdown preview. Unmounting there would
+                        // rebuild the editor on every switch back, and rebuilding
+                        // clears undo — see the .id note.
+                        SourceEditor(
+                            storage,
+                            language: isLargeMode ? CodeLanguage.default : CodeLanguage.detectLanguageFrom(url: url),
+                            configuration: isLargeMode ? readOnlyEditorConfiguration : editorConfiguration,
+                            state: $editorStore.editorState,
+                            coordinators: [editTracker]
+                        )
+                        // Identity tracks the storage object, not the file on disk.
+                        // A reload swaps in a new NSTextStorage and must rebuild the
+                        // editor around it; a save leaves the object alone and must
+                        // not — `write(atomically:)` replaces the inode, so keying
+                        // this on the disk signature rebuilt the editor on every ⌘S
+                        // and `setTextStorage` cleared the undo stack each time.
+                        .id(ObjectIdentifier(storage))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipped()
+                        // Sole re-wrap trigger: AppKit reports real bounds after it
+                        // finishes layout, which covers inspector / sidebar resize
+                        // and tab switch without racing SwiftUI's timing.
+                        .background(
+                            EditorBoundsObserver { _ in
+                                editTracker.relayout()
+                            }
+                        )
+                        .allowsHitTesting(!showsPreview)
+                        .accessibilityHidden(showsPreview)
+
+                        if showsPreview {
+                            MarkdownPreview(storage: storage)
+                                .transition(.opacity.animation(AppMotion.viewMode.animation(reduceMotion: reduceMotion)))
                         }
-                    )
+                    }
                 }
             }
         } else {
@@ -428,6 +457,46 @@ struct EditorCard: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.orange.opacity(0.25)).frame(height: 1)
         }
+    }
+}
+
+// MARK: - Source / Preview
+
+/// Segmented "Source | Preview" in a Markdown tab's header: 24pt segments,
+/// radius 5, inside a radius-7 group; the selected one on `selected`.
+private struct MarkdownModeControl: View {
+    let showsPreview: Bool
+    let onToggle: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            segment("Source", isSelected: !showsPreview)
+            segment("Preview", isSelected: showsPreview)
+        }
+        .padding(2)
+        .overlay(
+            RoundedRectangle(cornerRadius: AppSpacing.cornerRadius, style: .continuous)
+                .strokeBorder(AppPalette.chipBorder, lineWidth: 1)
+        )
+    }
+
+    private func segment(_ title: String, isSelected: Bool) -> some View {
+        Button {
+            if !isSelected { onToggle() }
+        } label: {
+            Text(title)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(isSelected ? AppPalette.textPrimary : AppPalette.textMuted)
+                .padding(.horizontal, 10)
+                .frame(height: 24)
+                .background(
+                    RoundedRectangle(cornerRadius: AppSpacing.cornerRadiusSmall, style: .continuous)
+                        .fill(isSelected ? AppPalette.selected : Color.clear)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

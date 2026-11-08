@@ -58,6 +58,7 @@
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-08 | REQ-011 T7 完成（Markdown Source / Preview 切换），§11 预览引擎定为系统 `AttributedString(markdown:)`；功能文档 FEAT-004 §3.9 |
 | 2026-11-08 | REQ-011 T6 完成（`AppCommand` 命令注册表 + ⌘⇧P 命令面板），功能文档 FEAT-013 |
 | 2026-11-08 | REQ-011 T5 完成（diff 进主卡片、Changes 检视面板）；REQ-002 同步：分区改名 Staged / Unstaged、diff tab、Open file / Stage file、commit 文件点击打开 diff tab |
 | 2026-11-08 | 新增 REQ-011 Zed 风格界面重构（正文为 Artifact）；补登漏掉的 REQ-010 远程会话接管 |

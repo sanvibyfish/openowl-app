@@ -35,6 +35,7 @@ REQ-011 T6。一份命令注册表 `AppCommand.all` 同时生成菜单栏的 Ter
 | Quick Open（面板：Quick Open File） | View | ⌘P | 总是 |
 | Command Palette… | View | ⇧⌘P | 总是（面板里不列它自己） |
 | Toggle Sidebar | View | ⌃⌘S | 总是 |
+| Markdown Preview（面板：Toggle Markdown Preview） | View | ⇧⌘V | Markdown 文件 tab 在前（不是 diff），文本已读入，不是大文件模式；见 [FEAT-004](004-file-explorer.md) §3.9 |
 | Create Worktree | 仅面板 | — | 活动 Space 是项目或其 worktree，根项目已有分支前缀且没有正在创建的 worktree；建在根项目上 |
 | Remote Access Settings | 仅面板 | — | 总是；打开 Settings 并停在 Remote access 页 |
 | Settings | 仅面板 | ⌘,（Settings 窗口自带） | 总是 |
@@ -47,7 +48,7 @@ REQ-011 T6。一份命令注册表 `AppCommand.all` 同时生成菜单栏的 Ter
 
 - `AppCommand`：`id`、`title`（菜单）、`paletteTitle`、`systemImage`（面板行图标）、`shortcut`、`menu`（`.terminal` / `.view` / nil = 仅面板）、`group`（同一菜单里不同 group 之间插分隔线）、`isEnabled(AppCommandState)`、`perform(AppCommandContext)`。`AppCommand.all` 的顺序就是菜单顺序。
 - `AppCommand.Shortcut`：`key`（NSMenuItem key equivalent）+ `modifiers`；`display` 按菜单顺序 ⌃⌥⇧⌘ 生成（状态栏提示也读它）；`matches(characters:flags:)` 忽略 caps lock / numeric pad 位。
-- `AppCommandState`：可用条件依赖的全部值（`front`、`terminalFocused`、`hasSpace`、`editorHasClosableTab`、`activeTabPaneCount`、`isPaneMaximized`、`canCreateWorktree`），规则因此是纯函数。
+- `AppCommandState`：可用条件依赖的全部值（`front`、`terminalFocused`、`hasSpace`、`editorHasClosableTab`、`activeTabPaneCount`、`isPaneMaximized`、`canCreateWorktree`、`canToggleMarkdownPreview`），规则因此是纯函数。
 - `AppCommandContext`：命令作用的 store（workspace、editor、inspector、projects、palette）和 SwiftUI 的 `OpenSettingsAction`。`state(terminalHasKeyboard:)` 从 store 读出状态；`closeCurrentTerminal()` 是 Close Tab 与 ⌘W 键盘路径共用的关闭逻辑。
 
 ### 3.2 菜单 `App/AppDelegate.swift`
@@ -79,4 +80,5 @@ REQ-011 T6。一份命令注册表 `AppCommand.all` 同时生成菜单栏的 Ter
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-08 | REQ-011 T7：新增 Markdown Preview（View 菜单，⇧⌘V，面板 “Toggle Markdown Preview”），`AppCommandState.canToggleMarkdownPreview` |
 | 2026-11-08 | 创建：REQ-011 T6 `AppCommand` 注册表生成 Terminal / View 菜单与 `validateMenuItem`；⌘⇧P 命令面板（Spaces / Commands、模糊匹配、`>` / `#` 前缀、焦点归还、140 / 100ms 动效）；状态栏提示可点击。新增 `AppCommandTests`、`CommandPaletteTests` |

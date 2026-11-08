@@ -82,6 +82,7 @@
 | `sidebar` | 240ms | spring |
 | `paletteIn` / `paletteOut` | 140 / 100ms | ease-out |
 | `chevron`（文件夹展开） | 160ms | ease-out |
+| `viewMode`（Markdown Source / Preview 切换） | 140ms | ease-out |
 
 开启“减弱动态效果”时：`animation(reduceMotion: true)` 返回同时长的 ease-in-out，`AppMotion.transition(_:reduceMotion: true)` 返回 `.opacity`，即全部退化为淡入淡出。
 
@@ -312,5 +313,6 @@ VStack(spacing: 12) {
 | 2026-07-31 | `RailChrome.hairline` / `RailChrome.background` 并入 `AppPalette.border` / `AppPalette.elevated`——两者取值相同，保留两个 token 会在调色时漂移；`RailChrome` 只保留尺寸常量 |
 | 2026-08-01 | 抽出 `SelectableRowChrome` + `panelToolHeader` 共享修饰器；Right Dock Files/Git 列表选中态与工具栏 chrome 对齐 `ProjectSessionList` |
 | 2026-08-01 | SSOT 闭环：`SelectableRowMetrics` + AppKit `AccentBarTableRowView`（文件树 outline 去掉系统蓝选中）；`ProjectSessionList` / rail popover 迁到同一 `selectableRowChrome` |
+| 2026-11-08 | REQ-011 T7：新增 `AppMotion.viewMode`（140ms，Markdown Source / Preview 淡入淡出） |
 | 2026-11-08 | REQ-011 T6：新增 `paletteSelected`（命令面板选中行）；状态栏 `⇧⌘P Commands` 改为按钮，快捷键文字读 `AppCommand` 注册表 |
 | 2026-11-08 | REQ-011 T1：`AppPalette` 从系统语义色换成设计稿 token（动态亮/暗色），新增 `AppMotion` 与侧栏 / 检视面板 / 卡片 / tab 行尺寸；分区标题改句首大写 12/500；状态栏改版。旧提案 §1–§3 标为已取代，状态改 🟡 In Progress |

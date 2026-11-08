@@ -524,6 +524,46 @@ struct EditorStoreTests {
         #expect(!workingTree.showsDiff(ofCommit: "abc", path: "a.swift"))
     }
 
+    // MARK: - Markdown preview
+
+    @Test @MainActor func markdownPreview_isPerTabAndOnlyForAMarkdownTabInFront() async throws {
+        let fixture = try EditorFixture()
+        defer { fixture.tearDown() }
+        let readme = try fixture.file("README.md", "# Hi\n")
+        let code = try fixture.file("a.swift", "a\n")
+
+        try await fixture.openAndWait(readme, preview: false)
+        #expect(fixture.editor.canToggleMarkdownPreview)
+        #expect(!fixture.editor.showsMarkdownPreview)  // opens on Source
+
+        fixture.editor.toggleMarkdownPreview()
+        #expect(fixture.editor.showsMarkdownPreview)
+
+        // Terminal in front: ⇧⌘V is not the editor's.
+        fixture.editor.focusTerminal()
+        #expect(!fixture.editor.canToggleMarkdownPreview)
+        fixture.editor.toggleMarkdownPreview()
+        fixture.editor.select(readme)
+        #expect(fixture.editor.showsMarkdownPreview)
+
+        // Not Markdown: no toggle, and the README keeps its mode.
+        try await fixture.openAndWait(code, preview: false)
+        #expect(!fixture.editor.canToggleMarkdownPreview)
+        #expect(!fixture.editor.showsMarkdownPreview)
+        fixture.editor.select(readme)
+        #expect(fixture.editor.showsMarkdownPreview)
+
+        // The diff tab in front of the README.
+        fixture.editor.openDiff(.workingTree, url: readme)
+        #expect(!fixture.editor.canToggleMarkdownPreview)
+
+        // Reopened, a tab starts on Source again.
+        fixture.editor.closeDiff()
+        fixture.editor.close(readme)
+        try await fixture.openAndWait(readme, preview: true)
+        #expect(!fixture.editor.showsMarkdownPreview)
+    }
+
     // MARK: - Closing a dirty tab
 
     @Test @MainActor func closeDirty_saveWritesThenCloses() async throws {

@@ -38,13 +38,13 @@
 | Claude 故障提示 | 状态栏右侧琥珀色 chip，右键 Open status page / Dismiss |
 | 亮色主题 | 保留 Appearance 设置，token 提供亮色对应值（暗色为基准） |
 | 关闭脏 tab | 保存 / 不保存 / 取消 |
-| Markdown 预览（T7） | 暂缓，引擎另定 |
+| Markdown 预览（T7） | 已定：系统 `AttributedString(markdown:)`（`.full`）解析，按 `presentationIntent` 建块后用 SwiftUI 原生视图渲染；不加依赖、不用 WKWebView |
 | R2 备份 | 暂不备份，待指定桶 |
 
 ## 关联
 
 - 代码：`App/ContentView.swift`、`Features/Sidebar/*`、`Features/Terminal/TerminalWorkspaceView.swift`、`Features/FileExplorer/FileExplorerView.swift`、`Features/Git/GitChangesView.swift`、`App/RightDockStore.swift`、`Ghostty/GhosttyTerminal.swift`、`Remote/RemoteControlServer.swift`、`Shared/Constants.swift`
-- 文档：命令面板见 [FEAT-013](../features/013-command-palette.md)；替代 [FEAT-006](../features/006-project-sidebar.md)、[FEAT-007](../features/007-ui-design-system.md)、[FEAT-008](../features/008-right-dock.md) 的界面部分；远程接管见 [REQ-010](REQ-010-remote-session.md)、[FEAT-002 远程会话](../features/002-remote-sessions.md)
+- 文档：命令面板见 [FEAT-013](../features/013-command-palette.md)；Markdown 预览见 [FEAT-004](../features/004-file-explorer.md) §3.9；替代 [FEAT-006](../features/006-project-sidebar.md)、[FEAT-007](../features/007-ui-design-system.md)、[FEAT-008](../features/008-right-dock.md) 的界面部分；远程接管见 [REQ-010](REQ-010-remote-session.md)、[FEAT-002 远程会话](../features/002-remote-sessions.md)
 
 ## 更新记录
 
@@ -57,3 +57,4 @@
 | 2026-11-08 | T4 完成：`EditorStore`（编辑器状态与 tab 操作从 `FileExplorerView` 原样迁出，`openowl.fileExplorer.editorSessions.v1` 键与格式不变，context approver 与 ⌘Q 未保存名称随之迁移）+ `EditorCard`（面包屑头部、Edited、⌘S 提示、错误横幅、磁盘变更横幅）；主卡片按 `front` 切终端 / 编辑器，两者常驻；Tab 行文件 chip（语言标记、临时 tab 斜体、未保存圆点、双击固定）；关闭脏 tab 弹 Save / Don't Save / Cancel；Keep mine 授权下一次 ⌘S 覆盖（取代“第二次 ⌘S 覆盖”），磁盘再变则授权作废；⌘S / ⌘W 在文件 tab 在前时作用于编辑器，⌘T / ⌘1–9 切回终端；状态栏 `Ln X, Col Y · 语言 · UTF-8 · LF`；Files 面板只剩文件树 + 头部，删 editor-only 模式、`isFullscreen`、`filesShowsEditor` / `filesShowsTree`（启动时清除旧键）。Show diff 按钮待 T5。见 [FEAT-004](../features/004-file-explorer.md) §3.8、[FEAT-008](../features/008-right-dock.md) |
 | 2026-11-08 | T5 完成：`DiffCard`（从 `GitChangesView` 原样迁出 diff 面板、commit 分段、图片 diff、`splitDiffByFile`；头部文件名 / 目录 · 分区 / +N −N / Open file / Stage file；只有 unified，原代码没有 side-by-side，所以不放 Unified / Split 开关）；`EditorTab.Kind.diff(DiffTarget)`，`EditorStore.openDiff` 以临时 tab 打开（diff 永远是临时 tab、不可固定、最多一个、不持久化）；`GitChangesView` 改为 Changes 检视面板（头部分支 · ↑N、Pull / Push / 刷新，提交框 `Commit N files`，Staged / Unstaged + 可折叠 History），点改动或 commit 文件打开 diff tab 并高亮，点 commit 关闭 diff tab（store 的唯一选择归 commit）；暂存后 diff 跟随文件；删 HSplitView 与 diff 开关、`gitShowsDiff` / `minWidthWithDetail` / `showsDetailForActiveTab`，启动时清除 `openowl.rightDock.git.showsDiff`；Files Open Changes 与磁盘变更横幅 Show diff 打开 diff tab（横幅打开的是 git diff，缓冲区对磁盘的 diff 没有来源）；⌘P / 树双击 / 终端 ⌘ 点击后焦点进编辑器。见 [FEAT-003](../features/003-git-changes.md) §3.6、[FEAT-008](../features/008-right-dock.md) |
 | 2026-11-08 | T6 完成：`App/AppCommand.swift` 命令注册表（标题、快捷键、可用条件、执行动作），Terminal / View 菜单与 `validateMenuItem` 改为由它生成，原菜单项与快捷键不变，View 菜单新增 Command Palette…（⇧⌘P）；仅面板命令 Create Worktree（活动项目或其 worktree 的根项目）、Remote Access Settings、Settings。⌘⇧P 命令面板（`CommandPaletteStore` + `CommandPalettePanel`，照 `QuickOpenPanel` / `QuickOpenField` 写）：Spaces / Commands 两组、Quick Open 同款模糊匹配、有输入时得分最高的组在前、`>` 只搜命令、`#` 只搜 Spaces、140ms 出现 / 100ms 淡出（减弱动态效果时只淡入淡出）、关闭后焦点回到终端或编辑器；Esc 先关命令面板再关 Quick Open；状态栏提示可点击。没有实现“在新 pane 中执行”，底栏不放 ⌘↵ 提示。快捷键文字按 macOS 菜单顺序显示（⇧⌘P）。见 [FEAT-013](../features/013-command-palette.md) |
+| 2026-11-08 | T7 完成：§11 Markdown 预览引擎定为系统 `AttributedString(markdown:)`。Markdown 文件 tab 头部 Source / Preview 分段控件 + ⇧⌘V（View › Markdown Preview、命令面板），模式按 tab 记、只在本次运行内有效、新 tab 从 Source 开始；`MarkdownPreview.swift` 把解析结果建成块（标题、段落、列表、代码块、引用、分隔线、GFM 表格、HTML 块按源码、图片只显示 alt）再用 SwiftUI 渲染（720 宽阅读排版，140ms 淡入淡出）；源码编辑器常驻在预览下面，撤销与光标保留；reload / 编辑后 150ms 去抖重渲染并保留滚动位置；链接走终端同一套 `GhosttyOpenURLPolicy`；状态栏 `Markdown · N words`。不渲染：任务列表复选框、行内 HTML、脚注、公式、代码高亮、行内代码边框。见 [FEAT-004](../features/004-file-explorer.md) §3.9 |
