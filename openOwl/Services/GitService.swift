@@ -819,8 +819,8 @@ final class GitService {
     static func hasUncommittedChanges(at path: URL) async throws -> Bool {
         // Runs through runGit so it inherits the drain, the signal retry and a
         // timeout — a bare `git status` here reopened the very SIGBUS window
-        // those were added to close. But not through status(): ProjectRail
-        // calls this once per worktree, and status() adds
+        // those were added to close. But not through status(): worktree
+        // archive calls this once per worktree, and status() adds
         // `--untracked-files=all` (which expands every untracked directory
         // into individual files) plus a full parse, to answer one Bool.
         let service = GitService(workingDirectory: path)

@@ -1,16 +1,14 @@
 import SwiftUI
 
-/// Shared chrome tokens for the left ProjectRail and right RightDockRail —
-/// keeps both edges of the window visually paired (Muxy-style quiet rails).
+/// Chrome tokens for the right RightDockRail (Muxy-style quiet rail).
 enum RailChrome {
-    static let leftWidth: CGFloat = 48
     static let rightWidth: CGFloat = 40
     static let iconRowHeight: CGFloat = 40
     static let accentBarWidth: CGFloat = SelectableRowMetrics.accentBarWidth
     static let iconCornerRadius: CGFloat = 8
 }
 
-/// Vertical icon strip button used by both left and right rails.
+/// Vertical icon strip button used by the right rail.
 struct RailStripButton<Label: View>: View {
     let width: CGFloat
     let isSelected: Bool

@@ -52,3 +52,4 @@
 |------|------|
 | 2026-11-08 | 初稿 |
 | 2026-11-08 | T1 完成：`AppPalette` 换成设计稿 token（亮色为推导值）、`AppMotion`、布局尺寸常量；状态栏改版（Remote、CPU / 内存、Claude 故障 chip、⌘⇧P 提示）。隐藏标题栏未做，随 T2 侧栏一起改 |
+| 2026-11-08 | T2 完成：`SpaceSidebar` 替代 `ProjectRail` + `ProjectSessionList`（Home / 项目 / 缩进 worktree、右键菜单、远程手机图标、Settings / Remote access 底部行、220–360 可拖、⌃⌘S 收起）；窗口 `.hiddenTitleBar`，红绿灯垂直居中于 48pt 顶部行，主列顶部行暂时只做拖动窗口与“展开侧栏”（T3 放 tab 行）；free terminal 只剩一个 Home。设置窗口记住当前页（`openowl.settings.section`），“Remote access” 行借此直接打开该页。见 [FEAT-006](../features/006-project-sidebar.md) |

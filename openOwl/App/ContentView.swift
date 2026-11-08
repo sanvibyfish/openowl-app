@@ -8,60 +8,69 @@ struct ContentView: View {
     @Environment(RightDockStore.self) var rightDockStore
     @Environment(TerminalWorkspaceStore.self) var workspaceStore
 
-    /// Worktree + pane session list next to the icon rail (default on).
-    @AppStorage("openowl.ui.sessionListVisible") private var isSessionListVisible = true
+    @AppStorage(SpaceSidebar.visibleKey) private var isSidebarVisible = true
+    @AppStorage(SpaceSidebar.widthKey) private var sidebarWidth = Double(AppSpacing.sidebarWidth)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geo in
-            let leftChrome = ProjectRail.width
-                + (isSessionListVisible ? ProjectSessionList.width : 0)
+            let leftChrome = isSidebarVisible ? SpaceSidebar.clampedWidth(sidebarWidth) : 0
             let hostWidth = max(0, geo.size.width - leftChrome)
 
             HStack(spacing: 0) {
-                // Left: monogram rail + optional session list (worktrees / panes)
-                ProjectRail(isSessionListVisible: $isSessionListVisible)
-
-                if isSessionListVisible {
-                    ProjectSessionList()
-                        .transition(.move(edge: .leading).combined(with: .opacity))
+                if isSidebarVisible {
+                    SpaceSidebar(
+                        width: $sidebarWidth,
+                        onQuickOpen: { fileExplorerStore.presentQuickOpen(projectURL: quickOpenSearchRoot) },
+                        onHide: { isSidebarVisible = false }
+                    )
+                    .transition(AppMotion.transition(.move(edge: .leading), reduceMotion: reduceMotion))
                 }
 
-                // Center + right dock
-                HStack(spacing: 0) {
-                    terminalContent
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .frame(width: rightDockStore.isFullscreen ? 0 : nil)
-                        .clipped()
+                VStack(spacing: 0) {
+                    mainTopBar
 
-                    softVerticalDivider
-                        .frame(width: rightDockStore.isExpanded ? 1 : 0)
-                        .opacity(rightDockStore.isExpanded ? 1 : 0)
+                    // Center + right dock
+                    HStack(spacing: 0) {
+                        terminalContent
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .frame(width: rightDockStore.isFullscreen ? 0 : nil)
+                            .clipped()
 
-                    RightDockView(hostWidth: hostWidth)
-                        .frame(
-                            width: rightDockStore.isExpanded
-                                ? rightDockStore.effectiveWidth(hostWidth: hostWidth)
-                                : 0
-                        )
-                        .frame(maxHeight: .infinity)
-                        .opacity(rightDockStore.isExpanded ? 1 : 0)
-                        .disabled(!rightDockStore.isExpanded)
-                        .allowsHitTesting(rightDockStore.isExpanded)
-                        .accessibilityHidden(!rightDockStore.isExpanded)
-                        .clipped()
+                        softVerticalDivider
+                            .frame(width: rightDockStore.isExpanded ? 1 : 0)
+                            .opacity(rightDockStore.isExpanded ? 1 : 0)
 
-                    if !rightDockStore.isExpanded {
-                        RightDockRail()
+                        RightDockView(hostWidth: hostWidth)
+                            .frame(
+                                width: rightDockStore.isExpanded
+                                    ? rightDockStore.effectiveWidth(hostWidth: hostWidth)
+                                    : 0
+                            )
+                            .frame(maxHeight: .infinity)
+                            .opacity(rightDockStore.isExpanded ? 1 : 0)
+                            .disabled(!rightDockStore.isExpanded)
+                            .allowsHitTesting(rightDockStore.isExpanded)
+                            .accessibilityHidden(!rightDockStore.isExpanded)
+                            .clipped()
+
+                        if !rightDockStore.isExpanded {
+                            RightDockRail()
+                        }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .animation(.easeOut(duration: 0.15), value: isSessionListVisible)
+            .animation(AppMotion.sidebar.animation(reduceMotion: reduceMotion), value: isSidebarVisible)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 StatusBarView()
             }
             .background(AppPalette.base)
         }
+        // Hidden title bar: the sidebar header / top bar run under the
+        // traffic lights.
+        .ignoresSafeArea(.container, edges: .top)
+        .background(TrafficLightsPositioner())
         .navigationTitle("")
         .background {
             Button("") { fileExplorerStore.presentQuickOpen(projectURL: quickOpenSearchRoot) }
@@ -122,6 +131,27 @@ struct ContentView: View {
             return workspaceStore.activePaneWorkingDirectory
         case .none:
             return nil
+        }
+    }
+
+    /// Top row of the main column: drags the window, and while the sidebar is
+    /// hidden leaves room for the traffic lights and offers "show sidebar".
+    private var mainTopBar: some View {
+        HStack(spacing: 0) {
+            if !isSidebarVisible {
+                SidebarIconButton(systemImage: "sidebar.left", help: "Show Sidebar (⌃⌘S)") {
+                    isSidebarVisible = true
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, isSidebarVisible ? 10 : WindowChrome.trafficLightsInset)
+        .frame(height: WindowChrome.topRowHeight)
+        .background {
+            ZStack {
+                AppPalette.windowBase
+                WindowDragArea()
+            }
         }
     }
 

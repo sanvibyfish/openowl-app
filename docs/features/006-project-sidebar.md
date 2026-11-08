@@ -1,25 +1,28 @@
-# FEAT-006: 项目管理侧边栏（Project Rail）
+# FEAT-006: 项目管理侧边栏（Space Sidebar）
 
-> 状态：✅ Done | 创建日期：2026-01-10 | 完成日期：2026-03-14 | 布局改版：2026-07-28
+> 状态：✅ Done | 创建日期：2026-01-10 | 完成日期：2026-03-14 | 布局改版：2026-07-28、2026-11-08（REQ-011 T2）
 
 ---
 
 ## 1. 功能概述
 
-项目导航 + free terminal 入口。**2026-07-28 起 UI 改为 Muxy 风格窄 icon rail**（`ProjectRail`，宽 48pt），不再使用宽 `NavigationSplitView` 项目树。
+项目导航 + free terminal（Home）入口。**2026-11-08 起（[REQ-011](../requirements/REQ-011-zed-ui-redesign.md) T2）UI 改为 Zed 风格宽侧栏 `SpaceSidebar`**（默认 260pt，可拖 220–360pt，可收起），替代 48pt 的 `ProjectRail` 与 210pt 的 `ProjectSessionList`。窗口改为隐藏标题栏，红绿灯落在侧栏顶部 48pt 行内。
 
-能力不变：添加/移除项目、切换活跃项目、Git Worktree 管理、分支前缀自动检测、持久化 `~/.openowl/openowl.json`、Claude incident 指示。
+能力不变：添加/移除项目、切换活跃项目、Git Worktree 管理、分支前缀自动检测、持久化 `~/.openowl/openowl.json`。Claude incident 提醒已移到状态栏（见 [REQ-006](../requirements/REQ-006-claude-status-sidebar.md)）。
 
 ## 2. 用户流程
 
-1. **添加项目**: 点 rail 底部 `+` 打开文件夹选择器
-2. **切换项目**: 点项目 monogram，终端 / Git / 文件浏览器同步切换
-3. **Free terminal**: rail 顶部 terminal 图标；中间区显示 standalone shell（tab bar 在内容区顶）
-4. **Worktree**: 再次点击**已选中**的项目图标 → 弹出 popover，可切 main / worktree、创建 worktree
-5. **移除项目**: popover → Remove（只从列表移除，不删磁盘文件）
-6. **归档 worktree**: popover 内 worktree 行右键 → Archive Worktree
-7. **状态感知**: Claude incident 时 rail 底部黄三角；点击打开 status 页，右键可 dismiss
-8. **关闭项目**: `Cmd+W` 关掉项目最后一个终端 → 该项目变为非激活，从 rail 消失、回到 `+` 菜单列表，选中态切回 free terminal
+1. **添加项目**: 侧栏 “Spaces” 标签右侧 `+` 打开文件夹选择器
+2. **切换 Space**: 点 Home、项目或 worktree 行，终端 / Git / 文件浏览器同步切换；选中背景以 `matchedGeometryEffect` 滑到新行（`AppMotion.selection`，减弱动态效果时改为淡入淡出）
+3. **Home**: 列表第一行（monogram `~`），即唯一的 free terminal namespace；要多个 shell 就在 Home 里开 tab（⌘T）
+4. **Worktree**: 每个项目下缩进列出它的 worktree（分支图标 + 分支名）；项目行右键 → Create Worktree（新 worktree 创建后自动选中，创建中项目行右侧显示进度）
+5. **右键菜单**: 项目行 Create Worktree / Copy Path / Reveal in Finder / Remove Project（只从列表移除，不删磁盘文件）；worktree 行 Rename Branch… / Copy Path / Reveal in Finder / Archive Worktree；Home 行没有菜单
+6. **远程接管**: 某个 Space 里任一 pane 被远程 `openowl` 客户端接管（`GhosttyAppManager.remoteOwners`）时，该行名字后显示青色手机图标
+7. **底部**: “Settings” 打开设置窗口；“Remote access” 打开设置并定位到 Remote access 页，右侧显示 `Ready` 或 `N attached`（青色）
+8. **顶部**: 红绿灯、owl 标志 + “openOwl”、搜索按钮（Quick Open，同 ⌘P）、收起侧栏按钮
+9. **收起 / 展开**: 顶部按钮、View › Toggle Sidebar（⌃⌘S）；收起后主列顶部行给红绿灯留位，并显示“展开侧栏”按钮。动画 `AppMotion.sidebar`
+10. **调宽**: 拖侧栏右边缘，220–360pt
+11. **关闭项目**: `Cmd+W` 关掉项目最后一个终端 → 选中态切回 Home；项目行仍留在列表里
 
 ## 3. 技术实现
 
@@ -79,7 +82,7 @@ Worktree 目录统一存放在 `~/.openowl/workspace/projects/` 下。
 - 路径已经不存在：直接清理侧边栏中的失效记录
 - 路径存在但未登记：不再调用 `git worktree remove`；提示用户选择将残留目录移到废纸篓或保留
 
-Project Rail popover 与 Project Session List 的归档入口共享 `ProjectStore` 中按 worktree ID 记录的 in-flight guard。相同 worktree 的重复归档会在业务入口拒绝，菜单显示 `Archiving...` 并禁用；不同 worktree 可独立归档。成功、失败或用户取消后都会释放 guard，允许后续重试。
+归档入口（`WorktreeArchive.archive`）使用 `ProjectStore` 中按 worktree ID 记录的 in-flight guard。相同 worktree 的重复归档会在业务入口拒绝，菜单显示 `Archiving...` 并禁用；不同 worktree 可独立归档。成功、失败或用户取消后都会释放 guard，允许后续重试。
 
 若归档目标是当前 active worktree，会在任何 `await`、创建 `GitService`、执行 Git 命令或移动文件前先调用 editor context preflight，并同步切到 parent。dirty buffer 保存失败时归档直接取消，不产生 Git/文件副作用；归档 in-flight 期间该 worktree 不可重新激活。
 
@@ -102,43 +105,57 @@ Project Rail popover 与 Project Session List 的归档入口共享 `ProjectStor
 
 ### 3.6 Claude 异常提醒
 
-- 位置：Project Rail 底部图标（仅异常时显示）
-- 数据源：`https://status.claude.com/history.rss`
-- 判定：存在未 `Resolved` incident 即显示异常（包括 `Monitoring`）
-- 刷新：启动立即拉取，之后每 5 分钟轮询
-- 容错：拉取失败时静默保留当前显示，等待下一次轮询
-- 关闭行为：右键 Dismiss 后忽略当前 incident，仅新 incident 再次弹出
+已移到状态栏右侧琥珀色 chip（REQ-011 T1），见 [REQ-006](../requirements/REQ-006-claude-status-sidebar.md)。
 
-### 3.7 布局（Project Rail）
+### 3.7 布局（Space Sidebar）
 
 ```
 openOwl/Features/Sidebar/
-├── ProjectRail.swift        # 窄 rail UI（主入口）+ WorktreeArchive / WorktreeAlert
-├── ProjectSessionList.swift # 当前项目的分支 / worktree / pane 列表
-├── ProjectStore.swift       # 数据 / 持久化 + worktree 创建与归档的进行中状态
+├── SpaceSidebar.swift     # 侧栏 UI + SpaceRow（行模型、远程 namespace 映射）
+├── WorktreeActions.swift  # WorktreeArchive / WorktreeAlert / createWorktreeReportingFailure / promptRenameWorktree
+├── ProjectStore.swift     # 数据 / 持久化 + worktree 创建与归档的进行中状态
 └── BookmarkStore.swift
+openOwl/App/
+├── ContentView.swift      # 侧栏 │ 主列（顶部行 + 终端 / Dock）
+└── WindowChrome.swift     # 隐藏标题栏：红绿灯定位、拖动窗口区域
 ```
 
-worktree 的创建与归档流程都住在 `ProjectStore`，rail 和 session list 只调用它 —— 两处都提供同一操作，各自持有进行中状态会让并发的 `git worktree add` 撞上 `index.lock`。异步创建在首个 Git 副作用前执行 editor context preflight；Git 成功后先将新 worktree 登记为 inactive，真正激活时再次审批。任何 pane/context veto 都保持当前项目与 terminal namespace 不变。
+worktree 的创建与归档流程都住在 `ProjectStore`，视图只调用它 —— 视图各自持有进行中状态会让并发的 `git worktree add` 撞上 `index.lock`。异步创建在首个 Git 副作用前执行 editor context preflight；Git 成功后先将新 worktree 登记为 inactive，真正激活时再次审批。任何 pane/context veto 都保持当前项目与 terminal namespace 不变。
 
 窗口结构（`ContentView`）：
 
 ```
-┌──────┬──────────────────────────┬─────┐
-│ Rail │  Terminal (主舞台)        │Dock │
-│ 48pt │  (+ FreeTerminalTabBar)  │/rail│
-├──────┴──────────────────────────┴─────┤
-│ StatusBar                              │
-└────────────────────────────────────────┘
+┌───────────────┬──────────────────────────────┐
+│ ●●● openOwl ⌕◧│ 顶部行 48pt（拖动窗口）          │
+│ Spaces       +├────────────────────────┬─────┤
+│ ~ Home        │ Terminal (主舞台)        │Dock │
+│ A app    main │ (+ FreeTerminalTabBar)  │/rail│
+│     ⑂ dev/x   │                         │     │
+│ ───────────── │                         │     │
+│ Settings      │                         │     │
+│ Remote  Ready │                         │     │
+├───────────────┴────────────────────────┴─────┤
+│ StatusBar                                     │
+└───────────────────────────────────────────────┘
 ```
 
-- 不再使用 `NavigationSplitView` 左栏
-- 选中态：左 2px accent 竖条 + monogram 填充色
-- monogram 颜色 hash 使用 `magnitude` 计算 palette 索引，`Int.min` 也不会触发 `abs` 溢出
-- 有 terminal bell 时 monogram 角标显示未读数
-- rail 只列「激活」的 root：本 session 有 terminal tab 的，加上当前选中的那个（选中态先于 tab 创建生效，不带这一条会闪一下）
+- 行：高 32、圆角 7；项目行 18×18 monogram（色相 hash 使用 `magnitude` 计算 palette 索引，`Int.min` 不会溢出）+ 名称 + 右侧分支（`lastBranch`）；worktree 行左缩进 34，分支图标 + 分支名；选中行背景 `AppPalette.selected`、文字 `textPrimary`，其余 `textRowIdle`，悬停 `AppPalette.hover`
+- 行模型 `SpaceRow.rows(homeID:orderedProjects:)`：Home 在前，之后按 `ProjectStore.orderedProjectTabs`（每个 root 后跟它的 worktree）。列出全部 root，不再区分「激活 / 非激活」
+- 点击行 = `ProjectStore.activate(namespace)`，项目走 `activateProject`，同样经过 editor context 审批（有未保存文件时先保存，失败则不切换）
+- 远程图标：`SpaceRow.remoteNamespaces` 把 `remoteOwners` 的 paneID 经 `TerminalWorkspaceStore.location(of:)` 映射到 namespace
+- **隐藏标题栏**：`WindowGroup` 用 `.windowStyle(.hiddenTitleBar)`，`ContentView` 忽略顶部安全区，侧栏头部和主列顶部行从窗口顶边开始。`TrafficLightsPositioner` 把标题栏容器拉高到 48pt 并把三个按钮垂直居中（窗口 resize、退出全屏后 AppKit 会重排标题栏，届时重新定位）；侧栏头部左侧留 78pt 给红绿灯。内容盖住了标题栏，所以拖动窗口靠 `WindowDragArea`（侧栏头部、主列顶部行的空白处），双击按系统设置缩放 / 最小化
+- 主列顶部行目前只负责拖动窗口和收起时的“展开侧栏”按钮，T3 的 tab 行放在这里
 
-### 3.8 安全作用域书签与 TCC 授权
+### 3.8 持久化的界面状态（UserDefaults）
+
+| 键 | 说明 |
+|----|------|
+| `openowl.ui.sidebarVisible` | 侧栏是否显示，默认 `true` |
+| `openowl.ui.sidebarWidth` | 侧栏宽度，默认 260，读出时夹到 220–360 |
+| `openowl.settings.section` | 设置窗口当前页；侧栏 “Remote access” 打开设置前写入 `remoteAccess` |
+| `openowl.ui.sessionListVisible` | 旧会话列表开关，已废弃，启动时删除 |
+
+### 3.9 安全作用域书签与 TCC 授权
 
 `~/Documents`、`~/Desktop`、`~/Downloads` 受 macOS TCC 保护。openOwl 不走"每次访问都弹窗"的路径，而是在用户用 `NSOpenPanel` 选目录拿到隐式授权时，把该 URL 存成 security-scoped bookmark（`~/.openowl/bookmarks.plist`），之后靠 `startAccessingSecurityScopedResource()` 静默恢复。
 
@@ -151,21 +168,23 @@ worktree 的创建与归档流程都住在 `ProjectStore`，rail 和 session lis
 
 ## 4. 注意事项
 
-- **激活 = 有终端**：`ProjectRail.isProjectActive` 实时查 `TerminalWorkspaceStore.hasTabs`，没有独立的持久化字段。项目自身或其任一 worktree 有 tab 即算激活
+- **Home 只有一个**：`ProjectStore.freeTerminalID` 在进程启动时生成、不持久化；`addFreeTerminal` / `removeFreeTerminal` 已删除，多个 shell 用 Home 里的 tab
 - 关掉项目最后一个终端前，`TerminalWorkspaceStore` 通过 `AppDelegate` 提供的 closure 先请求 `ProjectStore` 切到 free terminal。只有 editor context 审批成功才销毁 terminal；审批失败时选中态与 session 都不变。留在已空项目上会让下一次 `syncActiveProjectContext` 经 `switchNamespace` 给它补一个 tab，所以这两个状态必须一次提交
-- 项目顺序：root 保持 `ProjectStore` 持久化顺序，rail 不重排
-- 从 Project Rail 切回某个 root 时，恢复该 root 最近一次选中的 main/worktree；用户明确切回 main 后，后续继续保持 main
+- 项目顺序：root 保持 `ProjectStore` 持久化顺序，侧栏不重排、不支持拖拽排序
+- 侧栏不列出每个 pane（REQ-011 §12）
 - 删除根项目时同时移除所有子 worktree
 
 ## 5. 相关需求
 
 - [REQ-006: Claude 状态 Sidebar 指示器](../requirements/REQ-006-claude-status-sidebar.md)
-- [FEAT-008: Right Dock](008-right-dock.md) — 右侧 inspector，与左 rail 对称
+- [REQ-011: Zed 风格界面重构](../requirements/REQ-011-zed-ui-redesign.md)
+- [FEAT-008: Right Dock](008-right-dock.md) — 右侧 inspector
 
 ## 6. 更新记录
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-08 | REQ-011 T2：`SpaceSidebar` 替代 `ProjectRail` + `ProjectSessionList`（两文件删除）；Home / 项目 / 缩进 worktree 列表、右键菜单承接原 popover 与会话列表的全部操作、远程接管手机图标、Settings / Remote access 底部行、宽度 220–360 可拖并持久化、⌃⌘S 收起；窗口改隐藏标题栏，红绿灯居中于 48pt 顶部行。free terminal 收敛为唯一的 Home（删除 `addFreeTerminal` / `removeFreeTerminal` / `FreeTerminalItem`）；删除只被旧 rail 使用的 `activateLastProject`、`activeRootProject`、`paneInfos(for: String)`、`RailChrome.leftWidth`。worktree 归档 / 创建 / 改名流程移到 `WorktreeActions.swift`，逻辑不变 |
 | 2026-10-11 | 修复安全作用域书签从未在启动时恢复：`load()` 的恢复循环位于迁移分支之前且正常分支提前 `return`，于是只要 `openowl.json` 可读就完全跳过 —— 授权只在"本次会话添加过项目"时存在，项目一被移除 `~/Documents` 就整体变 `Operation not permitted`（终端里的 GitHub runner 因此读不到 `.credentials_rsaparams`、连 `run-helper.sh` 都 exec 不了）。现改为在 `init` 中 `load()` + `seedDefaultProjectIfNeeded()` 之后统一恢复，覆盖 store 文件 / UserDefaults 迁移 / 默认项目三条路径；`startAccessing` 同时改为幂等，避免重复 start 泄漏扩展 |
 | 2026-08-03 | 项目失活改为事务性顺序：先完成 editor context 审批并切到 free terminal，再删除项目最后一个 terminal；审批失败时不再产生空 namespace 或销毁 surface |
 | 2026-08-01 | 恢复「关掉项目最后一个终端 → 项目变非激活」：`closeCurrent` 不再给空掉的项目 namespace 补 tab，改为返回 `.projectEmptied`，由 `AppDelegate` 把选中态切到 free terminal。`82a8a8c` 的补 tab 兜底把这条路堵死了，`hasTabs` 恒为 true |

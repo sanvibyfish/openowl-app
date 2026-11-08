@@ -74,19 +74,12 @@ enum ActiveKind: Hashable {
     case freeTerminal(UUID)
 }
 
-struct FreeTerminalItem: Identifiable, Equatable {
-    let id: UUID
-    let createdAt: Date
-}
-
 extension ProjectStore {
-    var freeTerminals: [FreeTerminalItem]
+    let freeTerminalID: UUID          // 唯一的 free terminal（侧栏 Home），2026-11-08 起
     var activeFreeTerminalID: UUID?
     var activeKind: ActiveKind? { ... }  // computed
 
     func activate(_ kind: ActiveKind)
-    func addFreeTerminal() -> FreeTerminalItem
-    func removeFreeTerminal(id: UUID)  // refuses to remove last one
 }
 
 // TerminalWorkspaceStore.swift
@@ -196,3 +189,4 @@ GeometryReader { geo in
 | 2026-08-01 | Right Dock 视觉对齐主设计（Muxy / ProjectSessionList）：统一 `panelToolHeader`、列表行 `selectableRowChrome`（accent 左竖条 + 圆角选中）、去掉 content 区 `.regularMaterial`、Git/Files 工具栏与 empty state 走 `AppPalette` token |
 | 2026-08-01 | resize handle 的拖拽基准从 `dock.width` 改为 `effectiveWidth(hostWidth:)`——`width` 是存储偏好、可能被 `effectiveWidth` 上调（旧版本持久化的 420 会渲染成 520），锚在过时值上会让升级后第一次「拖窄」全程无响应 |
 | 2026-08-01 | `currentMinWidth` 的 list-only 分支改回 `listOnlyWidth`（原为 `minWidth`，与 `effectiveWidth` 实际渲染的 280 自相矛盾） |
+| 2026-11-08 | REQ-011 T2：free terminal 收敛为唯一的 `ProjectStore.freeTerminalID`（侧栏 Home），§3.2 接口同步删除 `FreeTerminalItem` / `freeTerminals` / `addFreeTerminal` / `removeFreeTerminal` |

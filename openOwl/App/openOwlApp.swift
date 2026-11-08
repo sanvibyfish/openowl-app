@@ -118,7 +118,8 @@ struct openOwlApp: App {
                 )
         }
         .defaultSize(width: 1200, height: 800)
-        .windowToolbarStyle(.unifiedCompact(showsTitle: false))
+        // Traffic lights sit in the sidebar header (see WindowChrome.swift).
+        .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(after: .appInfo) {
                 CheckForUpdatesButton()

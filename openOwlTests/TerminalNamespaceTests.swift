@@ -163,7 +163,7 @@ struct TerminalNamespaceTests {
         let projectStore = makeIsolatedProjectStore()
         let projectID = "test-close-veto-project-\(UUID().uuidString)"
         projectStore.activeProjectID = projectID
-        let freeTerminalID = projectStore.freeTerminals.first!.id
+        let freeTerminalID = projectStore.freeTerminalID
         let approverID = UUID()
         projectStore.registerActiveContextChangeApprover(id: approverID) { false }
 
@@ -189,7 +189,7 @@ struct TerminalNamespaceTests {
         let projectStore = makeIsolatedProjectStore()
         let projectID = "test-close-approved-project-\(UUID().uuidString)"
         projectStore.activeProjectID = projectID
-        let freeTerminalID = projectStore.freeTerminals.first!.id
+        let freeTerminalID = projectStore.freeTerminalID
 
         let store = TerminalWorkspaceStore()
         let namespace: TerminalNamespace = .project(projectID)

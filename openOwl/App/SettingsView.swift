@@ -53,10 +53,14 @@ enum AppAppearance: String, CaseIterable, Identifiable {
 
 // MARK: - Settings View
 
-private enum SettingsSection: String, CaseIterable, Identifiable {
+enum SettingsSection: String, CaseIterable, Identifiable {
     case appearance
     case terminal
     case remoteAccess
+
+    /// The page Settings shows. The sidebar's "Remote access" row writes it
+    /// before opening the window, so it lands on that page.
+    static let storageKey = "openowl.settings.section"
 
     var id: String { rawValue }
 
@@ -78,7 +82,7 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
 }
 
 struct SettingsView: View {
-    @State private var section: SettingsSection = .appearance
+    @AppStorage(SettingsSection.storageKey) private var section: SettingsSection = .appearance
 
     var body: some View {
         HStack(spacing: 0) {

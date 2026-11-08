@@ -995,11 +995,6 @@ final class TerminalWorkspaceStore {
         state.selected = nil
     }
 
-    /// Pane info for a specific project (used by Sidebar).
-    func paneInfos(for projectID: String) -> [PaneInfo] {
-        paneInfos(for: .project(projectID))
-    }
-
     func paneInfos(for namespace: TerminalNamespace) -> [PaneInfo] {
         let nsTabs = tabs.filter { tabNamespaceMap[$0.id] == namespace }
         return nsTabs.flatMap { tab in

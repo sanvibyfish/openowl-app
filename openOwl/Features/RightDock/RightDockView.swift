@@ -141,7 +141,6 @@ struct RightDockView: View {
             .accessibilityLabel("Collapse panel")
         }
         .padding(.trailing, 4)
-        // Elevated to pair with left ProjectSessionList header surface.
         .panelToolHeader(background: AppPalette.elevated)
     }
 

@@ -143,6 +143,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         installTerminalMenu()
         installViewMenu()
         installLocalKeyMonitor()
+        // The worktree/pane session list is gone (REQ-011 T2); drop its key.
+        UserDefaults.standard.removeObject(forKey: "openowl.ui.sessionListVisible")
         #if DEBUG
         installDebugMenu()
         #endif
@@ -301,6 +303,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let git = NSMenuItem(title: "Git Changes", action: #selector(menuShowGit), keyEquivalent: "")
         let files = NSMenuItem(title: "File Explorer", action: #selector(menuShowFiles), keyEquivalent: "")
         let quickOpen = NSMenuItem(title: "Quick Open", action: #selector(menuQuickOpen), keyEquivalent: "p")
+        let toggleSidebar = NSMenuItem(title: "Toggle Sidebar", action: #selector(menuToggleSidebar), keyEquivalent: "s")
+        toggleSidebar.keyEquivalentModifierMask = [.control, .command]
 
         // SwiftUI's WindowGroup already contributes a "View" menu (full screen,
         // toolbar). Adding a second NSMenu titled "View" put two "View"s in the
@@ -310,6 +314,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if let viewMenu = mainMenu.items.compactMap(\.submenu).first(where: { $0.title == "View" }) {
             guard viewMenu.item(withTitle: "Quick Open") == nil else { return }
             // Inserted back-to-front so the group lands in reading order at the top.
+            viewMenu.insertItem(.separator(), at: 0)
+            viewMenu.insertItem(toggleSidebar, at: 0)
             viewMenu.insertItem(quickOpen, at: 0)
             viewMenu.insertItem(.separator(), at: 0)
             viewMenu.insertItem(files, at: 0)
@@ -325,6 +331,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(files)
         menu.addItem(.separator())
         menu.addItem(quickOpen)
+        menu.addItem(toggleSidebar)
 
         let menuItem = NSMenuItem(title: "View", action: nil, keyEquivalent: "")
         menuItem.submenu = menu
@@ -380,11 +387,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func closeCurrentTerminal() {
         guard let workspaceStore else { return }
         switch workspaceStore.closeCurrent(approveProjectDeactivation: {
-            guard let projectStore,
-                  let freeTerminalID = projectStore.freeTerminals.first?.id else {
-                return false
-            }
-            return projectStore.activate(.freeTerminal(freeTerminalID))
+            guard let projectStore else { return false }
+            return projectStore.activate(.freeTerminal(projectStore.freeTerminalID))
         }) {
         case .none:
             break
@@ -439,6 +443,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func menuQuickOpen() {
         NotificationCenter.default.post(name: .quickOpen, object: nil)
+    }
+
+    /// ContentView reads the same key through @AppStorage and animates the change.
+    @objc private func menuToggleSidebar() {
+        let defaults = UserDefaults.standard
+        let isVisible = defaults.object(forKey: SpaceSidebar.visibleKey) as? Bool ?? true
+        defaults.set(!isVisible, forKey: SpaceSidebar.visibleKey)
     }
 
     @objc private func menuTerminalSearch() {

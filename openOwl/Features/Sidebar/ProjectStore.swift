@@ -39,17 +39,6 @@ enum ActiveKind: Hashable {
     case freeTerminal(UUID)
 }
 
-/// A free terminal — not tied to any project. Lives only for the current process lifetime.
-struct FreeTerminalItem: Identifiable, Equatable {
-    let id: UUID
-    let createdAt: Date
-
-    init(id: UUID = UUID(), createdAt: Date = Date()) {
-        self.id = id
-        self.createdAt = createdAt
-    }
-}
-
 enum WorktreeCreationError: LocalizedError {
     case missingBranchPrefix
 
@@ -70,7 +59,6 @@ enum UnreadableProjectStoreNotice {
 @Observable
 final class ProjectStore {
     private(set) var projects: [ProjectItem] = []
-    private var lastActiveProjectIDByRoot: [String: String] = [:]
     private let storeURL: URL
     private let unreadableStoreAlertPresenter: (UnreadableProjectStoreNotice) -> Void
     private(set) var isStoreUnreadable = false
@@ -92,14 +80,14 @@ final class ProjectStore {
         didSet {
             if let activeProjectID {
                 activeFreeTerminalID = nil
-                rememberProjectSelection(activeProjectID)
                 detectBranchPrefix(for: activeProjectID)
             }
         }
     }
 
-    /// Free terminals are session-scoped — never persisted, recreated on launch.
-    private(set) var freeTerminals: [FreeTerminalItem] = []
+    /// The one free-terminal namespace (sidebar "Home"). Session-scoped — never
+    /// persisted, a new id on every launch. More shells live as tabs inside it.
+    let freeTerminalID = UUID()
 
     /// The currently selected free terminal, if any. Mutually exclusive with activeProjectID.
     /// Setter exposed for @testable test access; production code should use `activate(_:)`.
@@ -155,18 +143,6 @@ final class ProjectStore {
         return projects.first(where: { $0.id == activeProjectID })?.url
     }
 
-    /// Root project the current selection belongs to — a worktree resolves to
-    /// its parent. nil when a free terminal is active. Single source for "which
-    /// project is selected" so the rail and the session list cannot disagree.
-    var activeRootProject: ProjectItem? {
-        guard let activeProjectID,
-              let active = projects.first(where: { $0.id == activeProjectID }) else {
-            return nil
-        }
-        guard let parentID = active.worktreeOf else { return active }
-        return projects.first(where: { $0.id == parentID })
-    }
-
     /// Computed view of the active selection. nil only during early init.
     var activeKind: ActiveKind? {
         if let id = activeProjectID { return .project(id) }
@@ -193,13 +169,12 @@ final class ProjectStore {
 
     /// Creates a worktree off `project` and activates it.
     ///
-    /// Lives here rather than in the rail / session list because both offer the
-    /// action against the same repository: two concurrent `git worktree add`
-    /// runs collide on `index.lock`, and per-view in-flight state cannot see
-    /// the other view's request.
+    /// Lives here rather than in a view: two concurrent `git worktree add` runs
+    /// against the same repository collide on `index.lock`, and per-view
+    /// in-flight state cannot see another view's request.
     func createWorktree(for project: ProjectItem) async throws {
         // Read this root's own prefix, not the active project's, so create works
-        // from the rail while a different project is selected.
+        // from the sidebar while a different project is selected.
         guard let prefix = project.branchPrefix else {
             throw WorktreeCreationError.missingBranchPrefix
         }
@@ -246,7 +221,6 @@ final class ProjectStore {
         if !isStoreUnreadable {
             seedDefaultProjectIfNeeded()
         }
-        seedDefaultFreeTerminalIfNeeded()
 
         // Re-establish security-scoped access once every project is known —
         // store file, UserDefaults migration and the seeded default all funnel
@@ -256,10 +230,9 @@ final class ProjectStore {
         restoreSecurityScopedAccess()
 
         // If no project was restored (fresh install or all projects pruned),
-        // default the selection to the first free terminal so the center view
-        // shows a usable shell.
-        if activeProjectID == nil, let first = freeTerminals.first {
-            activeFreeTerminalID = first.id
+        // default the selection to Home so the center view shows a usable shell.
+        if activeProjectID == nil {
+            activeFreeTerminalID = freeTerminalID
         }
     }
 
@@ -335,29 +308,7 @@ final class ProjectStore {
         return true
     }
 
-    /// Restores the most recently selected main/worktree namespace for a root project.
-    func activateLastProject(inRoot rootID: String) {
-        guard let root = projects.first(where: { $0.id == rootID && !$0.isWorktree }) else { return }
-        let rememberedID = lastActiveProjectIDByRoot[rootID]
-        let targetID: String
-        if let rememberedID,
-           projects.contains(where: {
-               $0.id == rememberedID && ($0.id == rootID || $0.worktreeOf == rootID)
-           }) {
-            targetID = rememberedID
-        } else {
-            targetID = root.id
-        }
-        activateProject(id: targetID)
-    }
-
-    private func rememberProjectSelection(_ projectID: String) {
-        guard let project = projects.first(where: { $0.id == projectID }) else { return }
-        let rootID = project.worktreeOf ?? project.id
-        lastActiveProjectIDByRoot[rootID] = projectID
-    }
-
-    // MARK: - Active Kind / Free Terminals
+    // MARK: - Active Kind
 
     /// Unified entry point for activating either a project or a free terminal.
     /// Caller must already be on the main thread.
@@ -367,7 +318,7 @@ final class ProjectStore {
         case .project(let id):
             return activateProject(id: id)
         case .freeTerminal(let id):
-            guard freeTerminals.contains(where: { $0.id == id }) else { return false }
+            guard id == freeTerminalID else { return false }
             guard activeProjectID != nil || activeFreeTerminalID != id else { return true }
             guard permitsActiveContextChange() else { return false }
 
@@ -387,34 +338,6 @@ final class ProjectStore {
 
     func unregisterActiveContextChangeApprover(id: UUID) {
         activeContextChangeApprovers.removeValue(forKey: id)
-    }
-
-    @discardableResult
-    func addFreeTerminal() -> FreeTerminalItem {
-        let item = FreeTerminalItem()
-        freeTerminals.append(item)
-        return item
-    }
-
-    /// Refuses to remove the last remaining free terminal (UI never shows the
-    /// close button in that case, but guard at the model layer too).
-    func removeFreeTerminal(id: UUID) {
-        guard freeTerminals.count > 1 else { return }
-        guard freeTerminals.contains(where: { $0.id == id }) else { return }
-        if activeFreeTerminalID == id {
-            guard permitsActiveContextChange() else { return }
-        }
-
-        freeTerminals.removeAll { $0.id == id }
-        if activeFreeTerminalID == id, let next = freeTerminals.first {
-            activeFreeTerminalID = next.id
-        }
-    }
-
-    private func seedDefaultFreeTerminalIfNeeded() {
-        if freeTerminals.isEmpty {
-            _ = addFreeTerminal()
-        }
     }
 
     private func detectBranchPrefix(for projectID: String) {

@@ -19,7 +19,7 @@
 | 003 | Git 变更面板 | ✅ Done | [003-git-changes.md](003-git-changes.md) |
 | 004 | 文件浏览器 | ✅ Done | [004-file-explorer.md](004-file-explorer.md) |
 | 005 | 本地部署服务 | ⏸️ Archived | [archive/FEAT-005-local-deployment.md](../archive/FEAT-005-local-deployment.md) |
-| 006 | 项目管理侧边栏（Project Rail） | ✅ Done | [006-project-sidebar.md](006-project-sidebar.md) |
+| 006 | 项目管理侧边栏（Space Sidebar） | ✅ Done | [006-project-sidebar.md](006-project-sidebar.md) |
 | 007 | UI 设计系统（REQ-011 Zed 风格 token） | 🟡 In Progress | [007-ui-design-system.md](007-ui-design-system.md) |
 | 008 | Right Dock + 独立 Terminals | ✅ Done | [008-right-dock.md](008-right-dock.md) |
 | 009 | 文件日志系统 (AppLogger) | ✅ Done | [009-app-logger.md](009-app-logger.md) |
@@ -53,7 +53,7 @@
 
 ### 基础设施 (Infrastructure)
 
-- [006-project-sidebar.md](006-project-sidebar.md) — Project Rail（窄图标轨）、Worktree popover、持久化
+- [006-project-sidebar.md](006-project-sidebar.md) — Space Sidebar（Home / 项目 / worktree）、隐藏标题栏、Worktree 右键操作、持久化
 - [008-right-dock.md](008-right-dock.md) — 右侧可折叠 inspector + free terminals + ContentView（左 rail / 终端 / 右 dock）
 - [009-app-logger.md](009-app-logger.md) — 文件日志系统，写入 ~/Library/Logs/openOwl/，打包后可查看
 - [010-resource-monitor.md](010-resource-monitor.md) — 当前用户进程的内存与 CPU 异常采样、系统通知和告警冷却
@@ -76,6 +76,7 @@
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-08 | 006：REQ-011 T2 `SpaceSidebar` 替代 Project Rail 与会话列表，窗口改隐藏标题栏（红绿灯在侧栏 48pt 顶部行），free terminal 收敛为唯一的 Home；008：同步 free terminal API。完整 XCTest 487 tests / 47 suites 通过 |
 | 2026-11-08 | 007：REQ-011 T1 落地 Zed 风格 token（`AppPalette` 动态亮/暗色、`AppMotion`、布局尺寸）与状态栏改版，状态 🔵 Draft → 🟡 In Progress；010：状态栏显示 openOwl 进程树的 CPU / 内存；001：状态栏前台进程 chip 移除。完整 XCTest 493 tests / 46 suites 通过 |
 | 2026-10-06 | 012：Teammates 面板整体移除（Right Dock 回到 Files / Git 两 tab，删除三个扫描器与 17 个单测），文档归档至 `docs/archive/FEAT-012-teammates.md`；004：修复 ⌘P Quick Open 在 Files tab 未打开时按下无反应，以及切换项目后仍展示旧项目结果的问题。完整 XCTest 428 tests / 36 suites 通过 |
 | 2026-08-09 | 003/004：Git 阻止 unresolved conflicts 进入 commit/discard-all，Discard All 覆盖非 ignored 嵌套仓库，并保持仓库切换期间 command mutex 与详情错误 provenance；Files 保留部分 cut 失败项的移动语义，并在 rename/move 后重启 pending initial activation。完整 XCTest 419 tests / 35 suites 通过 |
