@@ -20,11 +20,12 @@
 6. **Worktree**: 悬停仓库标题显示 `+`（Create Worktree，`branchPrefix` 缺失或创建中时禁用；新 worktree 创建后自动选中，创建中标题右侧显示进度）
 7. **右键菜单**: 仓库标题 Create Worktree / Copy Path / Reveal in Finder / Remove Project（只从列表移除，不删磁盘文件）；主 checkout 行 Copy Path / Reveal in Finder；worktree 行 Rename Branch… / Copy Path / Reveal in Finder / Archive Worktree；Home 行没有菜单
 8. **远程接管**: 某个 Space 里任一 pane 被远程 `openowl` 客户端接管（`GhosttyAppManager.remoteOwners`）时，该行名字后显示青色手机图标
-9. **底部**: “Settings” 打开设置窗口；“Remote access” 打开设置并定位到 Remote access 页，右侧显示 `Ready` 或 `N attached`（青色）
-10. **顶部**: 红绿灯、owl 标志 + “openOwl”、搜索按钮（Quick Open，同 ⌘P）、收起侧栏按钮
-11. **收起 / 展开**: 顶部按钮、View › Toggle Sidebar（⌃⌘S）；收起后主列顶部行给红绿灯留位，并显示“展开侧栏”按钮。动画 `AppMotion.sidebar`
-12. **调宽**: 拖侧栏右边缘，220–360pt
-13. **关闭 checkout**: `Cmd+W` 关掉某 checkout 最后一个终端（`.projectEmptied`）→ 选中态切回 Home，仓库没有任何 checkout 有 tab 或被选中时，整组从列表消失，回到 `+` popover
+9. **Agents 区**（REQ-005，2026-11-13 起）: Spaces 列表下方、Settings 上方。每个跑着 Claude Code / Codex 的 pane 一行：状态字形（工作中 = accent 旋转弧，等你 = 呼吸的琥珀点，做完 = 绿勾，空闲 = 灰空心圈）、agent 名、“仓库 · 分支”（Home 的 pane 显示 “Home”）、下一行任务说明（agent 标题里的话题 / 任务，没有就不显示）、右侧在当前状态的时长（`now` / `4m` / `2h` / `3d`，15s 刷新）。排序：等你 → 工作中 → 做完 → 空闲，同状态内等得久的在前。点一行 = 切到那个 pane 的 Space、tab 和 pane，终端到前面。有 agent 在等时标题右侧显示琥珀色 “Needs you · ⇧⌘J” chip，点它等同 ⇧⌘J（跳到等得最久的）。没有 agent 时显示 “No agents. Claude Code and Codex panes show up here.”。状态怎么判断见 [REQ-005](../requirements/REQ-005-terminal-notifications.md) §4
+10. **底部**: “Settings” 打开设置窗口；“Remote access” 打开设置并定位到 Remote access 页，右侧显示 `Ready` 或 `N attached`（青色）
+11. **顶部**: 红绿灯、owl 标志 + “openOwl”、搜索按钮（Quick Open，同 ⌘P）、收起侧栏按钮
+12. **收起 / 展开**: 顶部按钮、View › Toggle Sidebar（⌃⌘S）；收起后主列顶部行给红绿灯留位，并显示“展开侧栏”按钮。动画 `AppMotion.sidebar`
+13. **调宽**: 拖侧栏右边缘，220–360pt
+14. **关闭 checkout**: `Cmd+W` 关掉某 checkout 最后一个终端（`.projectEmptied`）→ 选中态切回 Home，仓库没有任何 checkout 有 tab 或被选中时，整组从列表消失，回到 `+` popover
 
 ## 3. 技术实现
 
@@ -117,6 +118,9 @@ openOwl/Features/Sidebar/
 ├── WorktreeActions.swift  # WorktreeArchive / WorktreeAlert / createWorktreeReportingFailure / promptRenameWorktree
 ├── ProjectStore.swift     # 数据 / 持久化 + worktree 创建与归档的进行中状态
 └── BookmarkStore.swift
+openOwl/Features/Agents/
+├── AgentStatusStore.swift # 信号 → per-pane agent 状态（REQ-005）
+└── AgentsSection.swift    # 侧栏 Agents 区 + AgentStatusGlyph（tab chip 共用）
 openOwl/App/
 ├── ContentView.swift      # 侧栏 │ 主列（顶部行 + 终端 / Dock）
 └── WindowChrome.swift     # 隐藏标题栏：红绿灯定位、拖动窗口区域
@@ -136,6 +140,9 @@ worktree 的创建与归档流程都住在 `ProjectStore`，视图只调用它 �
 │   ⑂ dev/x     │                  │           │
 │   › 2 more wt │                  │           │
 │ ───────────── │                  │           │
+│ Agents  Needs │                  │           │
+│ ◌ Claude Code │                  │           │
+│ ───────────── │                  │           │
 │ Settings      │                  │           │
 │ Remote  Ready │                  │           │
 ├───────────────┴──────────────────┴───────────┤
@@ -151,6 +158,7 @@ worktree 的创建与归档流程都住在 `ProjectStore`，视图只调用它 �
 - 远程图标：`SpaceRow.remoteNamespaces` 把 `remoteOwners` 的 paneID 经 `TerminalWorkspaceStore.location(of:)` 映射到 namespace
 - **隐藏标题栏**：`WindowGroup` 用 `.windowStyle(.hiddenTitleBar)`，`ContentView` 忽略顶部安全区，侧栏头部和主列顶部行从窗口顶边开始。`TrafficLightsPositioner` 把标题栏容器拉高到 48pt 并把三个按钮垂直居中（窗口 resize、退出全屏后 AppKit 会重排标题栏，届时重新定位）；侧栏头部左侧留 78pt 给红绿灯。内容盖住了标题栏，所以拖动窗口靠 `WindowDragArea`（侧栏头部、主列顶部行的空白处），双击按系统设置缩放 / 最小化
 - 主列顶部行是 Tab 行（`TabStrip`，REQ-011 T3）：终端 tab、Files / Changes 按钮，空白处拖动窗口，侧栏收起时显示“展开侧栏”按钮；见 [FEAT-008](008-right-dock.md)
+- Agents 区（`AgentsSection`）：读 `AgentStatusStore.panes`，只列 `location(of:)` 还找得到的 pane；行内边距 8、圆角 7、悬停 `AppPalette.hover`；agent 名 13/500 `textPrimary`，“仓库 · 分支” 12 `textFaint`（仓库取 worktree 的根项目名，分支取 `worktreeBranch` / `lastBranch`），任务 12 `agentTask`，时长 11 `textFaint`；字形 `AgentStatusGlyph`（12pt，tab chip 用 9pt）。点行走 `AppCommandContext.activatePane`（不同 Space 先 `ProjectStore.activate`，再 `selectPane`，`EditorStore.focusTerminal`），“Needs you” chip 直接执行 `AppCommand.jumpToAgent`。不加滚动：agent 多时由上方 Spaces 列表让出高度
 - ⌃1–9 激活 `numberedSpaces` 第 N 个 Space（Home = 1，之后按侧栏顺序的活跃 checkout），与侧栏点击走同一个 `activate`；命令面板 Space 行的 ⌃ 提示用同一编号，侧栏隐藏的 Space 不显示快捷键
 
 ### 3.8 持久化的界面状态（UserDefaults）
@@ -185,12 +193,14 @@ worktree 的创建与归档流程都住在 `ProjectStore`，视图只调用它 �
 
 - [REQ-006: Claude 状态 Sidebar 指示器](../requirements/REQ-006-claude-status-sidebar.md)
 - [REQ-011: Zed 风格界面重构](../requirements/REQ-011-zed-ui-redesign.md)
+- [REQ-005: 终端 Agent 状态](../requirements/REQ-005-terminal-notifications.md) — Agents 区
 - [FEAT-008: Right Dock](008-right-dock.md) — 右侧 inspector
 
 ## 6. 更新记录
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-13 | REQ-005：Spaces 列表与 Settings 之间新增 Agents 区（每个 Claude Code / Codex pane 一行：状态字形、名称、仓库 · 分支、任务、时长；点行跳到 pane；“Needs you · ⇧⌘J” chip；空态文案） |
 | 2026-11-13 | 仓库分组（Conductor 式两级）：仓库成为不可选的组标题（monogram + 名称，悬停 `+` = Create Worktree，右键承接原项目行的 Create Worktree / Copy Path / Reveal / Remove Project）；主 checkout 与 worktree 平级列在其下（`house` 图标 + 分支名 + “main” 标签 / 分支图标 + 分支名），`SpaceRow.Kind.project` 改名 `.mainCheckout`。只列有 tab 或含选中 Space 的仓库，仓库内不活跃的 checkout 收进 “N more worktrees”（就地展开，不持久化），其余仓库移到 “Spaces” 旁 `+` popover（Open Folder… + Inactive 列表）；⌘W 关掉最后一个终端后 checkout 落回 “N more” / popover。⌃1–9 只给 Home + 活跃 checkout 编号（`SpaceSidebarModel.numberedSpaces`），命令面板仍列全部 Space，⌃ 提示跟随该编号 |
 | 2026-11-08 | REQ-011 T3：主列顶部行改为 `TabStrip`，窗口结构图换成卡片 + 检视面板；⌃1–9 按本列表顺序切 Space |
 | 2026-11-08 | REQ-011 T2：`SpaceSidebar` 替代 `ProjectRail` + `ProjectSessionList`（两文件删除）；Home / 项目 / 缩进 worktree 列表、右键菜单承接原 popover 与会话列表的全部操作、远程接管手机图标、Settings / Remote access 底部行、宽度 220–360 可拖并持久化、⌃⌘S 收起；窗口改隐藏标题栏，红绿灯居中于 48pt 顶部行。free terminal 收敛为唯一的 Home（删除 `addFreeTerminal` / `removeFreeTerminal` / `FreeTerminalItem`）；删除只被旧 rail 使用的 `activateLastProject`、`activeRootProject`、`paneInfos(for: String)`、`RailChrome.leftWidth`。worktree 归档 / 创建 / 改名流程移到 `WorktreeActions.swift`，逻辑不变 |

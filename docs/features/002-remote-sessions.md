@@ -161,6 +161,7 @@ Settings 窗口改为左侧分区（Appearance / Terminal / Remote access）。R
 - 监听 `SIGWINCH`：横竖屏切换/窗口缩放后立刻重画
 - 窄屏（< 76 列）自动去掉左侧项目栏，改为顶部项目 chips（带 pane 数量，`h/l` 切换）+ **所有项目平铺的会话列表**，避免"只看到当前项目"；< 24×8 时只提示"终端太小"
 - 会话行显示的是**在跑的 agent**（`pi` / `claude` / `codex` …，从 pane 标题推断），识别不出才回落到 `node`/`zsh` 这类进程名
+- `list`（`openowl ls --json`）的会话项在 agent pane 上另有 `agentState`（`working` / `needsYou` / `done` / `idle`）和 `agentTask`（标题里的话题 / 任务），与桌面侧栏 Agents 区同源（REQ-005）；面板暂未使用
 - 画面无变化时不重绘（避免闪烁）；退出时 `tcflush` 丢弃排队的输入，不会把按键漏进 shell
 - **不支持鼠标**：SGR 鼠标上报在手机/远端终端里会疯狂产生事件，退出时残留字节还会被 shell 当成输入（表现为屏幕上出现 `67;85;37M` 之类）。面板只用键盘，方向键和 `j/k` 都行
 

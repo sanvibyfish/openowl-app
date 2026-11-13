@@ -34,6 +34,33 @@ struct GhosttyForegroundProcessTests {
         #expect(GhosttyAppManager.displayName(forForegroundPID: process.processIdentifier) == "sleep")
     }
 
+    /// npm / bun installed agents (Codex) run as `node <script>`; the agent is
+    /// found from argv[1].
+    @Test func readsScriptArgumentOfARunningProcess() throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        process.arguments = ["5"]
+        try process.run()
+        defer { process.terminate() }
+
+        #expect(GhosttyAppManager.scriptArgument(pid: process.processIdentifier) == "5")
+    }
+
+    @Test func parsesScriptArgumentFromProcArgs() {
+        var argc = Int32(3)
+        var data = withUnsafeBytes(of: &argc) { Array($0) }
+        data += Array("/opt/homebrew/bin/node".utf8) + [0, 0, 0]
+        data += Array("node".utf8) + [0]
+        data += Array("/Users/me/.bun/bin/codex".utf8) + [0]
+        data += Array("resume".utf8) + [0]
+        #expect(GhosttyAppManager.scriptArgument(fromProcArgs: data) == "/Users/me/.bun/bin/codex")
+
+        argc = 1
+        var bare = withUnsafeBytes(of: &argc) { Array($0) }
+        bare += Array("/opt/homebrew/bin/node".utf8) + [0, 0] + Array("node".utf8) + [0]
+        #expect(GhosttyAppManager.scriptArgument(fromProcArgs: bare) == nil)
+    }
+
     @Test func unknownPIDReturnsNil() {
         // PIDs are bounded well below this, so the lookup fails.
         #expect(GhosttyAppManager.displayName(forForegroundPID: pid_t(Int32.max)) == nil)

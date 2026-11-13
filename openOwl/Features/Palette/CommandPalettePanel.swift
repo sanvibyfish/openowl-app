@@ -10,6 +10,7 @@ struct CommandPalettePanel: View {
     @Environment(EditorStore.self) private var editor
     @Environment(InspectorStore.self) private var inspector
     @Environment(ProjectStore.self) private var projects
+    @Environment(AgentStatusStore.self) private var agents
     @Environment(\.openSettings) private var openSettings
 
     private static let width: CGFloat = 620
@@ -21,6 +22,7 @@ struct CommandPalettePanel: View {
             inspector: inspector,
             projects: projects,
             palette: palette,
+            agents: agents,
             openSettings: openSettings
         )
     }

@@ -37,6 +37,7 @@
 | `warningBanner{Background,Border,Text}` | #2a2416 / #3a2e1a / #f0d7a8 | #fbf1dd / #ebd4a5 / #5a410e | 磁盘变更横幅 |
 | `primaryButton` / `primaryButtonText` | #2b4a78 / #e6eefb | #2f6ebf / #ffffff | Commit、Stage file |
 | `remote*` | #5cc8b8 等 | #17766b 等 | 只用于远程接管（REQ-010 / R1） |
+| `agentTask` | #9a9fa8 | #5f646c | 侧栏 Agents 行的任务说明（REQ-005）；agent 状态色复用 `accent`（工作中）、`warning`（等你）、`added`（做完） |
 
 旧角色名保留为别名，现有视图不改调用点就换上新外观；后续任务改到具体 token 后删除：
 
@@ -83,6 +84,8 @@
 | `paletteIn` / `paletteOut` | 140 / 100ms | ease-out |
 | `chevron`（文件夹展开） | 160ms | ease-out |
 | `viewMode`（Markdown Source / Preview 切换） | 140ms | ease-out |
+
+Agent 状态字形（REQ-005）是持续动画，不走上表：`AppMotion.agentSpinPeriod` 0.9s 转一圈（工作中），`AppMotion.agentPulsePeriod` 1.4s 呼吸一次（等你，透明度 0.55–1）；减弱动态效果时两者都静止。
 
 开启“减弱动态效果”时：`animation(reduceMotion: true)` 返回同时长的 ease-in-out，`AppMotion.transition(_:reduceMotion: true)` 返回 `.opacity`，即全部退化为淡入淡出。
 
@@ -313,6 +316,7 @@ VStack(spacing: 12) {
 | 2026-07-31 | `RailChrome.hairline` / `RailChrome.background` 并入 `AppPalette.border` / `AppPalette.elevated`——两者取值相同，保留两个 token 会在调色时漂移；`RailChrome` 只保留尺寸常量 |
 | 2026-08-01 | 抽出 `SelectableRowChrome` + `panelToolHeader` 共享修饰器；Right Dock Files/Git 列表选中态与工具栏 chrome 对齐 `ProjectSessionList` |
 | 2026-08-01 | SSOT 闭环：`SelectableRowMetrics` + AppKit `AccentBarTableRowView`（文件树 outline 去掉系统蓝选中）；`ProjectSessionList` / rail popover 迁到同一 `selectableRowChrome` |
+| 2026-11-13 | REQ-005：新增 `agentTask` 与 `AppMotion.agentSpinPeriod` / `agentPulsePeriod`（Agents 区与 tab chip 的状态字形） |
 | 2026-11-08 | REQ-011 T7：新增 `AppMotion.viewMode`（140ms，Markdown Source / Preview 淡入淡出） |
 | 2026-11-08 | REQ-011 T6：新增 `paletteSelected`（命令面板选中行）；状态栏 `⇧⌘P Commands` 改为按钮，快捷键文字读 `AppCommand` 注册表 |
 | 2026-11-08 | REQ-011 T1：`AppPalette` 从系统语义色换成设计稿 token（动态亮/暗色），新增 `AppMotion` 与侧栏 / 检视面板 / 卡片 / tab 行尺寸；分区标题改句首大写 12/500；状态栏改版。旧提案 §1–§3 标为已取代，状态改 🟡 In Progress |

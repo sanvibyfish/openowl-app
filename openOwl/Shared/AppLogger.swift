@@ -48,9 +48,12 @@ enum AppLogger {
     /// keys in a terminal — and each call does a synchronous NSLog plus a file
     /// write on the keystroke path. It stays off unless someone is actually
     /// debugging the Escape routing it was added for.
+    /// `agent-signal` logs every terminal title; Codex retitles ~10×/s while
+    /// it works. On only to re-measure what agents emit (REQ-005 §3).
     static let optInTags: [String: String] = [
         "resize-diag": "log.resizeDiag",
         "keyboard-routing": "log.keyboardRouting",
+        "agent-signal": "log.agentSignal",
     ]
 
     static func isEnabled(_ tag: String) -> Bool {

@@ -65,6 +65,10 @@ enum AppPalette {
     static let textSecondary = textMuted
     static let textTertiary  = textFaint
 
+    // Agent 状态（REQ-005）：工作中 = accent，等你 = warning（琥珀），做完 = added（绿）；
+    // 这里只放 Agents 行任务说明的文字色（暗色值来自设计稿 #9a9fa8）
+    static let agentTask = dynamic(light: 0x5F646C, dark: 0x9A9FA8)
+
     // 远程接管（REQ-010）— 青色只用于"pane 正被远程使用"，暗色值来自 REQ-011 设计稿
     static let remote                 = dynamic(light: 0x17766B, dark: 0x5CC8B8)
     static let remoteBorder           = dynamic(light: 0x5BB3A7, dark: 0x2F7A6F)
@@ -220,6 +224,11 @@ enum AppMotion {
             .spring(duration: duration, bounce: 0)
         }
     }
+
+    /// Agent status glyphs (REQ-005): one spinner turn, one needs-you pulse.
+    /// Both stand still under Reduce Motion.
+    static let agentSpinPeriod: TimeInterval = 0.9
+    static let agentPulsePeriod: TimeInterval = 1.4
 
     func animation(reduceMotion: Bool) -> Animation {
         reduceMotion ? .easeInOut(duration: duration) : animation

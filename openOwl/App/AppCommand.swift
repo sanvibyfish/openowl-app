@@ -25,6 +25,7 @@ struct AppCommand: Identifiable {
         case commandPalette
         case toggleSidebar
         case toggleMarkdownPreview
+        case jumpToAgent
         case createWorktree
         case remoteAccess
         case settings
@@ -230,6 +231,17 @@ struct AppCommand: Identifiable {
             isEnabled: { $0.canToggleMarkdownPreview },
             perform: { $0.editor.toggleMarkdownPreview() }
         ),
+        AppCommand(
+            .jumpToAgent, "Jump to Agent Needing You", image: "exclamationmark.bubble",
+            shortcut: key("j", [.command, .shift]), menu: .view, group: 3,
+            // Disabled otherwise so ⇧⌘J still reaches ghostty's own binding.
+            isEnabled: { $0.hasAgentNeedingYou },
+            perform: { context in
+                if let paneID = context.agents.oldestNeedsYouPaneID {
+                    context.activatePane(paneID)
+                }
+            }
+        ),
 
         // Palette only
         AppCommand(
@@ -291,6 +303,8 @@ struct AppCommandState: Equatable {
     var canCreateWorktree = false
     /// A Markdown file tab is in front (⇧⌘V switches Source / Preview).
     var canToggleMarkdownPreview = false
+    /// An agent pane waits for the user (⇧⌘J jumps to it).
+    var hasAgentNeedingYou = false
 }
 
 /// The stores a command acts on.
@@ -301,6 +315,7 @@ struct AppCommandContext {
     let inspector: InspectorStore
     let projects: ProjectStore
     let palette: CommandPaletteStore
+    let agents: AgentStatusStore
     let openSettings: OpenSettingsAction
 
     /// - Parameter terminalHasKeyboard: a `TerminalNSView` is first
@@ -317,7 +332,8 @@ struct AppCommandContext {
             activeTabPaneCount: activeTab?.splitTree.leafCount ?? 0,
             isPaneMaximized: workspace.maximizedPaneID != nil,
             canCreateWorktree: root.map { $0.branchPrefix != nil && !projects.isCreatingWorktree(rootID: $0.id) } ?? false,
-            canToggleMarkdownPreview: editor.canToggleMarkdownPreview
+            canToggleMarkdownPreview: editor.canToggleMarkdownPreview,
+            hasAgentNeedingYou: agents.oldestNeedsYouPaneID != nil
         )
     }
 
@@ -328,6 +344,18 @@ struct AppCommandContext {
               let project = projects.projects.first(where: { $0.id == id }) else { return nil }
         guard let rootID = project.worktreeOf else { return project }
         return projects.projects.first { $0.id == rootID }
+    }
+
+    /// Bring a pane forward from anywhere: its Space, its tab, the pane
+    /// itself, with the terminal in front of the card. The sidebar Agents
+    /// rows and ⇧⌘J.
+    func activatePane(_ paneID: UUID) {
+        guard let location = workspace.location(of: paneID) else { return }
+        if workspace.activeNamespace != location.namespace {
+            guard projects.activate(location.namespace) else { return }
+        }
+        editor.focusTerminal()
+        workspace.selectPane(paneID, in: location.namespace)
     }
 
     /// Close Tab with the terminal in front; also the ⌘W key path.

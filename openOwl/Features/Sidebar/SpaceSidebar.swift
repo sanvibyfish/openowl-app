@@ -132,8 +132,8 @@ struct SpaceSidebarModel: Equatable {
 }
 
 /// Left sidebar (REQ-011): header with the traffic lights, the Spaces list
-/// (Home, then repository headers over their checkouts) and Settings /
-/// Remote access at the bottom. Resizable from its right edge.
+/// (Home, then repository headers over their checkouts), the Agents section
+/// and Settings / Remote access at the bottom. Resizable from its right edge.
 struct SpaceSidebar: View {
     static let visibleKey = "openowl.ui.sidebarVisible"
     static let widthKey = "openowl.ui.sidebarWidth"
@@ -161,6 +161,7 @@ struct SpaceSidebar: View {
             header
             spacesLabel
             spacesList
+            AgentsSection()
             footer
         }
         .frame(width: Self.clampedWidth(width))

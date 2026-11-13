@@ -58,6 +58,7 @@
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-13 | REQ-005 Phase 2 实现（§4）：侧栏 Agents 区、⇧⌘J、状态栏计数、tab chip 字形、控制协议 `agentState` / `agentTask`；REQ-011 恢复 Agents 区。仍 🟡，视觉待用户验收 |
 | 2026-11-13 | REQ-005 重启为“终端 Agent 状态”（⏸️ → 🟡）：Phase 1 实测 Claude Code / Codex 的终端信号写入 §3，原 bell 方案作废 |
 | 2026-11-08 | REQ-011 T7 完成（Markdown Source / Preview 切换），§11 预览引擎定为系统 `AttributedString(markdown:)`；功能文档 FEAT-004 §3.9 |
 | 2026-11-08 | REQ-011 T6 完成（`AppCommand` 命令注册表 + ⌘⇧P 命令面板），功能文档 FEAT-013 |

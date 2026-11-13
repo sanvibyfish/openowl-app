@@ -14,6 +14,7 @@ struct StatusBarView: View {
     @Environment(ClaudeStatusStore.self) private var claudeStatusStore
     @Environment(EditorStore.self) private var editorStore
     @Environment(CommandPaletteStore.self) private var commandPalette
+    @Environment(AgentStatusStore.self) private var agents
 
     static let height: CGFloat = AppSpacing.statusBarHeight
 
@@ -28,6 +29,12 @@ struct StatusBarView: View {
 
             if !ghosttyManager.remoteOwners.isEmpty {
                 StatusBarRemoteLabel(attachedCount: ghosttyManager.remoteOwners.count)
+            }
+
+            let working = agents.count(.working)
+            let needsYou = agents.count(.needsYou)
+            if working + needsYou > 0 {
+                StatusBarAgentsLabel(working: working, needsYou: needsYou)
             }
 
             if let usage = resourceMonitor.latestUsage {
@@ -108,6 +115,32 @@ private struct StatusBarRemoteLabel: View {
                 .lineLimit(1)
         }
         .help("Panes a remote openowl client is attached to")
+    }
+}
+
+/// "N working · N needs you" while any agent pane is in either state (REQ-005).
+private struct StatusBarAgentsLabel: View {
+    let working: Int
+    let needsYou: Int
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if working > 0 {
+                Text("\(working) working")
+                    .foregroundStyle(AppPalette.textSecondary)
+            }
+            if working > 0, needsYou > 0 {
+                Text("·")
+                    .foregroundStyle(AppPalette.textTertiary)
+            }
+            if needsYou > 0 {
+                Text("\(needsYou) needs you")
+                    .foregroundStyle(AppPalette.warning)
+            }
+        }
+        .font(AppFonts.statusBar.monospacedDigit())
+        .lineLimit(1)
+        .help("Agent panes working or waiting for you; \(AppCommand.command(.jumpToAgent).shortcut!.display) jumps to the one waiting longest")
     }
 }
 

@@ -50,6 +50,7 @@ final class RemoteControlServer {
     private weak var workspace: TerminalWorkspaceStore?
     private weak var ghostty: GhosttyAppManager?
     private weak var projects: ProjectStore?
+    private weak var agents: AgentStatusStore?
     private let takeovers: RemoteTakeoverLog
 
     private var listenFD: Int32 = -1
@@ -62,11 +63,13 @@ final class RemoteControlServer {
         workspace: TerminalWorkspaceStore,
         ghostty: GhosttyAppManager,
         projects: ProjectStore,
+        agents: AgentStatusStore,
         takeovers: RemoteTakeoverLog
     ) {
         self.workspace = workspace
         self.ghostty = ghostty
         self.projects = projects
+        self.agents = agents
         self.takeovers = takeovers
     }
 
@@ -527,6 +530,11 @@ final class RemoteControlServer {
                     entry["agent"] = agent
                 }
                 entry["status"] = foreground == nil ? "idle" : "running"
+                // REQ-005: working / needsYou / done / idle, from terminal signals.
+                if let agentStatus = agents?.panes[paneID] {
+                    entry["agentState"] = agentStatus.state.rawValue
+                    if let task = agentStatus.task { entry["agentTask"] = task }
+                }
                 result.append(entry)
             }
         }

@@ -80,6 +80,7 @@
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-13 | 006：Spaces 与 Settings 之间新增 Agents 区（REQ-005，每个 Claude Code / Codex pane 的状态、任务、时长，点行跳转，“Needs you · ⇧⌘J”）；013：新增 Jump to Agent Needing You（⇧⌘J）；007：新增 `agentTask`、`AppMotion.agentSpinPeriod` / `agentPulsePeriod`；009：新增默认关闭的 `agent-signal` tag。完整 XCTest 558 tests / 54 suites 通过 |
 | 2026-11-13 | 006：侧栏改为仓库分组——仓库标题不可选（悬停 `+` Create Worktree、右键仓库级操作），主 checkout（`house` + 分支 + “main” 标签）与 worktree 平级；只列有终端 tab 或含选中 Space 的仓库，不活跃 checkout 收进 “N more worktrees”，不活跃仓库进 “Spaces” 旁 `+` popover；⌃1–9 只给 Home + 活跃 checkout 编号（`SpaceSidebarModel.numberedSpaces`）。013：命令面板仍列全部 Space，⌃ 提示跟随侧栏编号。完整 XCTest 539 tests / 52 suites 通过 |
 | 2026-11-08 | 004：REQ-011 T7 Markdown 预览（Source / Preview 切换、⇧⌘V、系统 `AttributedString(markdown:)` 解析 + SwiftUI 渲染、状态栏字数）；013：新增 Markdown Preview 命令；007：新增 `AppMotion.viewMode`。完整 XCTest 535 tests / 52 suites 通过 |
 | 2026-11-08 | 新增 013：REQ-011 T6 `AppCommand` 命令注册表（Terminal / View 菜单与 `validateMenuItem` 由它生成）+ ⌘⇧P 命令面板（Spaces / Commands、Quick Open 同款模糊匹配、`>` / `#` 前缀、关闭后焦点归还、140 / 100ms 动效），状态栏提示可点击；007：新增 `paletteSelected` token。完整 XCTest 522 tests / 51 suites 通过 |

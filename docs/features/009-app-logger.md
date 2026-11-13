@@ -54,12 +54,15 @@ AppLogger.log("resize-diag", "frame=%.1fx%.1f", width, height)
 
 每行包含：时间戳（毫秒精度）+ `[tag]` + 消息内容。
 
-> **注意**：`[resize-diag]` 与 `[keyboard-routing]` 两个高噪声 tag **默认关闭**，需显式开启后才会落盘：
+> **注意**：`[resize-diag]`、`[keyboard-routing]`、`[agent-signal]` 三个高噪声 tag **默认关闭**，需显式开启后才会落盘：
 >
 > ```bash
 > defaults write com.openowl.app.dev log.resizeDiag -bool YES
 > defaults write com.openowl.app.dev log.keyboardRouting -bool YES
+> defaults write com.openowl.app.dev log.agentSignal -bool YES
 > ```
+>
+> `[agent-signal]` 记录每个 pane 的标题、OSC 9;4 进度、桌面通知、bell、命令结束（REQ-005 §3 的实测就是用它录的）；Codex 工作时每秒改约 10 次标题，所以默认关。
 >
 > `.dev` 后缀不能省：Debug 构建的 bundle ID 是 `com.openowl.app.dev`，有独立的 UserDefaults domain；Release 构建读 `com.openowl.app`。上面示例中的 `[resize-diag]` 行只有在开启后才会出现。
 
@@ -90,6 +93,7 @@ AppLogger.log("resize-diag", "frame=%.1fx%.1f", width, height)
 | 2026-08-08 | 新增 `[terminal-drop]` 拖放链路日志：`TerminalScrollView` 与 `TerminalNSView` 的 `draggingEntered` / `draggingUpdated` / `prepareForDragOperation` / `performDragOperation` 从裸 `NSLog` 或无日志迁移到 `AppLogger`，Release 也落盘。排查拖图片"放不进来"时第一次有据可查 |
 | 2026-08-06 | `emit()` 的 `dateFormatter.string(from:)` 从调用者线程移入 serial queue：`DateFormatter` 非线程安全，并发调用会产生非法 UTF-8，`data(using: .utf8)` 返回 nil 导致整行日志被静默吞掉；还会丢失 `\n`，后续行直接拼在前一行末尾 |
 | 2026-08-04 | 窗格拖拽埋点从裸 `NSLog` 迁到 `AppLogger`（tag `pane-drag`）。之前拖拽日志只进系统日志不落盘，导致排查拖拽 bug 时日志文件里查无此事 |
+| 2026-11-13 | 新增默认关闭的 `agent-signal` tag（`log.agentSignal`），REQ-005 agent 信号实测用 |
 | 2026-06-25 | `resize-diag` layout 日志降噪，只记录尺寸变化，避免终端输出热路径重复写日志 |
 | 2026-06-05 | 新增 file-editor-state 示例与恢复跳过语义 |
 | 2026-06-04 | resize-diag 示例更新为 `syncSurfaceSize`，补充隐藏 pane 尺寸跳过语义 |

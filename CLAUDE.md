@@ -51,6 +51,7 @@ openOwl/
 │   ├── Inspector/          # 右侧检视面板（Files / Changes）
 │   ├── Palette/            # ⌘⇧P 命令面板
 │   ├── Sidebar/            # Spaces 侧栏
+│   ├── Agents/             # agent pane 状态（侧栏 Agents 区、⇧⌘J）
 │   └── StatusBar/          # 底部状态栏
 ├── Services/
 │   ├── GitService.swift    # git CLI 封装

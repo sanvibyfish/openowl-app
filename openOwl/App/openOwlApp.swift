@@ -12,6 +12,7 @@ struct openOwlApp: App {
     @State private var claudeStatusStore = ClaudeStatusStore()
     @State private var inspectorStore = InspectorStore()
     @State private var commandPalette = CommandPaletteStore()
+    @State private var agentStatusStore = AgentStatusStore()
     @Environment(\.openSettings) private var openSettings
     /// Remote session control server (REQ-010). Starts with the app; the socket
     /// is 0600 in Application Support so only this user can attach.
@@ -45,6 +46,7 @@ struct openOwlApp: App {
                 .environment(claudeStatusStore)
                 .environment(inspectorStore)
                 .environment(commandPalette)
+                .environment(agentStatusStore)
                 .environment(appDelegate.resourceMonitor)
                 .onAppear {
                     // Apply saved appearance preference (system/light/dark)
@@ -57,15 +59,25 @@ struct openOwlApp: App {
                     appDelegate.fileExplorerStore = fileExplorerStore
                     appDelegate.editorStore = editorStore
                     appDelegate.commandPalette = commandPalette
+                    appDelegate.agentStatusStore = agentStatusStore
                     appDelegate.openSettings = openSettings
                     workspaceStore.destroyPaneHandler = { [weak ghosttyManager] paneID in
                         ghosttyManager?.destroyPane(paneID)
+                        agentStatusStore.remove(paneID)
                     }
                     workspaceStore.onContextDidChange = {
                         syncActiveProjectContext()
                     }
                     ghosttyManager.onPaneTitleChanged = { paneID, title in
                         workspaceStore.updateTitle(for: paneID, title: title)
+                        agentStatusStore.apply(.title(title), to: paneID) {
+                            ghosttyManager.foregroundProcessName(for: paneID)
+                        }
+                    }
+                    ghosttyManager.onPaneAgentSignal = { paneID, signal in
+                        agentStatusStore.apply(signal, to: paneID) {
+                            ghosttyManager.foregroundProcessName(for: paneID)
+                        }
                     }
                     ghosttyManager.onPanePwdChanged = { paneID, pwd in
                         workspaceStore.updatePanePwd(paneID: paneID, pwd: pwd)
@@ -83,6 +95,7 @@ struct openOwlApp: App {
                             workspace: workspaceStore,
                             ghostty: ghosttyManager,
                             projects: projectStore,
+                            agents: agentStatusStore,
                             takeovers: remoteTakeovers
                         )
                         server.start()
@@ -97,9 +110,17 @@ struct openOwlApp: App {
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
                     ghosttyManager.startBackgroundTick()
+                    syncViewedAgentPane()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                     ghosttyManager.stopBackgroundTick()
+                    syncViewedAgentPane()
+                }
+                .onChange(of: workspaceStore.activeFocusedPaneID) { _, _ in
+                    syncViewedAgentPane()
+                }
+                .onChange(of: editorStore.front) { _, _ in
+                    syncViewedAgentPane()
                 }
                 .onChange(of: projectStore.activeProjectID) { _, _ in
                     syncActiveProjectContext()
@@ -184,6 +205,15 @@ struct openOwlApp: App {
                 dir = next
             }
         }
+    }
+
+    /// The pane in front of the user, for agent status: a turn that ends
+    /// there, or a done pane they come back to, needs no "done" mark.
+    @MainActor
+    private func syncViewedAgentPane() {
+        agentStatusStore.viewedPaneID = NSApp.isActive && editorStore.front == .terminal
+            ? workspaceStore.activeFocusedPaneID
+            : nil
     }
 
     @MainActor

@@ -132,6 +132,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     weak var fileExplorerStore: FileExplorerStore?
     weak var editorStore: EditorStore?
     weak var commandPalette: CommandPaletteStore?
+    weak var agentStatusStore: AgentStatusStore?
     /// SwiftUI's Settings opener, for the palette-only Settings commands.
     var openSettings: OpenSettingsAction?
     private var localKeyMonitor: Any?
@@ -346,13 +347,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// nil until openOwlApp has handed over the stores.
     private var commandContext: AppCommandContext? {
         guard let workspaceStore, let editorStore, let inspectorStore, let projectStore,
-              let commandPalette, let openSettings else { return nil }
+              let commandPalette, let agentStatusStore, let openSettings else { return nil }
         return AppCommandContext(
             workspace: workspaceStore,
             editor: editorStore,
             inspector: inspectorStore,
             projects: projectStore,
             palette: commandPalette,
+            agents: agentStatusStore,
             openSettings: openSettings
         )
     }

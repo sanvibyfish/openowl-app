@@ -23,6 +23,13 @@ struct AgentNameTests {
         #expect(GhosttyAppManager.agentName(forExecutablePath: "/Users/me/.codex/bin/codex") == "codex")
     }
 
+    /// `~/.bun/bin/codex` resolves to the npm package's launcher script.
+    @Test func detectsCodexLauncherScript() {
+        #expect(GhosttyAppManager.agentName(
+            forExecutablePath: "/Users/me/node_modules/@openai/codex/bin/codex.js"
+        ) == "codex")
+    }
+
     @Test func detectsPi() {
         #expect(GhosttyAppManager.agentName(forExecutablePath: "/Users/me/.pi/agent/bin/pi") == "pi")
     }

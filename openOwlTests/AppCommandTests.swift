@@ -41,9 +41,9 @@ struct AppCommandTests {
         let menu = AppCommand.all.filter { $0.menu == .view }
         #expect(menu.map(\.title) == [
             "Terminal", "Files", "Changes", "Quick Open", "Command Palette…", "Toggle Sidebar",
-            "Markdown Preview",
+            "Markdown Preview", "Jump to Agent Needing You",
         ])
-        #expect(menu.map { $0.shortcut?.display } == [nil, "⇧⌘E", "⇧⌘G", "⌘P", "⇧⌘P", "⌃⌘S", "⇧⌘V"])
+        #expect(menu.map { $0.shortcut?.display } == [nil, "⇧⌘E", "⇧⌘G", "⌘P", "⇧⌘P", "⌃⌘S", "⇧⌘V", "⇧⌘J"])
     }
 
     @Test func menuShortcuts_areUnique() {
@@ -113,6 +113,12 @@ struct AppCommandTests {
         #expect(!enabled(.toggleMarkdownPreview, terminalFocused))
         #expect(!enabled(.toggleMarkdownPreview, AppCommandState(front: .editor)))
         #expect(enabled(.toggleMarkdownPreview, AppCommandState(front: .editor, canToggleMarkdownPreview: true)))
+    }
+
+    /// Disabled while nobody waits, so ⇧⌘J reaches the terminal.
+    @Test func jumpToAgent_needsAnAgentWaiting() {
+        #expect(!enabled(.jumpToAgent, terminalFocused))
+        #expect(enabled(.jumpToAgent, AppCommandState(hasAgentNeedingYou: true)))
     }
 
     @Test func createWorktree_followsState() {

@@ -12,6 +12,7 @@
 		02119EE617DF093C5AC6E1BA /* ProjectStoreHelpersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7275948704BB7EA41DA98E21 /* ProjectStoreHelpersTests.swift */; };
 		03E4037BB16E1CAFAD0AAB1A /* GhosttyConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9FDFE104B8726AFD0EF477D /* GhosttyConfig.swift */; };
 		05AC7232364220B07F6B1EB0 /* GhosttyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73CF89807648285D325F0F65 /* GhosttyApp.swift */; };
+		0687988A9A3B2DBE83B35A10 /* AgentStatusStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4B89823E13AF232D7616A8F /* AgentStatusStore.swift */; };
 		06EF6FC70AE06D5D9FB2EE60 /* TerminalSurfaceRetentionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21DD4CFA52278B0DEC5F0003 /* TerminalSurfaceRetentionTests.swift */; };
 		0C4C5FD6D4339741C90633BE /* OpenOwlScriptSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B4BF96596776B42B728A4BA /* OpenOwlScriptSupport.swift */; };
 		11EBF5E7A629AA299047B495 /* EditorStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CEFD82B30A7648629703110 /* EditorStoreTests.swift */; };
@@ -30,6 +31,7 @@
 		341CE8798D17A6689AFE58C1 /* InspectorStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFE5F5303AD1C979BC97DD50 /* InspectorStore.swift */; };
 		353ACF103CA9D06035ACDFC2 /* MainCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68D3DB2F7A8205947FDD8A24 /* MainCard.swift */; };
 		353D99F512065C7E8FD7EDFB /* GhosttyInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DE94F3F69D57F740DD9C966 /* GhosttyInput.swift */; };
+		3775BDC162BA00AA961422C4 /* AgentsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E98D43EED7AB728882EA1CB /* AgentsSection.swift */; };
 		388EA7165F5125E4C22AF151 /* AppLoggerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F6E21E83880E06B25CFF983 /* AppLoggerTests.swift */; };
 		3934CA51BCADFC15078F9535 /* NumberShortcutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A39BCBACCD2C8AB79C4F395 /* NumberShortcutTests.swift */; };
 		3BFAE7556F24CD28E167FE83 /* MarkdownPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6ED58E21C5B3560790F6E145 /* MarkdownPreview.swift */; };
@@ -58,6 +60,7 @@
 		66DBBBCCC6B587236E50B8EF /* RemoteTakeoverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEB32C97D0B8A8E06ECB1EE3 /* RemoteTakeoverTests.swift */; };
 		68788EBB23DEB13BEE399A1A /* OpenOwlScriptWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3AE9C141F2A562E6ED6297B /* OpenOwlScriptWindow.swift */; };
 		68E8E1B4A11A9861636A80B3 /* BranchNameGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C32FF68B777207179BFEFB0 /* BranchNameGenerator.swift */; };
+		6BAF4BA90323E69E4A8F29EC /* AgentStatusMachineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F68706F74CB11CAABAB26F4B /* AgentStatusMachineTests.swift */; };
 		6BBD6B72F4001B15A9D35F94 /* SpinningIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61BBAD397E75BD6423E0EB63 /* SpinningIcon.swift */; };
 		6BD87F1582F09A111CA1DAEE /* GitServiceParsingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AF40C4BACE1CDD1ECD6157 /* GitServiceParsingTests.swift */; };
 		74FE7A1F5BA13B861AD79A03 /* UntrustedURLTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5626929622B22EC8E9D701CC /* UntrustedURLTests.swift */; };
@@ -177,6 +180,7 @@
 		5A99F1BD2E832DC109BCC03A /* AppLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLogger.swift; sourceTree = "<group>"; };
 		5B858CC0298C2319B08C01B9 /* MarkdownPreviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownPreviewTests.swift; sourceTree = "<group>"; };
 		5BAFE9E75DAA3DB62ECD73CB /* FileWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileWatcher.swift; sourceTree = "<group>"; };
+		5E98D43EED7AB728882EA1CB /* AgentsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentsSection.swift; sourceTree = "<group>"; };
 		61BBA8C4BCDD5442FF64552D /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
 		61BBAD397E75BD6423E0EB63 /* SpinningIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinningIcon.swift; sourceTree = "<group>"; };
 		61C1A374304AF8134D201B42 /* GitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitService.swift; sourceTree = "<group>"; };
@@ -241,6 +245,7 @@
 		CC2A87338545E6774A2E78BC /* NSApplication+AppleScript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NSApplication+AppleScript.swift"; sourceTree = "<group>"; };
 		CE0A597E1EC1F43E6575658B /* openOwl.sdef */ = {isa = PBXFileReference; path = openOwl.sdef; sourceTree = "<group>"; };
 		D3F88A4C649AE808F422E1D1 /* SectionTitle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SectionTitle.swift; sourceTree = "<group>"; };
+		D4B89823E13AF232D7616A8F /* AgentStatusStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentStatusStore.swift; sourceTree = "<group>"; };
 		D9BBA0458FAE44C6C23D13F3 /* OpenOwlScriptInputTextCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenOwlScriptInputTextCommand.swift; sourceTree = "<group>"; };
 		DB671E763D87E90D400A8ED9 /* TerminalSearchOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalSearchOverlay.swift; sourceTree = "<group>"; };
 		E22194F6F6C95F089E90EFA4 /* AppCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCommand.swift; sourceTree = "<group>"; };
@@ -252,6 +257,7 @@
 		F4A399AD3FF07B92C37CB914 /* AgentNameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentNameTests.swift; sourceTree = "<group>"; };
 		F55B1F7B1BFEBE824E839A54 /* ProjectStorePersistenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectStorePersistenceTests.swift; sourceTree = "<group>"; };
 		F5BCF2DFA7863BDF0B13FA97 /* BranchNameGeneratorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BranchNameGeneratorTests.swift; sourceTree = "<group>"; };
+		F68706F74CB11CAABAB26F4B /* AgentStatusMachineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentStatusMachineTests.swift; sourceTree = "<group>"; };
 		F6C7B0DBA130E23B413EA3A8 /* GitChangesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitChangesView.swift; sourceTree = "<group>"; };
 		F733F678544F126652F6B93E /* TerminalWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalWorkspaceView.swift; sourceTree = "<group>"; };
 		F82D68EDEACC74717AAF913C /* MaximizePaneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaximizePaneTests.swift; sourceTree = "<group>"; };
@@ -277,6 +283,7 @@
 			isa = PBXGroup;
 			children = (
 				F4A399AD3FF07B92C37CB914 /* AgentNameTests.swift */,
+				F68706F74CB11CAABAB26F4B /* AgentStatusMachineTests.swift */,
 				C178B13CE4AFAF617E0718EA /* AppCommandTests.swift */,
 				419DD400A66E6A28C6F5DDAA /* AppleScriptTerminalControlTests.swift */,
 				6F6E21E83880E06B25CFF983 /* AppLoggerTests.swift */,
@@ -361,6 +368,7 @@
 		31FEC93EF6867CC4561BCB6B /* Features */ = {
 			isa = PBXGroup;
 			children = (
+				9337FD659E1C942F60552395 /* Agents */,
 				3D4A58E98DD146B6FF542CBA /* AppleScript */,
 				147A9D45F3570BB92F7E5263 /* Editor */,
 				EBC783796EA12BFD733DB048 /* FileExplorer */,
@@ -467,6 +475,15 @@
 				AF80CDA8952C03CD390B6A1D /* InspectorPanel.swift */,
 			);
 			path = Inspector;
+			sourceTree = "<group>";
+		};
+		9337FD659E1C942F60552395 /* Agents */ = {
+			isa = PBXGroup;
+			children = (
+				5E98D43EED7AB728882EA1CB /* AgentsSection.swift */,
+				D4B89823E13AF232D7616A8F /* AgentStatusStore.swift */,
+			);
+			path = Agents;
 			sourceTree = "<group>";
 		};
 		954854B95DD331E285589331 /* Sidebar */ = {
@@ -672,6 +689,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C26478BB87204CD5FA725D88 /* AgentNameTests.swift in Sources */,
+				6BAF4BA90323E69E4A8F29EC /* AgentStatusMachineTests.swift in Sources */,
 				2AC348B8B7E40E86D913521D /* AppCommandTests.swift in Sources */,
 				388EA7165F5125E4C22AF151 /* AppLoggerTests.swift in Sources */,
 				76614BF00160F7D55908ADBD /* AppleScriptTerminalControlTests.swift in Sources */,
@@ -719,6 +737,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0687988A9A3B2DBE83B35A10 /* AgentStatusStore.swift in Sources */,
+				3775BDC162BA00AA961422C4 /* AgentsSection.swift in Sources */,
 				BFDA51E9AE6FDB5B7C0BCF23 /* AppCommand.swift in Sources */,
 				D4E0202304DEB18FD601BAC5 /* AppDelegate+AppleScript.swift in Sources */,
 				BBD5731ED2E2CA722DF77BA0 /* AppDelegate.swift in Sources */,

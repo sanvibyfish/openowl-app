@@ -14,7 +14,7 @@
 - 状态栏加 Remote、资源占用、⌘⇧P；新增命令面板
 - 远程接管在桌面可见：卡片横幅、侧栏 / tab 图标、状态栏计数、Settings › Remote access
 
-终端内核、Git 服务、文件监听、编辑器引擎（CodeEdit）、AppleScript 对象模型、远程控制协议都不改。不做 Agents 区、原生 iOS、GPUI。
+终端内核、Git 服务、文件监听、编辑器引擎（CodeEdit）、AppleScript 对象模型、远程控制协议都不改。不做原生 iOS、GPUI。Agents 区原先不做，2026-11-13 用户决定恢复，按 [REQ-005](REQ-005-terminal-notifications.md) 实现。
 
 ## 关键决策
 
@@ -61,3 +61,4 @@
 | 2026-11-13 | 侧栏改为仓库分组（用户确认）：仓库标题不可选（悬停 `+` = Create Worktree，右键仓库级操作），主 checkout（`house` + 分支 + “main” 标签）与 worktree 平级；只列有终端 tab 或含选中 Space 的仓库，不活跃 checkout 收进 “N more worktrees”，不活跃仓库进 “Spaces” 旁 `+` popover（Open Folder… + Inactive）；⌃1–9 只给 Home + 活跃 checkout 编号，命令面板 `#` 仍列全部。见 [FEAT-006](../features/006-project-sidebar.md) |
 | 2026-11-13 | 侧栏去掉 “N more worktrees” 折叠：活跃仓库下列出全部 checkout（用户反馈） |
 | 2026-11-13 | 侧栏主 checkout 去掉 “main” 标签，只用图标区分（用户反馈） |
+| 2026-11-13 | 恢复 Agents 区（用户决定）：侧栏 Spaces 与 Settings 之间的 Agents 区、⇧⌘J、状态栏 `N working · N needs you`、tab chip 状态字形，状态按实测终端信号推导，见 [REQ-005](REQ-005-terminal-notifications.md)、[FEAT-006](../features/006-project-sidebar.md) |

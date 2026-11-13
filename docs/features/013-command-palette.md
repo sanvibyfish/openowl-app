@@ -36,6 +36,7 @@ REQ-011 T6。一份命令注册表 `AppCommand.all` 同时生成菜单栏的 Ter
 | Command Palette… | View | ⇧⌘P | 总是（面板里不列它自己） |
 | Toggle Sidebar | View | ⌃⌘S | 总是 |
 | Markdown Preview（面板：Toggle Markdown Preview） | View | ⇧⌘V | Markdown 文件 tab 在前（不是 diff），文本已读入，不是大文件模式；见 [FEAT-004](004-file-explorer.md) §3.9 |
+| Jump to Agent Needing You | View | ⇧⌘J | 有 agent pane 在等你（REQ-005）；跳到等得最久的那个（Space → tab → pane，终端在前）。没人等时禁用，⇧⌘J 照常交给终端 |
 | Create Worktree | 仅面板 | — | 活动 Space 是项目或其 worktree，根项目已有分支前缀且没有正在创建的 worktree；建在根项目上 |
 | Remote Access Settings | 仅面板 | — | 总是；打开 Settings 并停在 Remote access 页 |
 | Settings | 仅面板 | ⌘,（Settings 窗口自带） | 总是 |
@@ -81,5 +82,6 @@ REQ-011 T6。一份命令注册表 `AppCommand.all` 同时生成菜单栏的 Ter
 | 日期 | 说明 |
 |------|------|
 | 2026-11-13 | 侧栏只列活跃仓库后：Spaces 组仍列全部 Space（不活跃的仓库从这里也能到达），⌃1–9 提示改按侧栏编号；Space 行图标的 `.project` 改名 `.mainCheckout` |
+| 2026-11-13 | REQ-005：新增 Jump to Agent Needing You（View 菜单，⇧⌘J），`AppCommandState.hasAgentNeedingYou`；`AppCommandContext` 新增 `agents` 与 `activatePane(_:)`（侧栏 Agents 行共用） |
 | 2026-11-08 | REQ-011 T7：新增 Markdown Preview（View 菜单，⇧⌘V，面板 “Toggle Markdown Preview”），`AppCommandState.canToggleMarkdownPreview` |
 | 2026-11-08 | 创建：REQ-011 T6 `AppCommand` 注册表生成 Terminal / View 菜单与 `validateMenuItem`；⌘⇧P 命令面板（Spaces / Commands、模糊匹配、`>` / `#` 前缀、焦点归还、140 / 100ms 动效）；状态栏提示可点击。新增 `AppCommandTests`、`CommandPaletteTests` |

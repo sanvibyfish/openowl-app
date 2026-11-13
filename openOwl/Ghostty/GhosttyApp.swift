@@ -42,6 +42,9 @@ final class GhosttyAppManager {
     )
     var onPaneTitleChanged: ((UUID, String) -> Void)?
     var onPanePwdChanged: ((UUID, String) -> Void)?
+    /// OSC 9;4 progress, desktop notifications and command-finished reports,
+    /// for agent status (REQ-005). Titles go through `onPaneTitleChanged`.
+    var onPaneAgentSignal: ((UUID, AgentSignal) -> Void)?
     /// Called when ghostty wants to open a URL/path (cmd+click on a hyperlink
     /// or detected path). Return `true` if the host handled it (suppresses
     /// ghostty's default `NSWorkspace.open`); return `false` to let ghostty's
@@ -441,7 +444,34 @@ final class GhosttyAppManager {
         // Agents installed under their own version directories report names like
         // "2.1.312" (Claude Code) or "node" (pi); prefer the agent behind it.
         if let agent = agentName(forExecutablePath: path) { return agent }
+        // npm / bun installs (Codex) run as `node <script>`: the agent is in
+        // the script's resolved path.
+        if ["node", "bun"].contains(name),
+           let script = scriptArgument(pid: pid),
+           let agent = agentName(forExecutablePath: URL(fileURLWithPath: script).resolvingSymlinksInPath().path) {
+            return agent
+        }
         return name
+    }
+
+    static func scriptArgument(pid: pid_t) -> String? {
+        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
+        var size = 0
+        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > 0 else { return nil }
+        var buffer = [UInt8](repeating: 0, count: size)
+        guard sysctl(&mib, 3, &buffer, &size, nil, 0) == 0 else { return nil }
+        return scriptArgument(fromProcArgs: Array(buffer.prefix(size)))
+    }
+
+    /// argv[1] from a KERN_PROCARGS2 buffer: argc (Int32), the exec path,
+    /// NUL padding, then argv[0], argv[1], … each NUL-terminated.
+    static func scriptArgument(fromProcArgs data: [UInt8]) -> String? {
+        guard data.count > 4 else { return nil }
+        let argc = data.prefix(4).withUnsafeBytes { $0.loadUnaligned(as: Int32.self) }
+        guard argc >= 2 else { return nil }
+        let fields = data.dropFirst(4).split(separator: 0)
+        guard fields.count >= 3 else { return nil }
+        return String(decoding: fields[fields.startIndex + 2], as: UTF8.self)
     }
 
     /// Which coding agent an executable path belongs to, when it is one.
@@ -626,20 +656,33 @@ final class GhosttyAppManager {
             return false
 
         case GHOSTTY_ACTION_PROGRESS_REPORT:
+            guard let paneID = paneID(for: target) else { return false }
             let report = action.action.progress_report
-            AppLogger.log("agent-signal", "pane=\(paneID(for: target)?.uuidString ?? "nil") PROGRESS_REPORT state=\(report.state.rawValue) progress=\(report.progress)")
+            AppLogger.log("agent-signal", "pane=\(paneID.uuidString) PROGRESS_REPORT state=\(report.state.rawValue) progress=\(report.progress)")
+            switch report.state {
+            case GHOSTTY_PROGRESS_STATE_INDETERMINATE:
+                onPaneAgentSignal?(paneID, .progress(active: true))
+            case GHOSTTY_PROGRESS_STATE_REMOVE:
+                onPaneAgentSignal?(paneID, .progress(active: false))
+            default:
+                break
+            }
             return false
 
         case GHOSTTY_ACTION_DESKTOP_NOTIFICATION:
+            guard let paneID = paneID(for: target) else { return false }
             let note = action.action.desktop_notification
             let title = note.title.map { String(cString: $0) } ?? ""
             let body = note.body.map { String(cString: $0) } ?? ""
-            AppLogger.log("agent-signal", "pane=\(paneID(for: target)?.uuidString ?? "nil") DESKTOP_NOTIFICATION title=\(title.debugDescription) body=\(body.debugDescription)")
+            AppLogger.log("agent-signal", "pane=\(paneID.uuidString) DESKTOP_NOTIFICATION title=\(title.debugDescription) body=\(body.debugDescription)")
+            onPaneAgentSignal?(paneID, .notification(title: title, body: body))
             return false
 
         case GHOSTTY_ACTION_COMMAND_FINISHED:
+            guard let paneID = paneID(for: target) else { return false }
             let finished = action.action.command_finished
-            AppLogger.log("agent-signal", "pane=\(paneID(for: target)?.uuidString ?? "nil") COMMAND_FINISHED exit=\(finished.exit_code) durationNs=\(finished.duration)")
+            AppLogger.log("agent-signal", "pane=\(paneID.uuidString) COMMAND_FINISHED exit=\(finished.exit_code) durationNs=\(finished.duration)")
+            onPaneAgentSignal?(paneID, .commandFinished)
             return false
 
         case GHOSTTY_ACTION_PWD:
@@ -686,9 +729,9 @@ final class GhosttyAppManager {
 
         case GHOSTTY_ACTION_RING_BELL:
             AppLogger.log("agent-signal", "pane=\(paneID(for: target)?.uuidString ?? "nil") RING_BELL")
-            // Swallowed on purpose. Notification handling was removed; claiming
-            // it keeps libghostty from falling back to a system beep when a
-            // stray BEL byte comes through the terminal.
+            // Swallowed on purpose: no coding agent rings it (REQ-005 §3), and
+            // claiming it keeps libghostty from falling back to a system beep
+            // when a stray BEL byte comes through the terminal.
             return true
 
         case GHOSTTY_ACTION_START_SEARCH:

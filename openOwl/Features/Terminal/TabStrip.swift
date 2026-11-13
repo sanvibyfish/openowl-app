@@ -14,6 +14,7 @@ struct TabStrip: View {
     @Environment(EditorStore.self) private var editorStore
     @Environment(GitChangesStore.self) private var gitStore
     @Environment(GhosttyAppManager.self) private var ghosttyManager
+    @Environment(AgentStatusStore.self) private var agents
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var selection
 
@@ -72,6 +73,7 @@ struct TabStrip: View {
                 title: workspace.displayTitle(for: tab),
                 isActive: editorStore.front == .terminal && workspace.activeTabID == tab.id,
                 isRemote: tab.splitTree.allPaneIDs.contains { ghosttyManager.remoteOwners[$0] != nil },
+                agentState: agentState(of: tab),
                 canClose: tabs.count > 1,
                 selection: selection,
                 onSelect: {
@@ -85,6 +87,14 @@ struct TabStrip: View {
                 reduceMotion: reduceMotion
             ))
         }
+    }
+
+    /// Needs you wins over working; done and idle panes show nothing on a chip.
+    private func agentState(of tab: TerminalTabState) -> AgentState? {
+        let states = tab.splitTree.allPaneIDs.compactMap { agents.panes[$0]?.state }
+        if states.contains(.needsYou) { return .needsYou }
+        if states.contains(.working) { return .working }
+        return nil
     }
 
     /// A 1×16 divider, then one chip per open file, then the diff.
@@ -135,6 +145,7 @@ private struct TerminalTabChip: View {
     let title: String
     let isActive: Bool
     let isRemote: Bool
+    let agentState: AgentState?
     let canClose: Bool
     let selection: Namespace.ID
     let onSelect: () -> Void
@@ -148,6 +159,10 @@ private struct TerminalTabChip: View {
             Image(systemName: isRemote ? "iphone" : "terminal")
                 .font(.system(size: 13))
                 .foregroundStyle(isRemote ? AppPalette.remote : (isActive ? AppPalette.textPrimary : AppPalette.textMuted))
+
+            if let agentState {
+                AgentStatusGlyph(state: agentState, size: 9)
+            }
 
             Text(title)
                 .font(.system(size: 13))
