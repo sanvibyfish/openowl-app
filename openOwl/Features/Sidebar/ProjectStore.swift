@@ -124,7 +124,7 @@ final class ProjectStore {
     }
 
     /// Flat ordered list: each root project followed by its worktrees.
-    /// Sidebar Space order (`SpaceRow.rows`), which ⌃1–9 follows.
+    /// Space order (`SpaceRow.rows`); the sidebar and ⌃1–9 follow it.
     var orderedProjectTabs: [ProjectItem] {
         var result: [ProjectItem] = []
         for root in rootProjects {

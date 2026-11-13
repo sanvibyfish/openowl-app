@@ -1,6 +1,6 @@
 # FEAT-006: 项目管理侧边栏（Space Sidebar）
 
-> 状态：✅ Done | 创建日期：2026-01-10 | 完成日期：2026-03-14 | 布局改版：2026-07-28、2026-11-08（REQ-011 T2）
+> 状态：✅ Done | 创建日期：2026-01-10 | 完成日期：2026-03-14 | 布局改版：2026-07-28、2026-11-08（REQ-011 T2）、2026-11-13（仓库分组）
 
 ---
 
@@ -12,17 +12,19 @@
 
 ## 2. 用户流程
 
-1. **添加项目**: 侧栏 “Spaces” 标签右侧 `+` 打开文件夹选择器
-2. **切换 Space**: 点 Home、项目或 worktree 行，终端 / Git / 文件浏览器同步切换；选中背景以 `matchedGeometryEffect` 滑到新行（`AppMotion.selection`，减弱动态效果时改为淡入淡出）
-3. **Home**: 列表第一行（monogram `~`），即唯一的 free terminal namespace；要多个 shell 就在 Home 里开 tab（⌘T）
-4. **Worktree**: 每个项目下缩进列出它的 worktree（分支图标 + 分支名）；项目行右键 → Create Worktree（新 worktree 创建后自动选中，创建中项目行右侧显示进度）
-5. **右键菜单**: 项目行 Create Worktree / Copy Path / Reveal in Finder / Remove Project（只从列表移除，不删磁盘文件）；worktree 行 Rename Branch… / Copy Path / Reveal in Finder / Archive Worktree；Home 行没有菜单
-6. **远程接管**: 某个 Space 里任一 pane 被远程 `openowl` 客户端接管（`GhosttyAppManager.remoteOwners`）时，该行名字后显示青色手机图标
-7. **底部**: “Settings” 打开设置窗口；“Remote access” 打开设置并定位到 Remote access 页，右侧显示 `Ready` 或 `N attached`（青色）
-8. **顶部**: 红绿灯、owl 标志 + “openOwl”、搜索按钮（Quick Open，同 ⌘P）、收起侧栏按钮
-9. **收起 / 展开**: 顶部按钮、View › Toggle Sidebar（⌃⌘S）；收起后主列顶部行给红绿灯留位，并显示“展开侧栏”按钮。动画 `AppMotion.sidebar`
-10. **调宽**: 拖侧栏右边缘，220–360pt
-11. **关闭项目**: `Cmd+W` 关掉项目最后一个终端 → 选中态切回 Home；项目行仍留在列表里
+1. **添加 / 重新打开项目**: 侧栏 “Spaces” 标签右侧 `+` 弹出 popover：第一项 “Open Folder…” 打开文件夹选择器，其下 “Inactive” 列出侧栏当前没列出的仓库，点一个即激活它
+2. **两级列表**: 仓库是组标题（monogram + 项目名，12/500 muted，不可选中、没有选中背景），其下同一缩进列出它的 checkout：主 checkout（`house` 图标 + 当前分支 `lastBranch`，分支未知时显示项目名，右侧淡色 “main” 标签）和各 worktree（分支图标 + 分支名）。主 checkout 与 worktree 平级
+3. **只列活跃的仓库**: 列表 = Home + 至少有一个 checkout 开着终端 tab（`TerminalWorkspaceStore.hasTabs(for:)`）或包含当前选中 Space 的仓库。仓库下只列有 tab 或选中的 checkout，其余（包括没开的主 checkout）收进一行淡色 “N more worktrees”，点开就地展开；展开状态只在本次运行内有效，不持久化。其他仓库只在 `+` popover 和命令面板 `#` 里
+4. **切换 Space**: 点 Home、主 checkout 或 worktree 行，终端 / Git / 文件浏览器同步切换；选中背景以 `matchedGeometryEffect` 滑到新行（`AppMotion.selection`，减弱动态效果时改为淡入淡出）。点 “N more” 里的行后它变成选中项，移到上方的活跃行里
+5. **Home**: 列表第一行（monogram `~`），即唯一的 free terminal namespace；要多个 shell 就在 Home 里开 tab（⌘T）
+6. **Worktree**: 悬停仓库标题显示 `+`（Create Worktree，`branchPrefix` 缺失或创建中时禁用；新 worktree 创建后自动选中，创建中标题右侧显示进度）
+7. **右键菜单**: 仓库标题 Create Worktree / Copy Path / Reveal in Finder / Remove Project（只从列表移除，不删磁盘文件）；主 checkout 行 Copy Path / Reveal in Finder；worktree 行 Rename Branch… / Copy Path / Reveal in Finder / Archive Worktree；Home 行没有菜单
+8. **远程接管**: 某个 Space 里任一 pane 被远程 `openowl` 客户端接管（`GhosttyAppManager.remoteOwners`）时，该行名字后显示青色手机图标
+9. **底部**: “Settings” 打开设置窗口；“Remote access” 打开设置并定位到 Remote access 页，右侧显示 `Ready` 或 `N attached`（青色）
+10. **顶部**: 红绿灯、owl 标志 + “openOwl”、搜索按钮（Quick Open，同 ⌘P）、收起侧栏按钮
+11. **收起 / 展开**: 顶部按钮、View › Toggle Sidebar（⌃⌘S）；收起后主列顶部行给红绿灯留位，并显示“展开侧栏”按钮。动画 `AppMotion.sidebar`
+12. **调宽**: 拖侧栏右边缘，220–360pt
+13. **关闭 checkout**: `Cmd+W` 关掉某 checkout 最后一个终端（`.projectEmptied`）→ 选中态切回 Home，该 checkout 不再有 tab 也不再选中，于是落进 “N more”；仓库没有活跃 checkout 时整组从列表消失，回到 `+` popover
 
 ## 3. 技术实现
 
@@ -111,7 +113,7 @@ Worktree 目录统一存放在 `~/.openowl/workspace/projects/` 下。
 
 ```
 openOwl/Features/Sidebar/
-├── SpaceSidebar.swift     # 侧栏 UI + SpaceRow（行模型、远程 namespace 映射）
+├── SpaceSidebar.swift     # 侧栏 UI + SpaceRow（Space 行模型、远程 namespace 映射）+ SpaceSidebarModel（分组 / 隐藏 / 编号）
 ├── WorktreeActions.swift  # WorktreeArchive / WorktreeAlert / createWorktreeReportingFailure / promptRenameWorktree
 ├── ProjectStore.swift     # 数据 / 持久化 + worktree 创建与归档的进行中状态
 └── BookmarkStore.swift
@@ -129,8 +131,10 @@ worktree 的创建与归档流程都住在 `ProjectStore`，视图只调用它 �
 │ ●●● openOwl ⌕◧│ TabStrip 48pt  tabs + Files Chg│
 │ Spaces       +├──────────────────┬───────────┤
 │ ~ Home        │ MainCard         │ Inspector │
-│ A app    main │ (header + 终端)   │ (Files /  │
-│     ⑂ dev/x   │                  │  Changes) │
+│ A app        +│ (header + 终端)   │ (Files /  │
+│   ⌂ feat  main│                  │  Changes) │
+│   ⑂ dev/x     │                  │           │
+│   › 2 more wt │                  │           │
 │ ───────────── │                  │           │
 │ Settings      │                  │           │
 │ Remote  Ready │                  │           │
@@ -139,13 +143,16 @@ worktree 的创建与归档流程都住在 `ProjectStore`，视图只调用它 �
 └───────────────────────────────────────────────┘
 ```
 
-- 行：高 32、圆角 7；项目行 18×18 monogram（色相 hash 使用 `magnitude` 计算 palette 索引，`Int.min` 不会溢出）+ 名称 + 右侧分支（`lastBranch`）；worktree 行左缩进 34，分支图标 + 分支名；选中行背景 `AppPalette.selected`、文字 `textPrimary`，其余 `textRowIdle`，悬停 `AppPalette.hover`
-- 行模型 `SpaceRow.rows(homeID:orderedProjects:)`：Home 在前，之后按 `ProjectStore.orderedProjectTabs`（每个 root 后跟它的 worktree）。列出全部 root，不再区分「激活 / 非激活」
+- 仓库标题（`RepositoryHeader`）：高 28、上方多留 6，18×18 monogram（色相 hash 使用 `magnitude` 计算 palette 索引，`Int.min` 不会溢出）+ 项目名 12/500 `textMuted`；不是 Button，不参与选中；悬停显示 26×26 `+`（Create Worktree），创建中换成进度
+- checkout 行（`SpaceRowView`）：高 32、圆角 7、左缩进 34；主 checkout `house` 图标 + `SpaceRow.sidebarTitle`（`lastBranch ?? 项目名`）+ 右侧 “main” 标签（11/500 `textFaint`）；worktree 分支图标 + 分支名；选中行背景 `AppPalette.selected`、文字 `textPrimary`，其余 `textRowIdle`，悬停 `AppPalette.hover`。Home 行左缩进 8、monogram `~`
+- “N more worktrees” 行（`MoreWorktreesRow`）：高 26、左缩进 34、chevron + 12pt `textFaint`；展开状态是视图 `@State`（按仓库 ID），不持久化
+- 行模型 `SpaceRow.rows(homeID:orderedProjects:)`：全部 Space，Home 在前，之后按 `ProjectStore.orderedProjectTabs`（每个主 checkout 后跟它的 worktree）；命令面板用它，所以面板列出侧栏隐藏的 Space
+- 侧栏模型 `SpaceSidebarModel`（`current(projects:workspace:)`）：`groups`（每个活跃仓库的 `live` / `collapsed` checkout）、`inactiveRepositories`（`+` popover）、`numberedSpaces`（Home + 各组 `live`，即 ⌃1–9 的编号；仓库标题、“N more” 行和其中的 checkout 不编号）。活跃 = `hasTabs(for:)` 或等于 `ProjectStore.activeKind`；两个 store 都是 `@Observable`，tab 开关、选中变化时列表自动刷新
 - 点击行 = `ProjectStore.activate(namespace)`，项目走 `activateProject`，同样经过 editor context 审批（有未保存文件时先保存，失败则不切换）
 - 远程图标：`SpaceRow.remoteNamespaces` 把 `remoteOwners` 的 paneID 经 `TerminalWorkspaceStore.location(of:)` 映射到 namespace
 - **隐藏标题栏**：`WindowGroup` 用 `.windowStyle(.hiddenTitleBar)`，`ContentView` 忽略顶部安全区，侧栏头部和主列顶部行从窗口顶边开始。`TrafficLightsPositioner` 把标题栏容器拉高到 48pt 并把三个按钮垂直居中（窗口 resize、退出全屏后 AppKit 会重排标题栏，届时重新定位）；侧栏头部左侧留 78pt 给红绿灯。内容盖住了标题栏，所以拖动窗口靠 `WindowDragArea`（侧栏头部、主列顶部行的空白处），双击按系统设置缩放 / 最小化
 - 主列顶部行是 Tab 行（`TabStrip`，REQ-011 T3）：终端 tab、Files / Changes 按钮，空白处拖动窗口，侧栏收起时显示“展开侧栏”按钮；见 [FEAT-008](008-right-dock.md)
-- ⌃1–9 激活本列表第 N 行的 Space（Home = 1），与侧栏点击走同一个 `activate`
+- ⌃1–9 激活 `numberedSpaces` 第 N 个 Space（Home = 1，之后按侧栏顺序的活跃 checkout），与侧栏点击走同一个 `activate`；命令面板 Space 行的 ⌃ 提示用同一编号，侧栏隐藏的 Space 不显示快捷键
 
 ### 3.8 持久化的界面状态（UserDefaults）
 
@@ -185,6 +192,7 @@ worktree 的创建与归档流程都住在 `ProjectStore`，视图只调用它 �
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-13 | 仓库分组（Conductor 式两级）：仓库成为不可选的组标题（monogram + 名称，悬停 `+` = Create Worktree，右键承接原项目行的 Create Worktree / Copy Path / Reveal / Remove Project）；主 checkout 与 worktree 平级列在其下（`house` 图标 + 分支名 + “main” 标签 / 分支图标 + 分支名），`SpaceRow.Kind.project` 改名 `.mainCheckout`。只列有 tab 或含选中 Space 的仓库，仓库内不活跃的 checkout 收进 “N more worktrees”（就地展开，不持久化），其余仓库移到 “Spaces” 旁 `+` popover（Open Folder… + Inactive 列表）；⌘W 关掉最后一个终端后 checkout 落回 “N more” / popover。⌃1–9 只给 Home + 活跃 checkout 编号（`SpaceSidebarModel.numberedSpaces`），命令面板仍列全部 Space，⌃ 提示跟随该编号 |
 | 2026-11-08 | REQ-011 T3：主列顶部行改为 `TabStrip`，窗口结构图换成卡片 + 检视面板；⌃1–9 按本列表顺序切 Space |
 | 2026-11-08 | REQ-011 T2：`SpaceSidebar` 替代 `ProjectRail` + `ProjectSessionList`（两文件删除）；Home / 项目 / 缩进 worktree 列表、右键菜单承接原 popover 与会话列表的全部操作、远程接管手机图标、Settings / Remote access 底部行、宽度 220–360 可拖并持久化、⌃⌘S 收起；窗口改隐藏标题栏，红绿灯居中于 48pt 顶部行。free terminal 收敛为唯一的 Home（删除 `addFreeTerminal` / `removeFreeTerminal` / `FreeTerminalItem`）；删除只被旧 rail 使用的 `activateLastProject`、`activeRootProject`、`paneInfos(for: String)`、`RailChrome.leftWidth`。worktree 归档 / 创建 / 改名流程移到 `WorktreeActions.swift`，逻辑不变 |
 | 2026-10-11 | 修复安全作用域书签从未在启动时恢复：`load()` 的恢复循环位于迁移分支之前且正常分支提前 `return`，于是只要 `openowl.json` 可读就完全跳过 —— 授权只在"本次会话添加过项目"时存在，项目一被移除 `~/Documents` 就整体变 `Operation not permitted`（终端里的 GitHub runner 因此读不到 `.credentials_rsaparams`、连 `run-helper.sh` 都 exec 不了）。现改为在 `init` 中 `load()` + `seedDefaultProjectIfNeeded()` 之后统一恢复，覆盖 store 文件 / UserDefaults 迁移 / 默认项目三条路径；`startAccessing` 同时改为幂等，避免重复 start 泄漏扩展 |

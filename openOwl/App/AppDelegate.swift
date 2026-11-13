@@ -620,7 +620,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             workspaceStore.selectTab(id: tabs[index].id)
         case .space(let index):
             guard let projectStore else { return }
-            let rows = SpaceRow.rows(homeID: projectStore.freeTerminalID, orderedProjects: projectStore.orderedProjectTabs)
+            let rows = SpaceSidebarModel.current(projects: projectStore, workspace: workspaceStore).numberedSpaces
             guard rows.indices.contains(index) else { return }
             // Switching Spaces should also surface the terminal.
             editorStore?.focusTerminal()

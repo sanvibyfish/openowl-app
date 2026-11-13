@@ -29,7 +29,10 @@ struct CommandPalettePanel: View {
         let spaces = SpaceRow.rows(homeID: projects.freeTerminalID, orderedProjects: projects.orderedProjectTabs)
         return CommandPaletteStore.sections(
             query: palette.query,
-            spaces: CommandPaletteStore.spaceItems(spaces),
+            spaces: CommandPaletteStore.spaceItems(
+                spaces,
+                numbered: SpaceSidebarModel.current(projects: projects, workspace: workspace).numberedSpaces
+            ),
             commands: CommandPaletteStore.commandItems(
                 AppCommand.all,
                 state: context.state(terminalHasKeyboard: true)
@@ -183,7 +186,7 @@ private struct CommandPaletteRow: View {
             switch row.kind {
             case .home:
                 SpaceMonogram(letter: "~", tint: AppPalette.textMuted)
-            case .project:
+            case .mainCheckout:
                 SpaceMonogram(letter: SpaceMonogram.letter(for: row.title), tint: SpaceMonogram.tint(for: row.title))
             case .worktree:
                 symbolTile("arrow.triangle.branch")

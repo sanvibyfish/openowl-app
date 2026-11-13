@@ -54,7 +54,7 @@
 
 ### 基础设施 (Infrastructure)
 
-- [006-project-sidebar.md](006-project-sidebar.md) — Space Sidebar（Home / 项目 / worktree）、隐藏标题栏、Worktree 右键操作、持久化
+- [006-project-sidebar.md](006-project-sidebar.md) — Space Sidebar（Home / 仓库标题下的主 checkout 与 worktree，只列活跃仓库）、隐藏标题栏、Worktree 右键操作、持久化
 - [008-right-dock.md](008-right-dock.md) — 主列布局：Tab 行（终端 tab、Files / Changes 按钮）、终端卡片、卡片样式的检视面板（InspectorStore）
 - [009-app-logger.md](009-app-logger.md) — 文件日志系统，写入 ~/Library/Logs/openOwl/，打包后可查看
 - [010-resource-monitor.md](010-resource-monitor.md) — 当前用户进程的内存与 CPU 异常采样、系统通知和告警冷却
@@ -80,6 +80,7 @@
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-13 | 006：侧栏改为仓库分组——仓库标题不可选（悬停 `+` Create Worktree、右键仓库级操作），主 checkout（`house` + 分支 + “main” 标签）与 worktree 平级；只列有终端 tab 或含选中 Space 的仓库，不活跃 checkout 收进 “N more worktrees”，不活跃仓库进 “Spaces” 旁 `+` popover；⌃1–9 只给 Home + 活跃 checkout 编号（`SpaceSidebarModel.numberedSpaces`）。013：命令面板仍列全部 Space，⌃ 提示跟随侧栏编号。完整 XCTest 539 tests / 52 suites 通过 |
 | 2026-11-08 | 004：REQ-011 T7 Markdown 预览（Source / Preview 切换、⇧⌘V、系统 `AttributedString(markdown:)` 解析 + SwiftUI 渲染、状态栏字数）；013：新增 Markdown Preview 命令；007：新增 `AppMotion.viewMode`。完整 XCTest 535 tests / 52 suites 通过 |
 | 2026-11-08 | 新增 013：REQ-011 T6 `AppCommand` 命令注册表（Terminal / View 菜单与 `validateMenuItem` 由它生成）+ ⌘⇧P 命令面板（Spaces / Commands、Quick Open 同款模糊匹配、`>` / `#` 前缀、关闭后焦点归还、140 / 100ms 动效），状态栏提示可点击；007：新增 `paletteSelected` token。完整 XCTest 522 tests / 51 suites 通过 |
 | 2026-11-08 | 003：REQ-011 T5 diff 搬进主卡片的 diff tab（`DiffCard`，临时 tab、Open file、Stage file / Unstage file、+N / −N），`GitChangesView` 改为 Changes 检视面板（Staged / Unstaged + 可折叠 History），选择按路径跟随文件；004：`EditorTab.Kind.diff`、磁盘变更横幅 Show diff、⌘P / 双击 / 终端 ⌘ 点击后焦点进编辑器；008：`MainCard` 第三层 `DiffCard`、Tab 行 diff chip、`InspectorStore` 删 diff 详情宽度，状态 🟡 → ✅ Done。完整 XCTest 501 tests / 49 suites 通过 |

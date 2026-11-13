@@ -13,7 +13,8 @@ struct CommandPaletteTests {
         var app = ProjectItem(path: "/Users/dev/app", name: "app", id: "app")
         app.lastBranch = "main"
         let site = ProjectItem(path: "/Users/dev/site", name: "site", id: "site")
-        return CommandPaletteStore.spaceItems(SpaceRow.rows(homeID: homeID, orderedProjects: [app, site]))
+        let rows = SpaceRow.rows(homeID: homeID, orderedProjects: [app, site])
+        return CommandPaletteStore.spaceItems(rows, numbered: rows)
     }
 
     private func commands(_ state: AppCommandState = AppCommandState(
@@ -75,11 +76,21 @@ struct CommandPaletteTests {
 
     @Test func spaceItems_showControlDigitsForTheFirstNine() {
         let projects = (1...10).map { ProjectItem(path: "/p/\($0)", name: "p\($0)", id: "p\($0)") }
-        let items = CommandPaletteStore.spaceItems(SpaceRow.rows(homeID: homeID, orderedProjects: projects))
+        let rows = SpaceRow.rows(homeID: homeID, orderedProjects: projects)
+        let items = CommandPaletteStore.spaceItems(rows, numbered: rows)
         #expect(items.prefix(3).map(\.shortcut) == ["⌃1", "⌃2", "⌃3"])
         #expect(items[8].shortcut == "⌃9")
         #expect(items[9].shortcut == nil)
         #expect(spaces[1].hint == "main")
+    }
+
+    @Test func spaceItems_listSpacesTheSidebarHides_withTheSidebarsNumbers() {
+        let projects = (1...3).map { ProjectItem(path: "/p/\($0)", name: "p\($0)", id: "p\($0)") }
+        let rows = SpaceRow.rows(homeID: homeID, orderedProjects: projects)
+        // The sidebar shows Home and p3 only.
+        let items = CommandPaletteStore.spaceItems(rows, numbered: [rows[0], rows[3]])
+        #expect(items.map(\.title) == ["Home", "p1", "p2", "p3"])
+        #expect(items.map(\.shortcut) == ["⌃1", nil, nil, "⌃2"])
     }
 
     @Test func commandItems_skipDisabledCommandsAndThePaletteItself() {

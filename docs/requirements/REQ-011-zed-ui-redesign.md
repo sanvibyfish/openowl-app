@@ -8,7 +8,7 @@
 ## 摘要
 
 把左侧 48pt Project Rail + 会话列表、右侧 Dock + Rail 换成 Zed / Herdr 式布局：
-- 宽侧栏 `SpaceSidebar` 列出 Home、项目和缩进的 worktree
+- 宽侧栏 `SpaceSidebar` 列出 Home 和活跃仓库：仓库为组标题，其下主 checkout 与 worktree 平级
 - 顶部一行 tab 同时放终端 tab 和文件 / diff tab（两组并排，中间竖线分隔）
 - 终端、文件、diff 都显示在带边框的卡片里；右上角 Files / Changes 展开 340pt 检视面板
 - 状态栏加 Remote、资源占用、⌘⇧P；新增命令面板
@@ -58,3 +58,4 @@
 | 2026-11-08 | T5 完成：`DiffCard`（从 `GitChangesView` 原样迁出 diff 面板、commit 分段、图片 diff、`splitDiffByFile`；头部文件名 / 目录 · 分区 / +N −N / Open file / Stage file；只有 unified，原代码没有 side-by-side，所以不放 Unified / Split 开关）；`EditorTab.Kind.diff(DiffTarget)`，`EditorStore.openDiff` 以临时 tab 打开（diff 永远是临时 tab、不可固定、最多一个、不持久化）；`GitChangesView` 改为 Changes 检视面板（头部分支 · ↑N、Pull / Push / 刷新，提交框 `Commit N files`，Staged / Unstaged + 可折叠 History），点改动或 commit 文件打开 diff tab 并高亮，点 commit 关闭 diff tab（store 的唯一选择归 commit）；暂存后 diff 跟随文件；删 HSplitView 与 diff 开关、`gitShowsDiff` / `minWidthWithDetail` / `showsDetailForActiveTab`，启动时清除 `openowl.rightDock.git.showsDiff`；Files Open Changes 与磁盘变更横幅 Show diff 打开 diff tab（横幅打开的是 git diff，缓冲区对磁盘的 diff 没有来源）；⌘P / 树双击 / 终端 ⌘ 点击后焦点进编辑器。见 [FEAT-003](../features/003-git-changes.md) §3.6、[FEAT-008](../features/008-right-dock.md) |
 | 2026-11-08 | T6 完成：`App/AppCommand.swift` 命令注册表（标题、快捷键、可用条件、执行动作），Terminal / View 菜单与 `validateMenuItem` 改为由它生成，原菜单项与快捷键不变，View 菜单新增 Command Palette…（⇧⌘P）；仅面板命令 Create Worktree（活动项目或其 worktree 的根项目）、Remote Access Settings、Settings。⌘⇧P 命令面板（`CommandPaletteStore` + `CommandPalettePanel`，照 `QuickOpenPanel` / `QuickOpenField` 写）：Spaces / Commands 两组、Quick Open 同款模糊匹配、有输入时得分最高的组在前、`>` 只搜命令、`#` 只搜 Spaces、140ms 出现 / 100ms 淡出（减弱动态效果时只淡入淡出）、关闭后焦点回到终端或编辑器；Esc 先关命令面板再关 Quick Open；状态栏提示可点击。没有实现“在新 pane 中执行”，底栏不放 ⌘↵ 提示。快捷键文字按 macOS 菜单顺序显示（⇧⌘P）。见 [FEAT-013](../features/013-command-palette.md) |
 | 2026-11-08 | T7 完成：§11 Markdown 预览引擎定为系统 `AttributedString(markdown:)`。Markdown 文件 tab 头部 Source / Preview 分段控件 + ⇧⌘V（View › Markdown Preview、命令面板），模式按 tab 记、只在本次运行内有效、新 tab 从 Source 开始；`MarkdownPreview.swift` 把解析结果建成块（标题、段落、列表、代码块、引用、分隔线、GFM 表格、HTML 块按源码、图片只显示 alt）再用 SwiftUI 渲染（720 宽阅读排版，140ms 淡入淡出）；源码编辑器常驻在预览下面，撤销与光标保留；reload / 编辑后 150ms 去抖重渲染并保留滚动位置；链接走终端同一套 `GhosttyOpenURLPolicy`；状态栏 `Markdown · N words`。不渲染：任务列表复选框、行内 HTML、脚注、公式、代码高亮、行内代码边框。见 [FEAT-004](../features/004-file-explorer.md) §3.9 |
+| 2026-11-13 | 侧栏改为仓库分组（用户确认）：仓库标题不可选（悬停 `+` = Create Worktree，右键仓库级操作），主 checkout（`house` + 分支 + “main” 标签）与 worktree 平级；只列有终端 tab 或含选中 Space 的仓库，不活跃 checkout 收进 “N more worktrees”，不活跃仓库进 “Spaces” 旁 `+` popover（Open Folder… + Inactive）；⌃1–9 只给 Home + 活跃 checkout 编号，命令面板 `#` 仍列全部。见 [FEAT-006](../features/006-project-sidebar.md) |

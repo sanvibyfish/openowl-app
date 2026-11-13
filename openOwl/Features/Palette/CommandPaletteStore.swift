@@ -171,14 +171,16 @@ final class CommandPaletteStore {
 
     // MARK: - Rows
 
-    /// Sidebar order; the first nine show their ⌃1–9 shortcut.
-    static func spaceItems(_ rows: [SpaceRow]) -> [CommandPaletteItem] {
-        rows.enumerated().map { index, row in
-            CommandPaletteItem(
+    /// Every Space, including the ones the sidebar hides; a Space shows its
+    /// ⌃1–9 shortcut when the sidebar numbers it among the first nine.
+    static func spaceItems(_ rows: [SpaceRow], numbered: [SpaceRow]) -> [CommandPaletteItem] {
+        rows.map { row in
+            let index = numbered.firstIndex { $0.namespace == row.namespace }
+            return CommandPaletteItem(
                 source: .space(row),
                 title: row.title,
                 hint: row.meta,
-                shortcut: index < 9 ? "⌃\(index + 1)" : nil
+                shortcut: index.flatMap { $0 < 9 ? "⌃\($0 + 1)" : nil }
             )
         }
     }
