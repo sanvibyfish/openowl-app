@@ -19,7 +19,7 @@
 | 002 | Git 变更管理 | ✅ Done | [REQ-002-git-changes.md](REQ-002-git-changes.md) |
 | 003 | 文件浏览器 | ✅ Done | [REQ-003-file-explorer.md](REQ-003-file-explorer.md) |
 | 004 | 本地部署服务 | ⏸️ On Hold | [归档文档](../archive/REQ-004-local-deployment.md) |
-| 005 | 终端 Pane 通知系统 | ⏸️ On Hold | [REQ-005-terminal-notifications.md](REQ-005-terminal-notifications.md) |
+| 005 | 终端 Agent 状态（原 Pane 通知系统） | 🟡 In Progress | [REQ-005-terminal-notifications.md](REQ-005-terminal-notifications.md) |
 | 006 | Claude 状态 Sidebar 指示器 | ✅ Done | [REQ-006-claude-status-sidebar.md](REQ-006-claude-status-sidebar.md) |
 | 007 | Right Dock + 独立 Terminals | ✅ Done | [REQ-007-right-dock.md](REQ-007-right-dock.md) |
 | 008 | 终端 AppleScript 自动化 | ✅ Done | [008-terminal-applescript.md](008-terminal-applescript.md) |
@@ -32,7 +32,7 @@
 ### Terminal
 
 - [REQ-001-terminal.md](REQ-001-terminal.md) — libghostty 渲染、PTY 与基础交互
-- [REQ-005-terminal-notifications.md](REQ-005-terminal-notifications.md) — 已搁置的 Pane 通知方案
+- [REQ-005-terminal-notifications.md](REQ-005-terminal-notifications.md) — 每个 agent pane 的状态（工作中 / 等你 / 做完），按实测终端信号推导
 - [008-terminal-applescript.md](008-terminal-applescript.md) — 外部程序查询和控制原生 Tab / Pane
 
 ### Workspace
@@ -58,6 +58,7 @@
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-13 | REQ-005 重启为“终端 Agent 状态”（⏸️ → 🟡）：Phase 1 实测 Claude Code / Codex 的终端信号写入 §3，原 bell 方案作废 |
 | 2026-11-08 | REQ-011 T7 完成（Markdown Source / Preview 切换），§11 预览引擎定为系统 `AttributedString(markdown:)`；功能文档 FEAT-004 §3.9 |
 | 2026-11-08 | REQ-011 T6 完成（`AppCommand` 命令注册表 + ⌘⇧P 命令面板），功能文档 FEAT-013 |
 | 2026-11-08 | REQ-011 T5 完成（diff 进主卡片、Changes 检视面板）；REQ-002 同步：分区改名 Staged / Unstaged、diff tab、Open file / Stage file、commit 文件点击打开 diff tab |

@@ -1,187 +1,91 @@
-# REQ-005: 终端 Pane 通知系统
+# REQ-005: 终端 Agent 状态（原 Pane 通知系统）
 
-> 状态：⏸️ On Hold | 优先级：P2 | 预估工时：1周 | 创建日期：2026-03-17
+> 状态：🟡 In Progress | 优先级：P1 | 创建日期：2026-03-17 | 重启日期：2026-11-13
 
 ---
 
 ## 1. 需求概述
 
-在 Sidebar 的分支/worktree 行下方展示各 Terminal pane 的运行状态，当 pane 内任务完成（bell 信号）时提供视觉通知，让用户无需切回 Terminal tab 也能感知哪个分屏需要关注。
+在桌面端显示每个跑着 coding agent（Claude Code、Codex）的 pane 当前在干什么：工作中 / 等你操作 / 刚做完 / 空闲，外加一行任务说明和持续时间。用户不用切回那个 tab 就知道哪个 agent 卡在等授权、哪个做完了。
 
-## 2. 背景与动机
+2026-11-13 用户决定在桌面端恢复 agent 状态（REQ-011 重构时去掉过 Agents 区）。原 2026-03-17 版本只靠 bell、在侧栏分支下展开 pane 子行的方案作废：实测 agent 根本不发 bell（见 §3）。状态只按 §3 实测到的信号推导，测不出来的状态不做。
 
-openOwl 支持多项目 + 分屏终端。典型场景：4 个分屏分别跑构建、测试、部署、AI agent。用户切到 Git 或 File Explorer tab 后无法知道哪个任务完成了。
+## 2. 用户故事
 
-参考：cmux 的 TerminalNotificationStore 实现了 per-pane 通知 + 系统通知 + Dock badge。openOwl 采用更轻量的方案 —— 将通知直接集成到 Sidebar。
+- 我在三个 worktree 里各开一个 Claude Code，然后去看 diff。某个 Claude 停下来要我批准一条 shell 命令时，我希望在侧栏看到它在等我，按一个键就跳过去。
+- 某个 agent 做完了，我希望看到它做完了、做了多久，而不是每个 tab 轮着点。
 
-## 3. 用户故事
+## 3. 实测信号（2026-11-13，Phase 1）
 
-- 作为开发者，我在 main 分支开了 3 个分屏分别跑 build / test / claude code，然后切到 Git tab 看 diff。当 build 完成时，我希望在 Sidebar 的 main 分支下看到对应 pane 的状态变化，知道该回去看结果了。
-- 作为开发者，我同时在 main 和 feature/auth 两个项目工作。我想一眼看到哪个项目的终端需要关注。
+### 3.1 方法
+
+- `GhosttyAppManager.handleAction` 对 `SET_TITLE`、`PROGRESS_REPORT`（OSC 9;4）、`DESKTOP_NOTIFICATION`（OSC 9 / 777）、`RING_BELL`、`COMMAND_FINISHED`（OSC 133;D）各打一行 `agent-signal` 日志（带 pane id）
+- Dev 版 openOwl（干净环境启动，避免继承 `CLAUDECODE` 等变量），通过 dev 控制 socket `openowl new` 开 pane，进 shell 后手动启动 agent，`openowl send` 发提示词和按键
+- 版本：Claude Code v2.1.323（`claude --permission-mode default`）；Codex CLI 0.164.0（`codex -a on-request -s read-only`）；终端 `TERM_PROGRAM=ghostty`，zsh + ghostty shell integration
+
+### 3.2 Claude Code
+
+| 场景 | 信号序列（日志原文，时间为相对值） |
+|------|------|
+| 启动后的信任目录提示 | 只有 shell preexec 设的标题 `"claude"`；提示本身**无任何信号** |
+| 就绪（空闲） | `SET_TITLE "✳ Claude Code"` → `PROGRESS_REPORT state=0(REMOVE)` |
+| 发出提示词 → 工作中 | `SET_TITLE "◐ Claude Code"` + `PROGRESS_REPORT state=3(INDETERMINATE)`（同一毫秒内，标题在前）；约 0.9s 后标题变成话题 `"◐ Reply with ok"`，之后每 ~1s 在 `◐` / `◑` 间切换 |
+| 做完 | `SET_TITLE "✳ Reply with ok"` → 4ms 内 `PROGRESS_REPORT state=0` |
+| 等授权（Bash `touch probe.txt`） | `SET_TITLE "✳ Touch probe.txt"`，**progress 不清除**（仍是 INDETERMINATE）；**6.0s 后** `DESKTOP_NOTIFICATION title="Claude Code" body="Claude needs your permission"` |
+| 批准后继续 → 做完 | 标题回到 `◐ / ◑ Touch probe.txt`，**不再发** `state=3`（progress 一直没清）；做完同上：`✳ …` + `state=0` |
+| 工作中发新提示词（打断上一轮） | `✳ <话题>` → 1ms 内 `state=0` → 同毫秒 `◐ <话题>` + `state=3` |
+| `/exit` | `PROGRESS_REPORT state=0` + shell 标题；约 0.5s 后偶有一条迟到的 `◑ <话题>`；随后 shell 标题 + `COMMAND_FINISHED exit=0` |
+| 做完后空闲 70s | 无任何信号（没收到 “waiting for your input” 类通知） |
+
+- 话题是会话级的：同一会话里第二个提示词沿用第一个的话题（`200 word poem` 在新提示词 “…about rain” 下没变）
+- 只有 `◐` `◑` 两个工作字形和 `✳` 一个空闲字形出现过
+- 全程**没有 `RING_BELL`**
+
+### 3.3 Codex CLI
+
+| 场景 | 信号序列 |
+|------|------|
+| 启动 / 信任目录提示 | shell preexec 标题 `"codex -a on-request -s read-only"`；提示本身无信号 |
+| 就绪（空闲） | `SET_TITLE "agent-probe"`（cwd 目录名） |
+| 工作中 | 标题前缀盲文旋转字形，约 100ms 一帧：`"⠦ agent-probe"`、有任务名后 `"⠦ Run touch probe2.txt \| agent-probe"` |
+| 等批准（`touch probe2.txt`） | `"[ . ] Action Required \| agent-probe"` ↔ `"[ ! ] Action Required \| Run touch probe2.txt \| agent-probe"`，每 1s 闪烁一次 |
+| 批准后 → 做完 | 盲文前缀恢复，做完时去掉前缀：`"Run touch probe2.txt \| agent-probe"`（无任务名时就是 `"agent-probe"`） |
+| `/quit` | shell 标题 + `COMMAND_FINISHED exit=0` |
+
+- 全程**没有 `PROGRESS_REPORT`、`DESKTOP_NOTIFICATION`、`RING_BELL`**，只有标题
+- 空闲标题只是目录名，单看标题分不出 “Codex 空闲” 和 “别的程序把标题设成目录名”，必须结合前台进程（`GhosttyAppManager.foregroundProcessName` 已能把 Codex 认成 `codex`）
+
+### 3.4 结论
+
+| 状态 | Claude Code | Codex |
+|------|------|------|
+| 工作中 | `PROGRESS_REPORT state=3`，或标题 `◐ / ◑ ` 前缀 | 标题盲文前缀（U+2800–U+28FF） |
+| 等你操作 | 标题变 `✳` 而 progress 仍在（立即可见）；6s 后的 `DESKTOP_NOTIFICATION` 再确认一次 | 标题 `[ ! ] / [ . ] Action Required` 前缀 |
+| 做完 | `PROGRESS_REPORT state=0`（之前在工作 / 等你） | 前缀消失（之前在工作 / 等你），且前台进程是 codex |
+| 空闲 | 启动后的 `✳ Claude Code` + `state=0` | 无前缀标题 + 前台进程是 codex |
+| 退出 | 标题变回 shell 标题；`COMMAND_FINISHED` | 同左 |
+| 任务说明 | 标题 `✳/◐/◑` 后面的话题（会话级，`Claude Code` 表示还没有话题） | `任务 \| 目录` 里的任务段 |
+
+测不出来的：
+- **信任目录 / 登录提示**：两个 agent 都不发信号，这时侧栏不显示它（或显示前一个状态）
+- **Claude “做完” 与 “做完后一直空闲”**：之后没有任何信号，只能靠时间显示区分
+- **Claude 的 “等授权” 与 “问你问题（AskUserQuestion）”**：没测问题选择框；推测同样是 `✳` + progress 未清，未验证
+- **Esc 打断**：`openowl send` 走粘贴通道，Esc 进不去，没测到；“工作中发新提示词” 的序列见上
+- **bell 不可用**：两个 agent 都不响铃，`RING_BELL` 继续吞掉（不发系统提示音）
 
 ## 4. 功能描述
 
-### 4.1 核心功能
+见 Phase 2（实现后补充：状态机、侧栏 Agents 区、⌘⇧J、状态栏计数、tab 指示、控制协议字段）。
 
-**Sidebar 分支行扩展**：将单行分支显示扩展为可展示 pane 子行的结构。
+## 5. 相关文档
 
-当前：
-```
-▼ 📁 openowl-app
-    🔀 main
-    🔀 feature/auth
-```
+- [REQ-011](REQ-011-zed-ui-redesign.md) Zed 风格界面重构（原先排除了 Agents 区）
+- [FEAT-006](../features/006-project-sidebar.md) Space Sidebar
+- [REQ-010](REQ-010-remote-session.md) 远程会话（控制协议 `list`）
 
-扩展后：
-```
-▼ 📁 openowl-app
-    ▼ 🔀 main
-        ● zsh: ~/src              🔄
-        ● xcodebuild              ✅ 0:32
-        ● npm test                ✅ 0:15
-        ● claude code             ⚠️
-    ▶ 🔀 feature/auth            ● 2
-        (收起时右侧显示未读通知数)
-```
-
-每个 pane 子行显示：
-- 终端标题（shell 通过 OSC 序列设置的 title，已有 `onPaneTitleChanged` 支持）
-- 状态指示器：
-  - 🔄 运行中（默认状态，无 bell）
-  - ✅ 完成（收到 bell 信号）
-  - ⚠️ 需要输入（可选：区分 bell 类型或来源）
-
-### 4.2 信号源
-
-**Terminal Bell（`\a` / BEL）**：
-- Ghostty 的 `GHOSTTY_ACTION_RING_BELL` 回调
-- 触发场景：命令完成（shell prompt bell）、CI 失败、AI agent 等待输入
-- 在 `GhosttyAppManager.handleAction()` 中新增 `GHOSTTY_ACTION_RING_BELL` case，通过 surface → paneID 映射推送通知
-
-### 4.3 数据流
-
-```
-GHOSTTY_ACTION_RING_BELL
-  → GhosttyAppManager.handleAction()
-  → 通过 paneSurfaceMap 查找 paneID
-  → 调用 onPaneBell?(paneID)
-  → TerminalWorkspaceStore 记录通知
-  → Sidebar 的 BranchRow/WorktreeRow 读取并显示
-```
-
-### 4.4 通知生命周期
-
-| 事件 | 状态变化 |
-|------|---------|
-| Pane 创建 | 状态 = running（默认） |
-| 收到 bell | 状态 = bell，记录时间 |
-| 用户点击 pane 子行 | 跳转到该 pane + 清除 bell 状态 |
-| 用户聚焦该 pane | 自动清除 bell 状态 |
-| Pane 关闭 | 移除通知记录 |
-
-### 4.5 Sidebar 交互
-
-- **点击 pane 子行**：切到 Terminal tab + 聚焦对应 pane
-- **分支收起时**：右侧显示未读通知数 badge（如 `● 2`）
-- **分支展开时**：显示每个 pane 的详细状态
-
-### 4.6 边界情况
-
-- 单 pane 项目：仍显示一个 pane 子行（保持一致性），或内联到分支行
-- Bell 防抖：短时间内多次 bell 只记一次（100ms 内合并）
-- 分支无 pane：不显示子行（项目刚添加，还没打开 Terminal）
-
-## 5. 技术方案
-
-### 5.1 数据模型
-
-```swift
-// 新增到 TerminalWorkspaceStore 或独立 Store
-struct PaneNotification {
-    let paneID: UUID
-    var bellCount: Int = 0
-    var lastBellTime: Date?
-    var isRead: Bool = true
-}
-```
-
-### 5.2 GhosttyAppManager 改动
-
-```swift
-// handleAction() 新增:
-case GHOSTTY_ACTION_RING_BELL:
-    guard let paneID = paneID(for: target) else { return false }
-    DispatchQueue.main.async { [weak self] in
-        self?.onPaneBell?(paneID)
-    }
-    return true
-```
-
-新增回调：
-```swift
-var onPaneBell: ((UUID) -> Void)?
-```
-
-### 5.3 TerminalWorkspaceStore 改动
-
-新增 pane 通知状态管理：
-```swift
-@Published private(set) var paneNotifications: [UUID: PaneNotification] = [:]
-
-func handleBell(paneID: UUID) {
-    // 防抖 + 聚焦抑制
-    if isFocusedPane(paneID, in: activeTabID) { return }
-    paneNotifications[paneID, default: PaneNotification(paneID: paneID)].markBell()
-}
-
-func clearNotification(paneID: UUID) {
-    paneNotifications[paneID]?.isRead = true
-}
-
-// pane 关闭时清理
-// 聚焦 pane 时自动清除
-```
-
-### 5.4 SidebarView 改动
-
-扩展 `BranchRow` 和 `WorktreeRow`：
-- 从 TerminalWorkspaceStore 读取该项目下所有 pane 的标题和通知状态
-- 需要 projectID → tabIDs → paneIDs 的映射链
-- 展开/收起交互（DisclosureGroup 或自定义）
-
-### 5.5 查询路径
-
-```
-projectID
-  → TerminalWorkspaceStore.tabProjectMap 找到所有 tabID
-  → 每个 tab 的 splitTree.allPaneIDs 找到所有 paneID
-  → paneNotifications[paneID] 获取状态
-  → GhosttyAppManager.onPaneTitleChanged 获取标题
-```
-
-## 6. 验收标准
-
-- [ ] Sidebar 分支行可展开显示该项目下所有 terminal pane
-- [ ] 每个 pane 显示终端标题和运行状态
-- [ ] Terminal bell 触发后，对应 pane 子行显示 ✅ 状态
-- [ ] 点击 pane 子行跳转到对应终端分屏
-- [ ] 聚焦 pane 时自动清除通知状态
-- [ ] 分支收起时显示未读通知数
-- [ ] 编译通过，现有测试不受影响
-
-## 7. 优先级与排期
-
-- P2：提升多分屏工作流效率
-- 依赖：无新外部依赖
-- 前置：无（现有 Ghostty 回调机制 + Sidebar 结构足够）
-
-## 8. 相关文档
-
-- REQ-001: 终端需求
-- cmux TerminalNotificationStore（参考实现）
-
-## 9. 更新记录
+## 6. 更新记录
 
 | 日期 | 变更 |
 |------|------|
-| 2026-03-17 | 初稿 |
+| 2026-03-17 | 初稿（bell 信号 + 侧栏分支下 pane 子行） |
+| 2026-11-13 | 用户决定在桌面端恢复 agent 状态，需求重启并改名。Phase 1 实测 Claude Code / Codex 发出的终端信号（§3）：两者都不响铃；Claude 用 OSC 9;4 进度 + 标题字形 + 授权通知，Codex 只有标题。原 bell 方案与 pane 子行设计作废。加 `agent-signal` 日志 |

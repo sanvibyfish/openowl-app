@@ -621,7 +621,25 @@ final class GhosttyAppManager {
         case GHOSTTY_ACTION_SET_TITLE, GHOSTTY_ACTION_SET_TAB_TITLE:
             guard let title = titleFromAction(action) else { return false }
             guard let paneID = paneID(for: target) else { return false }
+            AppLogger.log("agent-signal", "pane=\(paneID.uuidString) SET_TITLE \(title.debugDescription)")
             onPaneTitleChanged?(paneID, title)
+            return false
+
+        case GHOSTTY_ACTION_PROGRESS_REPORT:
+            let report = action.action.progress_report
+            AppLogger.log("agent-signal", "pane=\(paneID(for: target)?.uuidString ?? "nil") PROGRESS_REPORT state=\(report.state.rawValue) progress=\(report.progress)")
+            return false
+
+        case GHOSTTY_ACTION_DESKTOP_NOTIFICATION:
+            let note = action.action.desktop_notification
+            let title = note.title.map { String(cString: $0) } ?? ""
+            let body = note.body.map { String(cString: $0) } ?? ""
+            AppLogger.log("agent-signal", "pane=\(paneID(for: target)?.uuidString ?? "nil") DESKTOP_NOTIFICATION title=\(title.debugDescription) body=\(body.debugDescription)")
+            return false
+
+        case GHOSTTY_ACTION_COMMAND_FINISHED:
+            let finished = action.action.command_finished
+            AppLogger.log("agent-signal", "pane=\(paneID(for: target)?.uuidString ?? "nil") COMMAND_FINISHED exit=\(finished.exit_code) durationNs=\(finished.duration)")
             return false
 
         case GHOSTTY_ACTION_PWD:
@@ -667,6 +685,7 @@ final class GhosttyAppManager {
             return true
 
         case GHOSTTY_ACTION_RING_BELL:
+            AppLogger.log("agent-signal", "pane=\(paneID(for: target)?.uuidString ?? "nil") RING_BELL")
             // Swallowed on purpose. Notification handling was removed; claiming
             // it keeps libghostty from falling back to a system beep when a
             // stray BEL byte comes through the terminal.
