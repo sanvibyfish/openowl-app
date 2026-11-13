@@ -12,10 +12,21 @@ enum SessionQuery {
         return sessions
     }
 
+    /// The openOwl pane this CLI is running in, if any (openOwl exports
+    /// `OPENOWL_PANE_ID` into every pane). A pane can't take itself over: its
+    /// own snapshot would contain the snapshot, endlessly.
+    static var ownPaneID: String? {
+        guard let id = ProcessInfo.processInfo.environment["OPENOWL_PANE_ID"], !id.isEmpty else { return nil }
+        return id
+    }
+
     /// The pane focused on the desktop right now (`"active"` in the list), which
-    /// a bare `openowl` attaches straight away. nil means: show the panel.
-    static func activePaneID(in sessions: [[String: Any]]) -> String? {
-        sessions.first { $0["active"] as? Bool == true }?["id"] as? String
+    /// a bare `openowl` attaches straight away. nil means: show the panel —
+    /// also when the focused pane is `ownPane`, the one we're typing in.
+    static func activePaneID(in sessions: [[String: Any]], excluding ownPane: String? = nil) -> String? {
+        guard let id = sessions.first(where: { $0["active"] as? Bool == true })?["id"] as? String,
+              id.caseInsensitiveCompare(ownPane ?? "") != .orderedSame else { return nil }
+        return id
     }
 
     static func printTable(_ sessions: [[String: Any]]) {

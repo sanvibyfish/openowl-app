@@ -356,6 +356,8 @@ class TerminalNSView: NSView, NSMenuItemValidation {
             key: "OPENOWL_CONTROL_SOCKET",
             value: RemoteControlServer.socketPath
         )
+        // Lets `openowl` recognise the pane it runs in and never attach to it.
+        setEnvironmentVariable(key: "OPENOWL_PANE_ID", value: paneID.uuidString)
 
         for item in surfaceConfiguration.environmentVariables {
             guard let separator = item.firstIndex(of: "=") else { continue }

@@ -24,4 +24,13 @@ struct StartTargetTests {
     @Test func noSessionsMeansPanel() {
         #expect(SessionQuery.activePaneID(in: []) == nil)
     }
+
+    @Test func focusedPaneThatIsOurOwnMeansPanel() {
+        let sessions: [[String: Any]] = [
+            ["id": "A", "active": false],
+            ["id": "B6F0", "active": true]
+        ]
+        #expect(SessionQuery.activePaneID(in: sessions, excluding: "b6f0") == nil)
+        #expect(SessionQuery.activePaneID(in: sessions, excluding: "A") == "B6F0")
+    }
 }

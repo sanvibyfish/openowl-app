@@ -59,7 +59,7 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 
 if arguments.isEmpty {
     // Without a tty there is nothing to attach to; the panel prints the list.
-    if Console.isTTY, let id = SessionQuery.activePaneID(in: SessionQuery.list()) {
+    if Console.isTTY, let id = SessionQuery.activePaneID(in: SessionQuery.list(), excluding: SessionQuery.ownPaneID) {
         attachThenMaybePanel(id)
     }
     exit(ManagerTUI().run())
@@ -85,6 +85,9 @@ case "attach":
     let sessions = SessionQuery.list()
     guard let id = resolve(paneID: arguments[1], in: sessions) else {
         fail("no session matching '\(arguments[1])'")
+    }
+    if id.caseInsensitiveCompare(SessionQuery.ownPaneID ?? "") == .orderedSame {
+        fail("that is the pane you're typing in — pick another one (openowl panel)")
     }
     attachThenMaybePanel(id)
 

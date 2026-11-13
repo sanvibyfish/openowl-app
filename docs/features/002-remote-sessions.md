@@ -15,6 +15,8 @@ $ openowl
 
 它会**直接接管桌面上当前聚焦的 pane**——跟坐在电脑前一样接着用。桌面上没有聚焦的 pane 时才打开会话面板。
 
+在 openOwl 自己的 pane 里敲 `openowl` 时，那个聚焦的 pane 就是你正在敲字的这个，不能接管自己（画面会无限套娃），所以改为打开会话面板；面板里这一行不能接管、也不显示预览，`openowl attach` 指向它会直接报错。识别靠 openOwl 给每个 pane 导出的 `OPENOWL_PANE_ID`。
+
 想换一个 pane：接管中按 `Ctrl-A s`（切换会话）打开面板，选中后 `⏎`。也可以 `openowl panel` 直接开面板：
 
 ```

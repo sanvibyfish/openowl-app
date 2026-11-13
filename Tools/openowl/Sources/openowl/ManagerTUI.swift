@@ -175,6 +175,10 @@ final class ManagerTUI {
     private func attachSelected() {
         guard sessions.indices.contains(selected) else { return }
         let session = sessions[selected]
+        guard !isOwnPane(session) else {
+            status = "这是你正在用的终端，不能接管自己"
+            return
+        }
         Console.write(Console.showCursor + Console.altScreenExit)
         Console.restore(rawState)
         tcflush(STDIN_FILENO, TCIFLUSH)
@@ -281,6 +285,12 @@ final class ManagerTUI {
             return
         }
         let session = sessions[selected]
+        guard !isOwnPane(session) else {
+            // Previewing ourselves would draw the panel inside the panel.
+            preview = ["  (这是你正在用的终端，选别的会话接管)"]
+            previewFor = session.id
+            return
+        }
         if !force, previewFor == session.id,
            Date().timeIntervalSince(previewAt) < 0.6 {
             return
@@ -299,6 +309,10 @@ final class ManagerTUI {
             return
         }
         preview = lines
+    }
+
+    private func isOwnPane(_ session: Session) -> Bool {
+        session.id.caseInsensitiveCompare(SessionQuery.ownPaneID ?? "") == .orderedSame
     }
 
     private func createSession() -> String {
