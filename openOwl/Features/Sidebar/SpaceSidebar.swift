@@ -65,16 +65,13 @@ struct SpaceRow: Identifiable, Equatable {
 
 /// What the sidebar lists: Home, then only the repositories with a live
 /// checkout — one that has terminal tabs or is the selected Space. Under each
-/// repository header its live checkouts are listed and the rest collapse
-/// behind one "N more worktrees" row. The other repositories wait in the
-/// "+" menu next to "Spaces".
+/// repository header all of its checkouts are listed. The other repositories
+/// wait in the "+" menu next to "Spaces".
 struct SpaceSidebarModel: Equatable {
     struct Group: Identifiable, Equatable {
         let repository: ProjectItem
-        /// Live checkouts, main checkout first.
-        let live: [SpaceRow]
-        /// Inactive checkouts behind the "N more worktrees" row.
-        let collapsed: [SpaceRow]
+        /// Every checkout of the repository, main checkout first.
+        let checkouts: [SpaceRow]
 
         var id: String { repository.id }
     }
@@ -83,11 +80,10 @@ struct SpaceSidebarModel: Equatable {
     let groups: [Group]
     let inactiveRepositories: [ProjectItem]
 
-    /// Home, then the live checkouts in sidebar order: the Spaces ⌃1–9
-    /// number. Headers, "N more" rows and the checkouts behind them are not
-    /// counted.
+    /// Home, then the listed checkouts in sidebar order: the Spaces ⌃1–9
+    /// number. Repository headers are not counted.
     var numberedSpaces: [SpaceRow] {
-        [home] + groups.flatMap(\.live)
+        [home] + groups.flatMap(\.checkouts)
     }
 
     init(
@@ -112,11 +108,10 @@ struct SpaceSidebarModel: Equatable {
         var groups: [Group] = []
         var inactive: [ProjectItem] = []
         for (repository, checkouts) in repositories {
-            let live = checkouts.filter(isLive)
-            if live.isEmpty {
-                inactive.append(repository)
+            if checkouts.contains(where: isLive) {
+                groups.append(Group(repository: repository, checkouts: checkouts))
             } else {
-                groups.append(Group(repository: repository, live: live, collapsed: checkouts.filter { !isLive($0) }))
+                inactive.append(repository)
             }
         }
 
@@ -160,8 +155,6 @@ struct SpaceSidebar: View {
     @AppStorage(SettingsSection.storageKey) private var settingsSection: SettingsSection = .appearance
     @Namespace private var selection
     @State private var showAddMenu = false
-    /// Repositories whose "N more worktrees" row is open; session only.
-    @State private var expandedRepositories: Set<String> = []
 
     var body: some View {
         VStack(spacing: 0) {
@@ -258,23 +251,8 @@ struct SpaceSidebar: View {
                     )
                     .padding(.top, 6)
                     .contextMenu { repositoryMenu(repository) }
-                    ForEach(group.live) { row in
+                    ForEach(group.checkouts) { row in
                         spaceRow(row, remote: remote)
-                    }
-                    if !group.collapsed.isEmpty {
-                        let isExpanded = expandedRepositories.contains(repository.id)
-                        MoreWorktreesRow(count: group.collapsed.count, isExpanded: isExpanded) {
-                            if isExpanded {
-                                expandedRepositories.remove(repository.id)
-                            } else {
-                                expandedRepositories.insert(repository.id)
-                            }
-                        }
-                        if isExpanded {
-                            ForEach(group.collapsed) { row in
-                                spaceRow(row, remote: remote)
-                            }
-                        }
                     }
                 }
             }
@@ -445,6 +423,7 @@ private struct SpaceRowView: View {
                     Text("main")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(AppPalette.textFaint)
+                        .fixedSize()
                 }
             }
             .padding(.leading, row.kind == .home ? 8 : 34)
@@ -494,44 +473,6 @@ private struct SpaceRowView: View {
         } else if hovering {
             shape.fill(AppPalette.hover)
         }
-    }
-}
-
-/// Faint row standing in for a repository's inactive checkouts; expands
-/// them inline.
-private struct MoreWorktreesRow: View {
-    let count: Int
-    let isExpanded: Bool
-    let action: () -> Void
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(AppPalette.textFaint)
-                    .frame(width: 14, height: 14)
-                Text(count == 1 ? "1 more worktree" : "\(count) more worktrees")
-                    .font(.system(size: 12))
-                    .foregroundStyle(AppPalette.textFaint)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .padding(.leading, 34)
-            .padding(.trailing, 10)
-            .frame(height: 26)
-            .background(
-                RoundedRectangle(cornerRadius: AppSpacing.cornerRadius, style: .continuous)
-                    .fill(hovering ? AppPalette.hover : .clear)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: AppSpacing.cornerRadius, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .animation(AppMotion.hover.animation(reduceMotion: reduceMotion), value: hovering)
     }
 }
 

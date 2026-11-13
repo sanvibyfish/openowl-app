@@ -64,18 +64,17 @@ struct SpaceSidebarTests {
         #expect(model.home.namespace == .freeTerminal(homeID))
         #expect(model.groups.map(\.repository.id) == ["app", "lib"])
         #expect(model.inactiveRepositories.map(\.id) == ["site"])
-        // Live = has tabs or selected; the rest collapse, main checkout included.
-        #expect(model.groups[0].live.map(\.namespace) == [.project("app"), .project("app-picked")])
-        #expect(model.groups[0].collapsed.map(\.namespace) == [.project("app-idle")])
-        #expect(model.groups[1].live.map(\.namespace) == [.project("lib-busy")])
-        #expect(model.groups[1].collapsed.map(\.kind) == [.mainCheckout])
+        // A listed repository shows all of its checkouts, idle ones included.
+        #expect(model.groups[0].checkouts.map(\.namespace) == [.project("app"), .project("app-idle"), .project("app-picked")])
+        #expect(model.groups[1].checkouts.map(\.namespace) == [.project("lib"), .project("lib-busy")])
     }
 
-    @Test func model_numbersHomeThenLiveCheckouts_notHeadersOrCollapsedRows() {
+    @Test func model_numbersHomeThenEveryListedCheckout_notHeaders() {
         let model = model(selected: .project("app-picked"), withTabs: [.project("app"), .project("lib-busy")])
 
         #expect(model.numberedSpaces.map(\.namespace) == [
-            .freeTerminal(homeID), .project("app"), .project("app-picked"), .project("lib-busy")
+            .freeTerminal(homeID), .project("app"), .project("app-idle"), .project("app-picked"),
+            .project("lib"), .project("lib-busy")
         ])
     }
 
