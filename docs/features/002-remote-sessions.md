@@ -171,7 +171,7 @@ Settings 窗口改为左侧分区（Appearance / Terminal / Remote access）。R
 | 进去是空白/卡在顶部 | 已修：接管时会连续请求几帧、取屏幕**底部**若干行（提示符在那），并重设一次 pty 尺寸；若仍空白，按 `Ctrl-A ?` 看一眼提示，再 `Ctrl-A d` 退出重进 |
 | 尺寸不跟手 | 手机终端要在横竖屏切换后发 `SIGWINCH`（UU 远程的终端若固定 80×24 就不会变） |
 | 面板显示错位/滚屏 | 升级 `openowl`（`./scripts/install-cli.sh`）；老版本按 80×24 假设布局 |
-| 想同时开两个实例调试 | `OPENOWL_CONTROL_SOCKET=/tmp/x.sock` 同时给 app 和 CLI |
+| 想同时开两个实例调试 | Debug 构建默认用 `control-dev.sock`，与安装版的 `control.sock` 互不抢占；每个 pane 的环境里都有 `OPENOWL_CONTROL_SOCKET` 指向所属 app，所以在哪个 app 的 pane 里敲 `openowl` 就连哪个 app。SSH 进来要连 dev 版：`OPENOWL_CONTROL_SOCKET=~/Library/Application\ Support/com.openowl.app/control-dev.sock openowl`。其他组合仍可用 `OPENOWL_CONTROL_SOCKET=/tmp/x.sock` 同时给 app 和 CLI |
 | 键盘某个键不灵 | 键位由手机终端 App 决定；`Ctrl` 类组合建议用 App 的按键条发（`openowl` 只看字节，不做键位映射） |
 
 ## 7. 安装 CLI

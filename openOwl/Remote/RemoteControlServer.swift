@@ -30,7 +30,13 @@ final class RemoteControlServer {
             in: .userDomainMask
         ).first!.appendingPathComponent("com.openowl.app", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        #if DEBUG
+        // A dev build runs next to the installed app; its own socket keeps the
+        // two from refusing to start or taking over each other's panes.
+        return dir.appendingPathComponent("control-dev.sock").path
+        #else
         return dir.appendingPathComponent("control.sock").path
+        #endif
     }
 
     /// Snapshot cadence. Fast enough to feel live, slow enough to keep SSH/mobile
