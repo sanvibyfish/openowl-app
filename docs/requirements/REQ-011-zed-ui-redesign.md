@@ -60,3 +60,4 @@
 | 2026-11-08 | T7 完成：§11 Markdown 预览引擎定为系统 `AttributedString(markdown:)`。Markdown 文件 tab 头部 Source / Preview 分段控件 + ⇧⌘V（View › Markdown Preview、命令面板），模式按 tab 记、只在本次运行内有效、新 tab 从 Source 开始；`MarkdownPreview.swift` 把解析结果建成块（标题、段落、列表、代码块、引用、分隔线、GFM 表格、HTML 块按源码、图片只显示 alt）再用 SwiftUI 渲染（720 宽阅读排版，140ms 淡入淡出）；源码编辑器常驻在预览下面，撤销与光标保留；reload / 编辑后 150ms 去抖重渲染并保留滚动位置；链接走终端同一套 `GhosttyOpenURLPolicy`；状态栏 `Markdown · N words`。不渲染：任务列表复选框、行内 HTML、脚注、公式、代码高亮、行内代码边框。见 [FEAT-004](../features/004-file-explorer.md) §3.9 |
 | 2026-11-13 | 侧栏改为仓库分组（用户确认）：仓库标题不可选（悬停 `+` = Create Worktree，右键仓库级操作），主 checkout（`house` + 分支 + “main” 标签）与 worktree 平级；只列有终端 tab 或含选中 Space 的仓库，不活跃 checkout 收进 “N more worktrees”，不活跃仓库进 “Spaces” 旁 `+` popover（Open Folder… + Inactive）；⌃1–9 只给 Home + 活跃 checkout 编号，命令面板 `#` 仍列全部。见 [FEAT-006](../features/006-project-sidebar.md) |
 | 2026-11-13 | 侧栏去掉 “N more worktrees” 折叠：活跃仓库下列出全部 checkout（用户反馈） |
+| 2026-11-13 | 侧栏主 checkout 去掉 “main” 标签，只用图标区分（用户反馈） |

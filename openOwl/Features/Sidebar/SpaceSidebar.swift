@@ -419,12 +419,6 @@ private struct SpaceRowView: View {
                         .help("A remote openowl client is attached to a pane here")
                 }
                 Spacer(minLength: 4)
-                if row.kind == .mainCheckout {
-                    Text("main")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(AppPalette.textFaint)
-                        .fixedSize()
-                }
             }
             .padding(.leading, row.kind == .home ? 8 : 34)
             .padding(.trailing, 10)
