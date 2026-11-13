@@ -484,18 +484,20 @@ final class GhosttyAppManager {
         let rows = Int(size.rows)
         guard cols > 0, rows > 0 else { return nil }
 
-        // Whole active screen. `screen` points are stable across scrollback
-        // movement, unlike `viewport` points.
+        // The active area: the `rows` rows the program is drawing into right
+        // now. `screen` points start at the top of the scrollback, so on a pane
+        // with history they returned its oldest lines; `viewport` would follow
+        // the desktop user's scroll position.
         var selection = ghostty_selection_s()
         selection.rectangle = false
         selection.top_left = ghostty_point_s(
-            tag: GHOSTTY_POINT_SCREEN,
+            tag: GHOSTTY_POINT_ACTIVE,
             coord: GHOSTTY_POINT_COORD_EXACT,
             x: 0,
             y: 0
         )
         selection.bottom_right = ghostty_point_s(
-            tag: GHOSTTY_POINT_SCREEN,
+            tag: GHOSTTY_POINT_ACTIVE,
             coord: GHOSTTY_POINT_COORD_EXACT,
             x: UInt32(cols - 1),
             y: UInt32(rows - 1)
@@ -519,19 +521,20 @@ final class GhosttyAppManager {
         let rows = Int(size.rows)
         guard cols > 0, rows > 0 else { return nil }
 
-        // Read the whole screen, then keep the bottom rows that actually have
-        // content. Slicing by row index alone shows blank trailing rows, which
-        // is exactly where the interesting output isn't.
+        // Read the active area (not `screen`, which starts at the top of the
+        // scrollback), then keep the bottom rows that actually have content.
+        // Slicing by row index alone shows blank trailing rows, which is
+        // exactly where the interesting output isn't.
         var selection = ghostty_selection_s()
         selection.rectangle = false
         selection.top_left = ghostty_point_s(
-            tag: GHOSTTY_POINT_SCREEN,
+            tag: GHOSTTY_POINT_ACTIVE,
             coord: GHOSTTY_POINT_COORD_EXACT,
             x: 0,
             y: 0
         )
         selection.bottom_right = ghostty_point_s(
-            tag: GHOSTTY_POINT_SCREEN,
+            tag: GHOSTTY_POINT_ACTIVE,
             coord: GHOSTTY_POINT_COORD_EXACT,
             x: UInt32(cols - 1),
             y: UInt32(rows - 1)
