@@ -327,6 +327,20 @@ indirect enum TerminalSplitNode: Equatable {
         }
     }
 
+    /// Pane card frames (REQ-011): `paneFrames` with `gap` between
+    /// neighbouring cards. Edges on `rect` stay put; every inner edge gives
+    /// up half the gap, so the gap is centred on the divider.
+    func paneCardFrames(in rect: CGRect, gap: CGFloat) -> [UUID: CGRect] {
+        let half = gap / 2
+        return paneFrames(in: rect).mapValues { frame in
+            let minX = frame.minX > rect.minX ? frame.minX + half : frame.minX
+            let maxX = frame.maxX < rect.maxX ? frame.maxX - half : frame.maxX
+            let minY = frame.minY > rect.minY ? frame.minY + half : frame.minY
+            let maxY = frame.maxY < rect.maxY ? frame.maxY - half : frame.maxY
+            return CGRect(x: minX, y: minY, width: max(0, maxX - minX), height: max(0, maxY - minY))
+        }
+    }
+
     /// Info about each divider in the tree for flat rendering.
     func dividerInfos(in rect: CGRect) -> [SplitDividerInfo] {
         dividerInfosRecursive(in: rect, path: "")
@@ -520,11 +534,16 @@ final class TerminalWorkspaceStore {
         activeTabID = nsTabs.first?.id
     }
 
-    /// Title shown for a tab in the tab row and the card header: the focused
-    /// pane's shell title, else the tab's own title.
+    /// Title shown for a tab in the tab row: the focused pane's title.
     func displayTitle(for tab: TerminalTabState) -> String {
-        if let paneID = tab.focusedPaneID ?? tab.splitTree.firstPaneID,
-           let title = paneTitles[paneID], !title.isEmpty {
+        guard let paneID = tab.focusedPaneID ?? tab.splitTree.firstPaneID else { return tab.title }
+        return displayTitle(forPane: paneID, in: tab)
+    }
+
+    /// Title in a pane card's header: the pane's shell title, else the tab's
+    /// own title.
+    func displayTitle(forPane paneID: UUID, in tab: TerminalTabState) -> String {
+        if let title = paneTitles[paneID], !title.isEmpty {
             return title
         }
         return tab.title

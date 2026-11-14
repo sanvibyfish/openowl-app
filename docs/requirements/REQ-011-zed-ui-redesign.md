@@ -62,3 +62,4 @@
 | 2026-11-13 | 侧栏去掉 “N more worktrees” 折叠：活跃仓库下列出全部 checkout（用户反馈） |
 | 2026-11-13 | 侧栏主 checkout 去掉 “main” 标签，只用图标区分（用户反馈） |
 | 2026-11-13 | 恢复 Agents 区（用户决定）：侧栏 Spaces 与 Settings 之间的 Agents 区、⇧⌘J、状态栏 `N working · N needs you`、tab chip 状态字形，状态按实测终端信号推导，见 [REQ-005](REQ-005-terminal-notifications.md)、[FEAT-006](../features/006-project-sidebar.md) |
+| 2026-11-14 | 分屏的每个 pane 是独立卡片（用户决定，参考 Herdr）：终端标签不再有外层卡片，每个 pane 一张圆角卡片、自带 36pt 头部（图标 + pane 标题 + cwd + 放得下才显示的分支 + 作用于该 pane 的分屏按钮），卡片间 10pt，分割线热区在间距里；头部取代三点手柄作为拖拽源（单击聚焦、双击放大 / 还原、拖动重排）；焦点 pane 的卡片强调色边框 + 光晕，删除非焦点弱化遮罩；远程接管的青色边框与横幅落在被接管 pane 的卡片上；编辑器 / diff 仍用一张主卡片。见 [FEAT-002](../features/002-terminal-split.md)、[FEAT-008](../features/008-right-dock.md) §3.7 |

@@ -1,27 +1,22 @@
 import SwiftUI
 
-/// Teal frame + compact banner over a remote-owned pane that is not the
-/// focused pane of its tab. The focused pane's takeover shows as the full
-/// banner under the main card header instead (`MainCard`). Reads
-/// `remoteOwners` itself so a takeover only re-renders this overlay, not the
-/// pane hosting the terminal view.
+/// Banner over a remote-owned pane's terminal, under its card header (the
+/// card's border turns teal, `PaneCardChrome`). Compact on panes that are
+/// not the focused pane of their tab. Reads `remoteOwners` itself so a
+/// takeover only re-renders this overlay, not the pane hosting the terminal
+/// view.
 struct RemoteTakeoverOverlay: View {
     let paneID: UUID
-    let isFocusedPane: Bool
+    let isCompact: Bool
 
     @Environment(GhosttyAppManager.self) private var ghosttyManager
 
     var body: some View {
-        if !isFocusedPane, let owner = ghosttyManager.remoteOwners[paneID] {
-            RemoteTakeoverBanner(owner: owner, isCompact: true) {
+        if let owner = ghosttyManager.remoteOwners[paneID] {
+            RemoteTakeoverBanner(owner: owner, isCompact: isCompact) {
                 ghosttyManager.takeBackRemoteSize(paneID: paneID)
             }
             .frame(maxHeight: .infinity, alignment: .top)
-            .overlay {
-                Rectangle()
-                    .strokeBorder(AppPalette.remoteBorder, lineWidth: 1)
-                    .allowsHitTesting(false)
-            }
         }
     }
 }

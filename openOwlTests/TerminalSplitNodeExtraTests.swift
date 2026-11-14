@@ -186,6 +186,61 @@ struct TerminalSplitNodeExtraTests {
         #expect(frames[paneB]!.width == 800)
     }
 
+    // MARK: - paneCardFrames
+
+    @Test func paneCardFrames_singleLeaf_fillsRect() {
+        let id = UUID()
+        let rect = CGRect(x: 0, y: 0, width: 800, height: 600)
+        let frames = TerminalSplitNode.leaf(id).paneCardFrames(in: rect, gap: 10)
+        #expect(frames[id] == rect)
+    }
+
+    @Test func paneCardFrames_horizontalSplit_gapCentredOnDivider() {
+        let paneA = UUID()
+        let paneB = UUID()
+        let tree = TerminalSplitNode.split(
+            axis: .horizontal, ratio: 0.5,
+            first: .leaf(paneA), second: .leaf(paneB)
+        )
+        let frames = tree.paneCardFrames(in: CGRect(x: 0, y: 0, width: 800, height: 600), gap: 10)
+
+        #expect(frames[paneA] == CGRect(x: 0, y: 0, width: 395, height: 600))
+        #expect(frames[paneB] == CGRect(x: 405, y: 0, width: 395, height: 600))
+    }
+
+    @Test func paneCardFrames_nestedSplit_outerEdgesStayOnRect() {
+        let paneA = UUID()
+        let paneB = UUID()
+        let paneC = UUID()
+        let tree = TerminalSplitNode.split(
+            axis: .horizontal, ratio: 0.5,
+            first: .leaf(paneA),
+            second: .split(
+                axis: .vertical, ratio: 0.5,
+                first: .leaf(paneB), second: .leaf(paneC)
+            )
+        )
+        let rect = CGRect(x: 20, y: 40, width: 800, height: 600)
+        let frames = tree.paneCardFrames(in: rect, gap: 10)
+
+        #expect(frames[paneA] == CGRect(x: 20, y: 40, width: 395, height: 600))
+        #expect(frames[paneB] == CGRect(x: 425, y: 40, width: 395, height: 295))
+        #expect(frames[paneC] == CGRect(x: 425, y: 345, width: 395, height: 295))
+    }
+
+    @Test func paneCardFrames_tinyPane_neverNegative() {
+        let paneA = UUID()
+        let paneB = UUID()
+        let tree = TerminalSplitNode.split(
+            axis: .vertical, ratio: 0.1,
+            first: .leaf(paneA), second: .leaf(paneB)
+        )
+        let frames = tree.paneCardFrames(in: CGRect(x: 0, y: 0, width: 100, height: 40), gap: 10)
+
+        #expect(frames[paneA]!.height == 0)
+        #expect(frames[paneB]!.height == 31)
+    }
+
     // MARK: - Complex tree operations
 
     @Test func threePaneSplit_leafCount() {

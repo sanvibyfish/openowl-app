@@ -11,7 +11,7 @@
 主列（侧栏右侧）自上而下：
 
 - **Tab 行**（48pt，`TabStrip`）：当前 Space 的终端 tab、1×16 竖线、打开的文件 tab 与 diff tab（`EditorStore`）、`+`，右侧 Files / Changes 两个开关按钮。**每个 Space（Home 和项目、worktree）都有 tab 行，⌘T 在项目里也可用。**
-- **主卡片**（`MainCard`）：带边框的圆角卡片。终端在前时包住终端内容，36pt 头部显示焦点 pane 的标题、cwd、分支、分屏按钮，焦点 pane 被远程接管时横幅贴在头部下方；文件 tab 在前时显示 `EditorCard`（见 [FEAT-004](004-file-explorer.md) §3.8），diff tab 在前时显示 `DiffCard`（见 [FEAT-003](003-git-changes.md) §3.6）。三者常驻，`EditorStore.front` 与 `isDiffActive` 决定哪个可见。
+- **主卡片区**（`MainCard`）：终端在前时没有外层卡片，每个 pane 自己一张带边框的圆角卡片（36pt 头部显示该 pane 的标题、cwd、放得下时的分支、分屏按钮），卡片之间 10pt；文件 tab 在前时显示 `EditorCard`（见 [FEAT-004](004-file-explorer.md) §3.8），diff tab 在前时显示 `DiffCard`（见 [FEAT-003](003-git-changes.md) §3.6），这两个共用一张卡片。三者常驻，`EditorStore.front` 与 `isDiffActive` 决定哪个可见。
 - **检视面板**（`InspectorPanel`）：卡片右侧 10pt 间距、同样卡片样式的面板，显示 Files（只有文件树）或 Changes（提交框、Staged / Unstaged、History），默认宽 340，可拖 280–560。
 
 原 Right Dock 的头部（Files / Git tab、项目名、Finder、全屏、折叠按钮）和折叠态右侧 Rail 已删除，入口统一为 Tab 行右上角的按钮和 ⌘⇧E / ⌘⇧G。
@@ -25,10 +25,10 @@
 3. ⌘1–9 选当前 Space 的第 N 个 tab；⌃1–9 激活侧栏顺序第 N 个 Space（Home = 1，随后是项目及其 worktree）。
 4. 点右上角 Files → 面板滑出（220ms spring）显示文件树；再点 Changes → 面板切到 Changes；再点 Changes → 面板收起。⌘⇧E / ⌘⇧G（View 菜单 Files / Changes）同样行为。
 5. 拖面板左侧 10pt 间隙调宽，宽度持久化；重启后开合、tab、宽度恢复。
-6. ⌘D / ⇧⌘D 或卡片头部的两个分屏按钮分屏；多 pane 时未聚焦 pane 轻微变暗；终端拿到键盘焦点时卡片边框变成强调色 50% + 3pt 8% 光晕，焦点在面板或输入框时回到普通边框。
+6. ⌘D / ⇧⌘D 或 pane 卡片头部的两个分屏按钮分屏（按钮拆的是那张卡片的 pane，焦点 pane 常驻、其他 pane 悬停头部时出现）；分屏后每个 pane 一张卡片，间隔 10pt。终端拿到键盘焦点的那张卡片边框变成强调色 50% + 3pt 8% 光晕，焦点在面板或输入框时全部回到普通边框；非焦点 pane 不再变暗。
 7. 在 Files 树单击文件 / ⌘P / 终端 ⌘ 点击路径 → 文件以临时 tab 出现在终端 tab 之后，卡片切到编辑器；点终端 tab、`+`、⌘T、⌘1–9 回到终端。文件 tab 的细节见 FEAT-004 §2。
 8. 在 Changes 点一个改动文件（或 History 里展开的 commit 文件）→ 文件 tab 之后出现斜体的 diff tab（“diff” 后缀），卡片切到 diff，列表里该文件高亮。diff tab 的细节见 FEAT-003 §3.6。
-9. 手机通过 `openowl` 接入当前 pane：卡片边框变青、头部下方出现接管横幅，对应 tab 的图标换成青色手机。分屏里非焦点 pane 被接管时，横幅以紧凑样式贴在那个 pane 顶部。
+9. 手机通过 `openowl` 接入某个 pane：那个 pane 的卡片边框变青、头部下方出现接管横幅（焦点 pane 完整样式，其他 pane 紧凑样式），对应 tab 的图标换成青色手机。
 
 ## 3. 技术实现
 
@@ -41,7 +41,8 @@ openOwl/
 │   └── InspectorStore.swift       # 面板开合、tab、宽度、resize 冻结（原 RightDockStore）
 └── Features/
     ├── Terminal/TabStrip.swift    # Tab 行：终端 tab、文件 tab、+、Files / Changes
-    ├── Main/MainCard.swift        # 卡片外框、终端头部、接管横幅；按 front / isDiffActive 切终端 / EditorCard / DiffCard
+    ├── Main/MainCard.swift        # 按 front / isDiffActive 切终端 / EditorCard / DiffCard；编辑器与 diff 的卡片外框
+    ├── Terminal/TerminalWorkspaceView.swift  # pane 卡片（PaneCardHeader / PaneCardChrome）、分割线、拖放高亮
     ├── Editor/                    # EditorStore + EditorCard（FEAT-004 §3.8）
     ├── Git/DiffCard.swift         # 主卡片里的 diff（FEAT-003 §3.6）
     └── Inspector/InspectorPanel.swift  # 面板外框 + Files / Changes 常驻 + ResizeHandle
@@ -76,7 +77,7 @@ final class InspectorStore {
 VStack(spacing: 0) {
     TabStrip(showsSidebarButton: !isSidebarVisible) { … }
     HStack(spacing: 0) {
-        MainCard { terminalContent }   // 内部 ZStack：终端层 + EditorCard + DiffCard，按 front / isDiffActive 切
+        MainCard { terminalContent }   // 内部 ZStack：终端层（每 pane 一卡）+ 卡片里的 EditorCard / DiffCard，按 front / isDiffActive 切
         InspectorPanel(hostWidth: hostWidth)
             .frame(width: inspector.isExpanded ? inspector.effectiveWidth(hostWidth:) : 0)
             .padding(.leading, 展开 ? 10 : 0)
@@ -103,7 +104,7 @@ VStack(spacing: 0) {
 
 ### 3.6 Tab 行（TabStrip）
 
-- 终端组读 `workspace.visibleTabs`（当前 namespace 的 tab），标题 = 焦点 pane 的 shell 标题，否则 tab 自己的标题（`TerminalWorkspaceStore.displayTitle(for:)`，卡片头部共用）。
+- 终端组读 `workspace.visibleTabs`（当前 namespace 的 tab），标题 = 焦点 pane 的 shell 标题，否则 tab 自己的标题（`TerminalWorkspaceStore.displayTitle(for:)`；pane 卡片头部用 `displayTitle(forPane:in:)`，同样的回退）。
 - tab 胶囊高 28、圆角 7；选中底色 `selected` + 1pt `chipBorder` 描边，用 `matchedGeometryEffect` 在 tab 间滑动；减弱动态效果时改为淡入淡出。
 - tab 中任一 pane 在 `GhosttyAppManager.remoteOwners` 里时，图标从终端换成青色手机。
 - tab 放得下时 `+` 紧跟在最后一个 tab 后；放不下时 tab 区横向滚动，`+` 固定在滚动区外（ScrollView 内的按钮在 macOS 上会丢失点击）。
@@ -113,12 +114,16 @@ VStack(spacing: 0) {
 - 同一时刻只有一个 chip 是选中态：`front == .terminal` 时是当前终端 tab，`front == .editor` 时是 diff tab（`isDiffActive`）或当前文件 tab；选中底色共用一个 `matchedGeometryEffect` id，跨组滑动。
 - 点终端 tab / `+` 先 `EditorStore.focusTerminal()` 再走原有 `selectTab` / `newTab`。
 
-### 3.7 终端卡片（MainCard）
+### 3.7 终端 pane 卡片
 
-- 背景 `card`、1pt 边框、圆角 10、内容裁切；外圈 3pt 光晕画在 10pt 间距里。
-- 边框状态：文件 / diff tab 在前 → `border`；否则焦点 pane 被远程接管 → `remoteBorder` + 青色 10% 光晕；终端是 first responder（`GhosttyAppManager.keyboardFocusPaneID` 落在当前 tab）→ 强调色 50% + 8% 光晕；否则 `border`。边框变化 120ms（`AppMotion.focus`），只作用在边框层，不带动终端布局。
-- 头部 36pt：终端图标、焦点 pane 标题（13/500）、cwd（`panePwds`，`~` 缩写、中部截断，未上报前不显示）、分支 chip（`gitStore.statusSnapshot.branch`）、Split Right / Split Down 按钮（调 `splitCurrent(axis:)`，与 ⌘D / ⇧⌘D 同一入口）。
-- 接管横幅：焦点 pane 在 `remoteOwners` 里时，`RemoteTakeoverBanner` 以 overlay 贴在头部下方、盖在终端顶部，不挤压 pane（Pin desktop size 时桌面尺寸必须不变）。分屏里非焦点的被接管 pane 保留自己的 overlay：青色边框 + 紧凑横幅（无「点击收回」提示）。
+终端标签没有外层卡片；`TerminalTabContentView` 给每个 pane 画一张（单 pane 就是一张，与之前的单卡片外观相同；放大态只剩放大的那张铺满）。`MainCard` 只给 `EditorCard` / `DiffCard` 包卡片（`border` 边框，无光晕）。
+
+- 每张卡片：背景 `card`、1pt 边框、圆角 10、内容裁切；外圈 3pt 光晕画在卡片外的间距里。卡片 frame = `TerminalSplitNode.paneCardFrames(in:gap: AppSpacing.cardGutter)`：外缘贴着原来单卡片的位置，pane 之间留 10pt，分割线热区（拖动调比例、双击均分）就是这段间距。
+- 边框状态（`PaneCardChrome`，只读 `GhosttyAppManager`，变化不重建终端视图）：该 pane 被远程接管 → `remoteBorder` + 青色 10% 光晕；该 pane 的终端是 first responder（`keyboardFocusPaneID == paneID`）→ 强调色 50% + 8% 光晕；否则 `border`。边框变化 120ms（`AppMotion.focus`），只作用在边框层，不带动终端布局。非焦点 pane 不再有弱化遮罩。
+- 头部 36pt（`PaneCardHeader`）：终端图标、该 pane 的标题（13/500；`paneTitles`，没有则 tab 标题）、cwd（`panePwds`，`~` 缩写、中部截断，未上报前不显示）、分支 chip（`gitStore.statusSnapshot.branch`，`ViewThatFits`：标题之后放得下整个 chip 才显示，cwd 先让位）、Split Right / Split Down 按钮（`split(paneID:direction:)`，拆这张卡片的 pane；焦点 pane 常驻，其他 pane 悬停头部时出现，隐藏时仍占位，头部不跳动）。
+- 头部是 pane 的把手：AppKit `PaneHandleNSView` 垫在头部背后，按钮以外的头部内容 `allowsHitTesting(false)`。单击聚焦该 pane（`GhosttyAppManager.focusPane`），双击放大 / 还原，拖动超过 4pt 起 `NSDraggingSession` 重排（单 pane、放大态不可拖）；它同时是中心交换的 drop 目标。拖放高亮 `DragZoneHighlightNSView` 用同一个 `paneCardFrames` 算位置，与卡片对齐。tooltip 是完整 cwd 加双击 / 拖动提示。
+- 接管横幅：pane 在 `remoteOwners` 里时，`RemoteTakeoverOverlay` 以 overlay 贴在该卡片头部下方、盖在终端顶部，不挤压 pane（Pin desktop size 时桌面尺寸必须不变）；焦点 pane 是完整横幅，其他 pane 是紧凑横幅（无「点击收回」提示）。
+- 尺寸：头部高度和间距都是常量，每个 surface 的尺寸 = 卡片尺寸 − 36pt 头部，只随窗口 / 面板尺寸与分割比例变化，终端不会反过来影响布局。
 - `keyboardFocusPaneID` 由 `TerminalNSView.becomeFirstResponder` / `resignFirstResponder` 写入。
 
 ## 4. 注意事项
@@ -139,6 +144,7 @@ VStack(spacing: 0) {
 
 | 日期 | 变更 | 作者 |
 |------|------|------|
+| 2026-11-14 | 分屏的每个 pane 是独立卡片（参考 Herdr）：终端标签去掉外层卡片，`MainCard` 只给编辑器 / diff 包卡片；pane 卡片头部（标题 / cwd / 放得下才显示的分支 / 作用于该 pane 的分屏按钮）取代三点手柄作为拖拽源，单击聚焦、双击放大；焦点与远程接管的边框 / 光晕 / 横幅都落在对应 pane 的卡片上；删除非焦点弱化遮罩；§3.7 重写 | Claude |
 | 2026-11-08 | REQ-011 T5：`MainCard` 常驻第三层 `DiffCard`（`front == .editor && isDiffActive`）；Tab 行文件组末尾加 diff chip；`InspectorStore` 删 `gitShowsDiff`、`minWidthWithDetail`、`showsDetailForActiveTab` 与详情宽度分支，宽度统一 280–560；启动时清除 `openowl.rightDock.git.showsDiff`；状态 🟡 In Progress → ✅ Done | Claude |
 | 2026-11-08 | REQ-011 T4：Tab 行加文件组（竖线 + 文件 chip，选中态跨组滑动）；`MainCard` 内常驻 `EditorCard`，按 `EditorStore.front` 切换，终端 `isVisible` 跟随；`InspectorStore` 删 `isFullscreen` / `toggleFullscreen` / `filesShowsEditor` / `filesShowsTree`，`showsDetailForActiveTab` 只剩 Changes 的 diff；Tab 行全屏按钮删除；启动时清除 `openowl.rightDock.files.showsEditor` / `.showsTree`；Quick Open 与终端 ⌘ 点击不再展开面板 | Claude |
 | 2026-11-08 | REQ-011 T3：Right Dock 改为检视面板。`RightDockStore` → `InspectorStore`（tab `files` / `changes`，旧值 `git` 映射为 `changes`；默认宽 340、范围 280–560，读入时夹取；`toggle(_:)`；删 `collapse()`）；删除 `RightDockRail`、`RightDockView` 头部与 `RailChrome`；`ResizeHandle` 移入 `InspectorPanel`，热区为卡片与面板之间的 10pt 间隙；新增 `TabStrip`（所有 Space 的终端 tab、`+`、Files / Changes 按钮与改动数）与 `MainCard`（卡片边框 / 焦点光晕 / 头部 / 接管横幅）；⌘T 在项目可用，⌘1–9 切当前 Space 的 tab，⌃1–9 切 Space，View 菜单 Files ⌘⇧E / Changes ⌘⇧G；面板开合加 220ms spring。编辑器 / diff 仍在面板内，全屏按钮临时移到 Tab 行（§3.5） | Claude |

@@ -11,12 +11,12 @@
 ## 2. 用户流程
 
 1. **新建标签**: Cmd+T 或 Tab 行的 `+` 在当前 Space（Home、项目、worktree 都一样）新建终端标签；Cmd+1–9 选当前 Space 的第 N 个标签，Ctrl+1–9 切换侧栏第 N 个 Space（见 [FEAT-008](008-right-dock.md)）
-2. **分屏**: Cmd+D 水平分屏 / Cmd+Shift+D 垂直分屏，或终端卡片头部的 Split Right / Split Down 按钮
+2. **分屏**: Cmd+D 水平分屏 / Cmd+Shift+D 垂直分屏，或 pane 卡片头部的 Split Right / Split Down 按钮（拆的是这张卡片的 pane；按钮在焦点 pane 上常驻，其他 pane 悬停头部时出现）
 3. **切换焦点**: Cmd+Option+方向键 在窗格间导航
-4. **调整大小**: 拖拽分割线，双击分割线均分所有窗格
-5. **放大/还原**: 双击窗格顶部的三点手柄，或 Cmd+Shift+Return（菜单 Terminal → Maximize Pane，标题随状态切换 Restore Pane）。放大态下手柄保留——那是鼠标唯一的返回入口——但不再可拖动
+4. **调整大小**: 拖拽卡片之间的空隙（分割线热区就是那 10pt 间距，悬停显示强调色细线），双击空隙均分所有窗格
+5. **放大/还原**: 双击 pane 卡片头部，或 Cmd+Shift+Return（菜单 Terminal → Maximize Pane，标题随状态切换 Restore Pane）。放大后只剩一张卡片铺满整个区域，头部照常——双击它还原——但不再可拖动
 6. **关闭窗格**: Cmd+W 关闭当前窗格；最后一个窗格时关闭标签。关掉的是某个 namespace 的最后一个标签时按 namespace 分流——项目：先审批 context 切换，成功后留空并让项目变非激活（见 FEAT-006），审批失败则保持原 terminal；free terminal：关窗口
-7. **交换窗格**: 拖拽窗格到另一个窗格的边缘区域（左/右/上/下/中心）
+7. **交换窗格**: 按住 pane 卡片头部拖到另一个窗格的边缘区域（左/右/上/下/中心），或拖到另一张卡片的头部（中心交换）；单击头部聚焦该 pane
 
 ## 3. 技术实现
 
@@ -58,18 +58,20 @@ indirect enum TerminalSplitNode: Equatable {
 
 - **surface 不销毁**：兄弟 pane 的 shell 进程照常运行，被盖住期间的输出还原后全部可见
 - **PTY 尺寸保持**：隐藏 pane 不被缩到 0，vim/htop 这类尺寸敏感的 TUI 不会重排；重新可见时 `syncSurfaceSize(force:)` 强制重同步
-- **辅助功能与可见性一致**：最大化隐藏的兄弟 pane 使用 `.accessibilityHidden(true)`，VoiceOver 不会聚焦到屏幕上看不见的手柄或 terminal
-- **比例原样回来**：frame 每帧由 `splitTree.paneFrames(in:)` 现算，还原即换回，用户拖过的 ratio 不丢
+- **辅助功能与可见性一致**：最大化隐藏的兄弟 pane 使用 `.accessibilityHidden(true)`，VoiceOver 不会聚焦到屏幕上看不见的头部或 terminal
+- **比例原样回来**：frame 每帧由 `splitTree.paneCardFrames(in:gap:)` 现算，还原即换回，用户拖过的 ratio 不丢
 
-`toggleMaximizeCurrentPane(paneID:)` 的参数区分两个入口：手柄双击传具体 pane（不一定是焦点所在），键盘/菜单传 nil 走焦点 pane。`switchNamespace` 会重置放大态——切项目再切回是还原态。
+`toggleMaximizeCurrentPane(paneID:)` 的参数区分两个入口：头部双击传具体 pane（不一定是焦点所在），键盘/菜单传 nil 走焦点 pane。`switchNamespace` 会重置放大态——切项目再切回是还原态。
 
 ## 4. 注意事项
 
-- 分割线宽度 1px，热区 8px（方便拖拽）
-- 多窗格仅轻微弱化非 focused pane，不绘制焦点边框，避免分隔边缘出现突兀的 accent 高亮
+- 每个 pane 是一张独立卡片（`TerminalTabContentView`）：`AppPalette.card` 底、1pt 边框、圆角 10，36pt 头部（终端图标 + pane 自己的标题，没有则用 tab 标题 + 淡色缩写 cwd + 放得下才显示的分支 chip + 分屏按钮）。卡片 frame 由 `TerminalSplitNode.paneCardFrames(in:gap:)` 从 `paneFrames` 算出：贴外缘的边不动，内侧边各让出半个 `AppSpacing.cardGutter`，所以卡片间距 10pt、居中落在分割线上；外边距与原来单卡片的位置一致。拖放高亮 `DragZoneHighlightNSView` 用同一函数，与卡片对齐
+- 分割线没有常驻线条，卡片间的空隙就是分隔；热区 = 整个 10pt 空隙，悬停显示 1pt 强调色线
+- 焦点：terminal 拿到键盘焦点的那张卡片边框变强调色并带 3pt 外圈（`PaneCardChrome`），其余卡片普通边框；不再给非焦点 pane 加弱化遮罩。头部高度和间距是固定值，surface 尺寸只随 GeometryReader 尺寸和分割比例变化，不会和终端互相驱动形成 resize 循环
+- 头部是 pane 的把手（AppKit `PaneHandleNSView` 垫在头部背后，除分屏按钮外的头部内容都不接收点击）：单击聚焦该 pane，双击放大/还原，拖动起 `NSDraggingSession` 重排；单 pane 和放大态不可拖
 - `TerminalNSView` 的焦点回调只同步 `focusedPaneID`；侧栏点击 pane 时先切换到所属 main/worktree namespace，再选中对应分屏并单次请求 first responder，避免跨 worktree 显示空白或焦点请求自循环造成终端闪屏
 - 项目最后一个 terminal 的关闭是事务性操作：`closeCurrent` 在销毁 surface 前调用宿主审批 closure；如果 editor 无法保存 dirty tab 并拒绝 context 切换，tab、selection 和 surface 全部保持原状
-- 标签显示在主列顶部 48pt 的 Tab 行（`TabStrip`），每个 Space 都有；标签区和分屏区包在终端卡片（`MainCard`）里：卡片头部显示焦点 pane 的标题、cwd、分支与分屏按钮，终端拿到键盘焦点时卡片边框变强调色。焦点 pane 被远程接管时接管横幅贴在卡片头部下方，非焦点 pane 被接管时在该 pane 顶部显示紧凑横幅。详见 [FEAT-008](008-right-dock.md) §3.6–3.7
+- 标签显示在主列顶部 48pt 的 Tab 行（`TabStrip`），每个 Space 都有；终端标签不再有外层卡片，每个 pane 自己一张卡片（见上）。被远程接管的 pane 自己的卡片边框和外圈变青色，接管横幅贴在该卡片头部下方、盖在终端上（不缩 pane）；焦点 pane 是完整横幅，其他 pane 是紧凑横幅。详见 [FEAT-008](008-right-dock.md) §3.6–3.7
 - 关闭窗格后焦点转移到最近的邻居（Euclidean 距离）
 - 标签按项目隔离：切换项目只显示该项目的标签
 
@@ -81,6 +83,7 @@ indirect enum TerminalSplitNode: Equatable {
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-14 | 分屏的每个 pane 是独立卡片（参考 Herdr）：终端标签去掉外层 `MainCard`，每个 pane 有自己的圆角卡片和头部（图标 + pane 标题 + cwd + 放得下才显示的分支 + 作用于该 pane 的分屏按钮），卡片间距 10pt，分割线热区落在间距里。头部取代三点手柄 `PaneDragHandle` 作为拖拽源（单击聚焦、双击放大/还原、拖动重排）；焦点改由卡片强调色边框表示，删除非焦点弱化遮罩；远程接管的青色边框与横幅移到被接管 pane 自己的卡片上。新增 `paneCardFrames(in:gap:)` 及测试 |
 | 2026-11-08 | REQ-011 T3：删除只在 free terminal 显示的 `FreeTerminalTabBar`，改为所有 Space 都有的 `TabStrip`；⌘T 在项目 namespace 放开（菜单与键盘监听都只要求有活动 namespace），⌘1–9 统一为切当前 Space 的标签（项目里不再切项目），⌃1–9 切 Space；终端外套 `MainCard`（头部 + 分屏按钮 + 焦点边框），远程接管横幅从每个 pane 上移到卡片头部下方，非焦点 pane 保留紧凑横幅；多 pane 的非焦点弱化遮罩不变 |
 | 2026-08-22 | 失败提示改为指向日志（原文案只是重述失败，不可操作），实现由手搓 NSBox + 8 条 AutoLayout 约束压缩为居中 autoresizing label；AppleScript 对失败 pane 的输入返回终态错误，避免脚本重试永不成功的目标。**「重新挂载不重试」的契约保持不变** |
 | 2026-08-14 | `ghostty_surface_new()` 失败时在原 pane 显示可访问的原生错误卡片 `Terminal surface failed to initialize`；pane 不自动移除，失败状态阻止重新挂载时重试创建或重复添加 UI |

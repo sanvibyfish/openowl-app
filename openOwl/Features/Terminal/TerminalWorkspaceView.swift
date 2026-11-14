@@ -97,7 +97,8 @@ struct TerminalWorkspaceView: View {
 
 /// Flat layout: all panes are positioned absolutely within a GeometryReader.
 /// This prevents SwiftUI from destroying/recreating terminal views when the
-/// split tree structure changes (add/remove/move splits).
+/// split tree structure changes (add/remove/move splits). Each pane is its own
+/// card (REQ-011), `AppSpacing.cardGutter` apart.
 private struct TerminalTabContentView: View {
     let ghosttyApp: ghostty_app_t
     let tab: TerminalTabState
@@ -116,11 +117,12 @@ private struct TerminalTabContentView: View {
         GeometryReader { geometry in
             let size = geometry.size
             let bounds = CGRect(origin: .zero, size: size)
-            let frames = tab.splitTree.paneFrames(in: bounds)
+            let frames = tab.splitTree.paneCardFrames(in: bounds, gap: AppSpacing.cardGutter)
             let dividers = tab.splitTree.dividerInfos(in: bounds)
+            let focusedPaneID = tab.focusedPaneID ?? tab.splitTree.firstPaneID
 
             ZStack(alignment: .topLeading) {
-                // All terminal panes with absolute positioning
+                // One card per pane, absolutely positioned.
                 ForEach(paneIDs, id: \.self) { paneID in
                     let isMaximizedPane = isMaximized && paneID == workspace.maximizedPaneID
                     let isHiddenByMaximize = isMaximized && paneID != workspace.maximizedPaneID
@@ -129,17 +131,13 @@ private struct TerminalTabContentView: View {
                     let frame = isMaximizedPane ? bounds : (frames[paneID] ?? .zero)
 
                     VStack(spacing: 0) {
-                        // Kept while maximized: the handle is the only way back
-                        // for the mouse. Reordering panes makes no sense with
-                        // one on screen, so it drops the drag and keeps the
-                        // double-click.
-                        if isMultiPane {
-                            PaneDragHandle(
-                                paneID: paneID,
-                                isMaximized: isMaximized,
-                                isVisible: isPaneVisible
-                            )
-                        }
+                        PaneCardHeader(
+                            tab: tab,
+                            paneID: paneID,
+                            isMultiPane: isMultiPane,
+                            isMaximized: isMaximized,
+                            isVisible: isPaneVisible
+                        )
 
                         TerminalPanel(
                             ghosttyApp: ghosttyApp,
@@ -155,17 +153,21 @@ private struct TerminalTabContentView: View {
                         )
                         // Over the terminal, not in the stack: the banner must
                         // not shrink the pane while the desktop keeps its size.
-                        // The focused pane's banner sits under the card header.
                         .overlay {
-                            RemoteTakeoverOverlay(
-                                paneID: paneID,
-                                isFocusedPane: paneID == (tab.focusedPaneID ?? tab.splitTree.firstPaneID)
-                            )
+                            RemoteTakeoverOverlay(paneID: paneID, isCompact: paneID != focusedPaneID)
+                        }
+                        // Search overlay is the outermost overlay so it renders above
+                        // terminal content and receives clicks.
+                        .overlay(alignment: .topTrailing) {
+                            let isFocused = workspace.isFocusedPane(paneID, in: tab.id)
+                            TerminalSearchOverlay(paneID: paneID, isFocused: isFocused)
                         }
                     }
                     .frame(width: max(frame.width, 1), height: max(frame.height, 1))
+                    .background(AppPalette.card)
+                    .clipShape(RoundedRectangle(cornerRadius: AppSpacing.cardCornerRadius, style: .continuous))
+                    .overlay { PaneCardChrome(paneID: paneID) }
                     .animation(.easeInOut(duration: 0.15), value: isMaximized)
-                    .clipped()
                     // File drops are handled at the AppKit level by TerminalScrollView
                     // (registerForDraggedTypes + performDragOperation).
                     // A SwiftUI-level .onDrop + .contentShape(Rectangle()) here would
@@ -174,31 +176,19 @@ private struct TerminalTabContentView: View {
                     .opacity(isHiddenByMaximize ? 0 : 1)
                     .allowsHitTesting(!isHiddenByMaximize)
                     .accessibilityHidden(isHiddenByMaximize)
-                    .overlay {
-                        // 非聚焦 pane 仅做轻微弱化，不绘制焦点边框。
-                        if isMultiPane && !isMaximized, !workspace.isFocusedPane(paneID, in: tab.id) {
-                            Color.primary.opacity(0.04)
-                                .allowsHitTesting(false)
-                        }
-                    }
-                    // Search overlay is the outermost overlay so it renders above
-                    // terminal content and receives clicks.
-                    .overlay(alignment: .topTrailing) {
-                        let isFocused = workspace.isFocusedPane(paneID, in: tab.id)
-                        TerminalSearchOverlay(paneID: paneID, isFocused: isFocused)
-                    }
                     .position(x: frame.midX, y: frame.midY)
                     .zIndex(isMaximizedPane ? 2 : 0)
                 }
 
-                // Dividers (hidden when maximized)
+                // Dividers sit in the gap between cards (hidden when maximized).
                 if !isMaximized {
                     ForEach(dividers) { divider in
                         let isH = divider.axis == .horizontal
-                        SplitDividerView(axis: divider.axis, hitAreaThickness: 6)
+                        let thickness = AppSpacing.cardGutter
+                        SplitDividerView(axis: divider.axis, hitAreaThickness: thickness)
                             .frame(
-                                width: isH ? 6 : divider.frame.width,
-                                height: isH ? divider.frame.height : 6
+                                width: isH ? thickness : divider.frame.width,
+                                height: isH ? divider.frame.height : thickness
                             )
                             .position(x: divider.frame.midX, y: divider.frame.midY)
                             .zIndex(1)
@@ -255,9 +245,9 @@ private struct SplitDividerView: View {
                 )
                 .contentShape(Rectangle())
 
-            // Visual line
+            // Visual line, on hover only: the gap between cards is the divider.
             Rectangle()
-                .fill(isHovered ? AppPalette.accent.opacity(0.7) : AppPalette.border)
+                .fill(isHovered ? AppPalette.accent.opacity(0.7) : Color.clear)
                 .frame(
                     width: isHorizontal ? 1 : nil,
                     height: isHorizontal ? nil : 1
@@ -310,7 +300,7 @@ final class DragZoneHighlightNSView: NSView {
     }
 
     private func setup() {
-        // Top-left origin, matching SwiftUI's paneFrames coordinates.
+        // Top-left origin, matching SwiftUI's paneCardFrames coordinates.
         wantsLayer = true
 
         fillLayer.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.25).cgColor
@@ -330,7 +320,7 @@ final class DragZoneHighlightNSView: NSView {
     func show(zone: PaneDropZone, targetPaneID: UUID) {
         guard let workspace, let tabID,
               let tab = workspace.tabs.first(where: { $0.id == tabID }),
-              let frame = tab.splitTree.paneFrames(in: bounds)[targetPaneID] else {
+              let frame = tab.splitTree.paneCardFrames(in: bounds, gap: AppSpacing.cardGutter)[targetPaneID] else {
             hide()
             return
         }
@@ -363,7 +353,7 @@ final class DragZoneHighlightNSView: NSView {
         CATransaction.commit()
     }
 
-    /// Top-left origin, matching SwiftUI's paneFrames coordinates.
+    /// Top-left origin, matching SwiftUI's paneCardFrames coordinates.
     override var isFlipped: Bool { true }
 
     /// Pure overlay — never intercept mouse events.
@@ -388,67 +378,196 @@ struct DragZoneHighlightHostView: NSViewRepresentable {
     }
 }
 
-/// Three-dot split handle: double-click maximizes/restores, drag rearranges.
+/// Header of a pane card (REQ-011): terminal icon, the pane's title, its
+/// cwd, the branch chip when it fits, and split buttons for this pane (on
+/// the focused pane, and on any pane while hovered).
 ///
-/// Interaction lives in AppKit (`PaneHandleNSView`). SwiftUI's
-/// `.onTapGesture(count: 2)` + `.onDrag` cannot coexist — the tap gesture
-/// delays mouseDown and breaks the drag session. A plain NSView overlay with
-/// `NSClickGestureRecognizer` also fails to receive clicks under SwiftUI's
-/// hosting hit-testing. Owning mouseDown/mouseDragged ourselves (same pattern
-/// as ghostty's SurfaceDragSource) gives reliable double-click and a proper
+/// The bar is the pane's handle: click focuses, double-click maximizes or
+/// restores, drag rearranges. Interaction lives in AppKit
+/// (`PaneHandleNSView`) behind the bar; everything but the buttons ignores
+/// hits so the clicks reach it. SwiftUI's `.onTapGesture(count: 2)` +
+/// `.onDrag` cannot coexist — the tap gesture delays mouseDown and breaks the
+/// drag session. A plain NSView overlay with `NSClickGestureRecognizer` also
+/// fails to receive clicks under SwiftUI's hosting hit-testing. Owning
+/// mouseDown/mouseDragged ourselves (same pattern as ghostty's
+/// SurfaceDragSource) gives reliable double-click and a proper
 /// `NSDraggingSession` end callback so cancelled drags clear state.
-private struct PaneDragHandle: View {
+private struct PaneCardHeader: View {
+    let tab: TerminalTabState
     let paneID: UUID
+    let isMultiPane: Bool
     let isMaximized: Bool
     let isVisible: Bool
 
     @State private var isHovered = false
     @Environment(TerminalWorkspaceStore.self) private var workspace
+    @Environment(GhosttyAppManager.self) private var ghosttyManager
+    @Environment(GitChangesStore.self) private var gitStore
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                PaneHandleInteractionView(
-                    paneID: paneID,
-                    isMaximized: isMaximized,
-                    isVisible: isVisible,
-                    isHovered: $isHovered
-                )
+        let pwd = workspace.panePwds[paneID]
+        let showsSplitButtons = isHovered || workspace.isFocusedPane(paneID, in: tab.id)
 
-                HStack(spacing: 3) {
-                    ForEach(0..<3, id: \.self) { _ in
-                        Circle()
-                            .fill(Color.secondary.opacity(isHovered ? 1 : 0.6))
-                            .frame(width: 3, height: 3)
+        HStack(spacing: 8) {
+            Group {
+                Image(systemName: "terminal")
+                    .font(.system(size: 13))
+                    .foregroundStyle(AppPalette.textFaint)
+
+                Text(workspace.displayTitle(forPane: paneID, in: tab))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(AppPalette.textPrimary)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+
+                if let pwd {
+                    Text((pwd as NSString).abbreviatingWithTildeInPath)
+                        .font(.system(size: 12))
+                        .foregroundStyle(AppPalette.textFaint)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .layoutPriority(-1)
+                }
+
+                Spacer(minLength: 8)
+
+                if let branch = gitStore.statusSnapshot?.branch {
+                    // Whole chip or nothing; the cwd gives way first.
+                    ViewThatFits(in: .horizontal) {
+                        BranchChip(branch: branch)
+                        Color.clear.frame(width: 0, height: 0)
                     }
                 }
-                .allowsHitTesting(false)
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 12)
-            .background(AppPalette.elevated)
-            .help(isMaximized
-                  ? "Double-click to restore split (⇧⌘↩)"
-                  : "Double-click to maximize (⇧⌘↩) · drag to move pane")
+            .allowsHitTesting(false)
+
+            Group {
+                SidebarIconButton(systemImage: "square.split.2x1", help: "Split Right (⌘D)") {
+                    workspace.split(paneID: paneID, direction: .right)
+                }
+                SidebarIconButton(systemImage: "square.split.1x2", help: "Split Down (⇧⌘D)") {
+                    workspace.split(paneID: paneID, direction: .down)
+                }
+            }
+            .opacity(showsSplitButtons ? 1 : 0)
+            .allowsHitTesting(showsSplitButtons)
+            .accessibilityHidden(!showsSplitButtons)
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 6)
+        .frame(height: AppSpacing.cardHeaderHeight)
+        .background {
+            PaneHandleInteractionView(
+                paneID: paneID,
+                canDrag: isMultiPane && !isMaximized,
+                isVisible: isVisible,
+                isHovered: $isHovered,
+                onClick: { _ = ghosttyManager.focusPane(paneID) }
+            )
+            .help(helpText(pwd: pwd))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(isMaximized ? "Restore split" : "Maximize pane")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction {
                 workspace.toggleMaximizeCurrentPane(paneID: paneID)
             }
-
+            .accessibilityHidden(!isMultiPane)
+        }
+        .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(AppPalette.border)
+                .fill(AppPalette.divider)
                 .frame(height: 1)
+        }
+    }
+
+    private func helpText(pwd: String?) -> String {
+        var lines: [String] = []
+        if let pwd { lines.append(pwd) }
+        if isMultiPane {
+            lines.append(isMaximized
+                         ? "Double-click to restore split (⇧⌘↩)"
+                         : "Double-click to maximize (⇧⌘↩) · drag to move pane")
+        }
+        return lines.joined(separator: "\n")
+    }
+}
+
+private struct BranchChip: View {
+    let branch: String
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        HStack(spacing: 5) {
+            Image(systemName: "arrow.triangle.branch")
+                .font(.system(size: 11))
+            Text(branch)
+                .font(.system(size: 12))
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+        .foregroundStyle(AppPalette.textMuted)
+        .padding(.horizontal, 7)
+        .frame(height: 22)
+        .background(shape.fill(AppPalette.hover))
+        .overlay(shape.strokeBorder(AppPalette.border, lineWidth: 1))
+    }
+}
+
+/// Border + 3pt outer ring of a pane card (REQ-011): accent while the pane's
+/// terminal has keyboard focus, teal while a remote client drives it. Reads
+/// the ghostty manager itself so focus moves re-render only this overlay.
+private struct PaneCardChrome: View {
+    let paneID: UUID
+
+    @Environment(GhosttyAppManager.self) private var ghosttyManager
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private enum Chrome {
+        case idle
+        case focused
+        case remote
+    }
+
+    var body: some View {
+        let chrome: Chrome = ghosttyManager.remoteOwners[paneID] != nil
+            ? .remote
+            : ghosttyManager.keyboardFocusPaneID == paneID ? .focused : .idle
+
+        ZStack {
+            // Outside the border, drawn in the gutter.
+            RoundedRectangle(cornerRadius: AppSpacing.cardCornerRadius + 3, style: .continuous)
+                .strokeBorder(ringColor(chrome), lineWidth: 3)
+                .padding(-3)
+            RoundedRectangle(cornerRadius: AppSpacing.cardCornerRadius, style: .continuous)
+                .strokeBorder(borderColor(chrome), lineWidth: 1)
+        }
+        .allowsHitTesting(false)
+        .animation(AppMotion.focus.animation(reduceMotion: reduceMotion), value: chrome)
+    }
+
+    private func borderColor(_ chrome: Chrome) -> Color {
+        switch chrome {
+        case .idle: return AppPalette.border
+        case .focused: return AppPalette.accent.opacity(0.5)
+        case .remote: return AppPalette.remoteBorder
+        }
+    }
+
+    private func ringColor(_ chrome: Chrome) -> Color {
+        switch chrome {
+        case .idle: return .clear
+        case .focused: return AppPalette.accent.opacity(0.08)
+        case .remote: return AppPalette.remote.opacity(0.1)
         }
     }
 }
 
 private struct PaneHandleInteractionView: NSViewRepresentable {
     let paneID: UUID
-    let isMaximized: Bool
+    let canDrag: Bool
     let isVisible: Bool
     @Binding var isHovered: Bool
+    let onClick: () -> Void
 
     @Environment(TerminalWorkspaceStore.self) private var workspace
 
@@ -464,24 +583,27 @@ private struct PaneHandleInteractionView: NSViewRepresentable {
 
     private func apply(to view: PaneHandleNSView) {
         view.paneID = paneID
-        view.isMaximized = isMaximized
+        view.canDrag = canDrag
         view.workspace = workspace
-        view.setPaneDropEnabled(isVisible && !isMaximized)
+        view.setPaneDropEnabled(isVisible && canDrag)
         view.onHoverChanged = { hovering in
             isHovered = hovering
         }
+        view.onClick = onClick
     }
 }
 
-/// AppKit hit target for the split handle.
+/// AppKit hit target for the pane card header.
 private final class PaneHandleNSView: NSView, NSDraggingSource {
     /// Ignore sub-threshold jitter so a double-click still registers.
     private static let dragThreshold: CGFloat = 4
 
     var paneID: UUID = UUID()
-    var isMaximized: Bool = false
+    /// Off with a single pane or while maximized: nothing to rearrange.
+    var canDrag: Bool = false
     weak var workspace: TerminalWorkspaceStore?
     var onHoverChanged: ((Bool) -> Void)?
+    var onClick: (() -> Void)?
 
     private var dragSessionActive = false
     private var paneDropEnabled = false
@@ -531,7 +653,7 @@ private final class PaneHandleNSView: NSView, NSDraggingSource {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard !isMaximized, !dragSessionActive,
+        guard canDrag, !dragSessionActive,
               let mouseDownEvent, let workspace else { return }
 
         let loc = event.locationInWindow
@@ -553,6 +675,10 @@ private final class PaneHandleNSView: NSView, NSDraggingSource {
     }
 
     override func mouseUp(with event: NSEvent) {
+        // Still set: a click that didn't turn into a drag or a double-click.
+        if mouseDownEvent != nil {
+            onClick?()
+        }
         mouseDownEvent = nil
     }
 
