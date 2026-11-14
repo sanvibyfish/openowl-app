@@ -448,6 +448,12 @@ private struct PaneCardHeader: View {
                 SidebarIconButton(systemImage: "square.split.1x2", help: "Split Down (⇧⌘D)") {
                     workspace.split(paneID: paneID, direction: .down)
                 }
+                // Same as ⌘W on a split pane: closes this pane, the tab stays.
+                if isMultiPane {
+                    SidebarIconButton(systemImage: "xmark", help: "Close Pane (⌘W)") {
+                        workspace.closePane(paneID)
+                    }
+                }
             }
             .opacity(showsSplitButtons ? 1 : 0)
             .allowsHitTesting(showsSplitButtons)

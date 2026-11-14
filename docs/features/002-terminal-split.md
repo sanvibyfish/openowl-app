@@ -11,7 +11,7 @@
 ## 2. 用户流程
 
 1. **新建标签**: Cmd+T 或 Tab 行的 `+` 在当前 Space（Home、项目、worktree 都一样）新建终端标签；Cmd+1–9 选当前 Space 的第 N 个标签，Ctrl+1–9 切换侧栏第 N 个 Space（见 [FEAT-008](008-right-dock.md)）
-2. **分屏**: Cmd+D 水平分屏 / Cmd+Shift+D 垂直分屏，或 pane 卡片头部的 Split Right / Split Down 按钮（拆的是这张卡片的 pane；按钮在焦点 pane 上常驻，其他 pane 悬停头部时出现）
+2. **分屏**: Cmd+D 水平分屏 / Cmd+Shift+D 垂直分屏，或 pane 卡片头部的 Split Right / Split Down 按钮（拆的是这张卡片的 pane；按钮在焦点 pane 上常驻，其他 pane 悬停头部时出现）；多 pane 时头部还有 × 关闭按钮，等同对该 pane 按 Cmd+W（只关这个 pane，标签保留）
 3. **切换焦点**: Cmd+Option+方向键 在窗格间导航
 4. **调整大小**: 拖拽卡片之间的空隙（分割线热区就是那 10pt 间距，悬停显示强调色细线），双击空隙均分所有窗格
 5. **放大/还原**: 双击 pane 卡片头部，或 Cmd+Shift+Return（菜单 Terminal → Maximize Pane，标题随状态切换 Restore Pane）。放大后只剩一张卡片铺满整个区域，头部照常——双击它还原——但不再可拖动
@@ -83,6 +83,7 @@ indirect enum TerminalSplitNode: Equatable {
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-14 | pane 卡片头部加 × 关闭按钮（仅多 pane 时显示，与分屏按钮同样焦点常驻 / 悬停出现），调用 `closePane`（用户反馈：此前只能用快捷键关分屏） |
 | 2026-11-14 | 分屏的每个 pane 是独立卡片（参考 Herdr）：终端标签去掉外层 `MainCard`，每个 pane 有自己的圆角卡片和头部（图标 + pane 标题 + cwd + 放得下才显示的分支 + 作用于该 pane 的分屏按钮），卡片间距 10pt，分割线热区落在间距里。头部取代三点手柄 `PaneDragHandle` 作为拖拽源（单击聚焦、双击放大/还原、拖动重排）；焦点改由卡片强调色边框表示，删除非焦点弱化遮罩；远程接管的青色边框与横幅移到被接管 pane 自己的卡片上。新增 `paneCardFrames(in:gap:)` 及测试 |
 | 2026-11-08 | REQ-011 T3：删除只在 free terminal 显示的 `FreeTerminalTabBar`，改为所有 Space 都有的 `TabStrip`；⌘T 在项目 namespace 放开（菜单与键盘监听都只要求有活动 namespace），⌘1–9 统一为切当前 Space 的标签（项目里不再切项目），⌃1–9 切 Space；终端外套 `MainCard`（头部 + 分屏按钮 + 焦点边框），远程接管横幅从每个 pane 上移到卡片头部下方，非焦点 pane 保留紧凑横幅；多 pane 的非焦点弱化遮罩不变 |
 | 2026-08-22 | 失败提示改为指向日志（原文案只是重述失败，不可操作），实现由手搓 NSBox + 8 条 AutoLayout 约束压缩为居中 autoresizing label；AppleScript 对失败 pane 的输入返回终态错误，避免脚本重试永不成功的目标。**「重新挂载不重试」的契约保持不变** |
