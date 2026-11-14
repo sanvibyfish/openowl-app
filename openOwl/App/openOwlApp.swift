@@ -89,8 +89,10 @@ struct openOwlApp: App {
                     }
                     syncActiveProjectContext()
                     // Only start the control socket once ghostty is ready: the
-                    // server needs surfaces to talk about.
-                    if remoteServer == nil, ghosttyManager.isReady {
+                    // server needs surfaces to talk about. Never as the XCTest
+                    // host: a test run would take over the dev app's socket.
+                    if remoteServer == nil, ghosttyManager.isReady,
+                       ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
                         let server = RemoteControlServer(
                             workspace: workspaceStore,
                             ghostty: ghosttyManager,
