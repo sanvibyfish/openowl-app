@@ -163,6 +163,7 @@ Settings 窗口改为左侧分区（Appearance / Terminal / Remote access）。R
 - 会话行显示的是**在跑的 agent**（`pi` / `claude` / `codex` …，从 pane 标题推断），识别不出才回落到 `node`/`zsh` 这类进程名
 - `list`（`openowl ls --json`）的会话项在 agent pane 上另有 `agentState`（`working` / `needsYou` / `done` / `idle`）和 `agentTask`（标题里的话题 / 任务），与桌面侧栏 Agents 区同源（REQ-005）；面板暂未使用
 - 画面无变化时不重绘（避免闪烁）；退出时 `tcflush` 丢弃排队的输入，不会把按键漏进 shell
+- **接管画面按行重画**：`ghostty_surface_format_vt` 的快照是给"空白屏幕回放"用的——软换行的行被拼成一整条长行、行内空白用 CUF 跳过、行尾空白干脆不写。`openowl attach` 因此不把快照原样写到上一帧上面，而是先在本地按快照的列×行回放成网格（`MirrorScreen`，宽字符按 2 格、放不下的宽字符折到下一行，规则同 Ghostty），再逐行输出：`CUP` 定位 → `ESC[0m` → `ESC[2K` 整行擦除 → 本行内容（按终端列数截断，CJK 算 2 格）。只重发有变化的行，最后把光标放回程序的光标位置；颜色（OSC 10/11）与 kitty 键盘状态只在变化时转发一次
 - **不支持鼠标**：SGR 鼠标上报在手机/远端终端里会疯狂产生事件，退出时残留字节还会被 shell 当成输入（表现为屏幕上出现 `67;85;37M` 之类）。面板只用键盘，方向键和 `j/k` 都行
 
 ## 6. 排障
@@ -172,6 +173,7 @@ Settings 窗口改为左侧分区（Appearance / Terminal / Remote access）。R
 | `cannot reach openOwl at …` | openOwl 没在跑，或看日志 `~/Library/Logs/openOwl/openowl.log` 里的 `remote` 行 |
 | 画面不刷新 | 检查 pane 是否还存在（`openowl ls`）；host 端日志有 `client connected`/断开记录 |
 | 进去是空白/卡在顶部 / 只看到很久以前的输出 | 已修：快照和预览都取终端的**当前屏**（ghostty `ACTIVE` 坐标）。早先用的 `SCREEN` 坐标从回滚历史的第一行算起，历史长的 pane（如长时间运行的 claude）会一直显示最早那几十行。接管时还会连续请求几帧并重设一次 pty 尺寸；若仍空白，按 `Ctrl-A ?` 看一眼提示，再 `Ctrl-A d` 退出重进 |
+| 手机上中文/长行互相叠字、横线穿过文字、同一状态行出现两次、下半屏空白 | 已修（只需更新 CLI：`./scripts/install-cli.sh`，不需要新 App）：旧版 attach 把快照原样从左上角覆盖上一帧。快照把软换行的行拼成一条长行，关掉自动换行后长行尾部全堆在最后一列，后面的行整体上移（下半屏空）；行内/行尾空白不写，上一帧的字就留在缝里。现在先在本地回放成网格，再逐行擦除重画（见 §5） |
 | 尺寸不跟手 | 手机终端要在横竖屏切换后发 `SIGWINCH`（UU 远程的终端若固定 80×24 就不会变） |
 | 面板显示错位/滚屏 | 升级 `openowl`（`./scripts/install-cli.sh`）；老版本按 80×24 假设布局 |
 | 想同时开两个实例调试 | Debug 构建默认用 `control-dev.sock`，与安装版的 `control.sock` 互不抢占；每个 pane 的环境里都有 `OPENOWL_CONTROL_SOCKET` 指向所属 app，所以在哪个 app 的 pane 里敲 `openowl` 就连哪个 app。SSH 进来要连 dev 版：`OPENOWL_CONTROL_SOCKET=~/Library/Application\ Support/com.openowl.app/control-dev.sock openowl`。其他组合仍可用 `OPENOWL_CONTROL_SOCKET=/tmp/x.sock` 同时给 app 和 CLI |
@@ -194,5 +196,5 @@ Settings 窗口改为左侧分区（Appearance / Terminal / Remote access）。R
 | `openOwl/Ghostty/GhosttyTerminal.swift` | size ownership（远程接管期间不让窗口布局抢回尺寸）；获得焦点、点击、本地按键时收回尺寸 |
 | `openOwl/Features/Terminal/RemoteTakeoverBanner.swift` | 被接管 pane 的青色边框与横幅 |
 | `openOwl/App/SettingsView.swift` | Settings 左侧分区与 Remote access 页 |
-| `Tools/openowl/` | CLI：管理页、attach 中继、send/new/ls/status |
+| `Tools/openowl/` | CLI：管理页、attach 中继、send/new/ls/status；`MirrorScreen.swift` 把 VT 快照回放成网格并逐行重画（`MirrorPainter`） |
 | `ghostty`（fork） | `ghostty_surface_format_vt`（VT 快照）、`ghostty_surface_input_raw`（原样按键） |

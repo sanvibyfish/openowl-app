@@ -13,6 +13,7 @@ final class AttachSession {
     /// Viewport we asked the pty to take. Frames larger than this are the
     /// pre-resize snapshot and would paint outside the screen.
     private var viewport = (cols: 0, rows: 0)
+    private var painter = MirrorPainter()
     private var pendingPrefix = false
     private var detachRequested = false
     /// Set by Ctrl-A s: the caller should show the panel instead of exiting.
@@ -28,6 +29,9 @@ final class AttachSession {
     }
 
     func run() -> Int32 {
+        // Before reading the size: a resize that lands while we attach must
+        // still reach the loop, or every frame is cut for the old width.
+        installWindowSignal()
         let size = Console.size()
         viewport = (size.cols, size.rows)
 
@@ -49,7 +53,6 @@ final class AttachSession {
         // a cell, wrapping would scroll the screen instead of overwriting it.
         Console.write(Console.altScreenEnter + Console.clear + Console.hideCursor + Console.disableAutowrap)
 
-        installWindowSignal()
         defer {
             Console.write(Console.enableAutowrap + Console.showCursor + Console.altScreenExit)
             Console.restore(restoreState)
@@ -74,6 +77,7 @@ final class AttachSession {
             if Self.windowChanged {
                 Self.windowChanged = false
                 let updated = Console.size()
+                viewport = (updated.cols, updated.rows)
                 _ = client.send(["op": "resize", "cols": updated.cols, "rows": updated.rows])
             }
 
@@ -113,7 +117,7 @@ final class AttachSession {
     private func handle(_ message: [String: Any]) {
         switch message["t"] as? String {
         case "snapshot":
-            renderSnapshot(message["vt"] as? String ?? "")
+            renderSnapshot(message)
         case "meta":
             // Reserved for a status line; kept quiet so the terminal stays clean.
             break
@@ -124,32 +128,19 @@ final class AttachSession {
         }
     }
 
-    private func renderSnapshot(_ vt: String) {
-        // Clamp to the viewport: if the pty hasn't taken our size yet its frames
-        // describe a larger screen, and painting those spills outside the window
-        // (with autowrap off it truncates, but a stale frame still looks garbled).
-        var payload = vt
-        var lines = payload.components(separatedBy: "\n")
-        if lines.count > viewport.rows {
-            // Pre-resize frames describe the old, taller screen. Keep the bottom
-            // rows: the top of an idle shell is blank history, the prompt is at
-            // the bottom.
-            lines = Array(lines.suffix(viewport.rows))
-            payload = lines.joined(separator: "\n")
-        }
+    private func renderSnapshot(_ message: [String: Any]) {
+        guard let vt = message["vt"] as? String,
+              let cols = message["cols"] as? Int, cols > 0,
+              let rows = message["rows"] as? Int, rows > 0 else { return }
+        // Replay the snapshot into a grid and paint rows from it: the raw VT
+        // assumes a blank screen, so writing it over the last frame leaves
+        // remnants (see MirrorScreen).
+        var screen = MirrorScreen(cols: cols, rows: rows)
+        screen.feed(vt)
         // Only treat a frame as "usable" once it has real text in it.
-        let visible = payload
-            .components(separatedBy: "\n")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .contains { !$0.isEmpty }
-        if !visible, !receivedFirstFrame { return }
-
-        // The snapshot covers every row (trailing blanks included), so only the
-        // first frame needs a full clear; later frames overwrite in place.
-        var frame = receivedFirstFrame ? Console.cursorHome : Console.clear
+        if !screen.hasText, !receivedFirstFrame { return }
         receivedFirstFrame = true
-        frame += payload
-        Console.write(frame)
+        Console.write(painter.frame(for: screen, viewport: viewport))
     }
 
     private func handleInput(_ bytes: [UInt8]) {
@@ -190,9 +181,10 @@ final class AttachSession {
         ])
     }
 
-    /// Transient banner drawn over the first row; the next full frame clears it.
+    /// Transient banner drawn over the first row; the next frame repaints it.
     private func showToast(_ text: String) {
         Console.write(Console.cursorHome + "\u{1B}[7m " + text + " \u{1B}[0m")
+        painter.invalidate(row: 0)
     }
 
     private func installWindowSignal() {

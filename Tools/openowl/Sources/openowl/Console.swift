@@ -156,19 +156,39 @@ enum Render {
         return width
     }
 
+    /// Cell width of one grapheme cluster, following Ghostty's rules: the first
+    /// scalar decides, then VS16 makes an emoji wide and VS15 makes it narrow.
+    /// The attach mirror wraps unwrapped snapshot lines with this, so it has to
+    /// agree with the terminal that produced them.
+    static func cellWidth(_ character: Character) -> Int {
+        let scalars = character.unicodeScalars
+        guard let first = scalars.first else { return 0 }
+        var width = scalarWidth(first)
+        for scalar in scalars.dropFirst() where first.properties.isEmoji {
+            switch scalar.value {
+            case 0xFE0F, 0x1F3FB...0x1F3FF: width = 2
+            case 0xFE0E: width = 1
+            default: break
+            }
+        }
+        return width
+    }
+
     private static func scalarWidth(_ scalar: Unicode.Scalar) -> Int {
         switch scalar.value {
         case 0x0300...0x036F, 0x200B...0x200F, 0xFE00...0xFE0F:
             return 0      // combining marks, zero-width, variation selectors
-        case 0x1100...0x115F, 0x2E80...0x303E, 0x3041...0x33FF,
+        case 0x1100...0x115F, 0x2329...0x232A, 0x2E80...0x303E, 0x3041...0x33FF,
              0x3400...0x4DBF, 0x4E00...0x9FFF, 0xA000...0xA4CF,
              0xA960...0xA97F, 0xAC00...0xD7A3, 0xF900...0xFAFF,
              0xFE10...0xFE19, 0xFE30...0xFE6F, 0xFF00...0xFF60,
-             0xFFE0...0xFFE6, 0x1F300...0x1F64F, 0x1F900...0x1F9FF,
+             0xFFE0...0xFFE6, 0x1B000...0x1B2FF, 0x1F200...0x1F2FF,
              0x20000...0x3FFFD:
             return 2
         default:
-            return 1
+            // Emoji presentation is what makes ✅ or 🚀 wide; text-presentation
+            // symbols in the same blocks (🌡, ☀) stay narrow.
+            return scalar.properties.isEmojiPresentation ? 2 : 1
         }
     }
 
