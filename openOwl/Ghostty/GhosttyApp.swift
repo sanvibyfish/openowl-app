@@ -129,15 +129,13 @@ final class GhosttyAppManager {
         // and must report whether the request is unsupported, unsatisfiable, or
         // started (completion deferred to `completeClipboardRequest`).
         runtime.read_clipboard_cb = { userdata, location, state, mimes, mimesLen, listOnly in
+            // Clipboard callbacks get the *surface* userdata (the TerminalNSView
+            // set in surfaceConfig.userdata), not the app's. `state` is bound to
+            // that surface, so we must complete on it — not on whichever pane
+            // `activeSurface` points at, which with split panes is often another.
             guard let userdata else { return GHOSTTY_CLIPBOARD_READ_UNSUPPORTED }
-            let manager = Unmanaged<GhosttyAppManager>.fromOpaque(userdata).takeUnretainedValue()
-
-            // Capture the triggering surface synchronously. `state` is bound to
-            // this specific surface — passing it to a different surface (or to
-            // a freed one) is a use-after-free. We MUST complete on the same
-            // surface that triggered the request, not whichever happens to be
-            // active when the async block runs.
-            guard let triggeringSurface = manager.activeSurface else {
+            let view = Unmanaged<TerminalNSView>.fromOpaque(userdata).takeUnretainedValue()
+            guard let manager = view.appManager, let triggeringSurface = view.surface else {
                 return GHOSTTY_CLIPBOARD_READ_UNSUPPORTED
             }
 
@@ -162,11 +160,11 @@ final class GhosttyAppManager {
         // explicit confirmation: paste protection tripped, or a program asked to
         // read the clipboard (`clipboard-read` defaults to ask).
         runtime.confirm_read_clipboard_cb = { userdata, confirm, state, kind in
+            // Surface userdata, same as read_clipboard_cb above: capture the
+            // requesting surface sync, verify it is alive async.
             guard let userdata else { return }
-            let manager = Unmanaged<GhosttyAppManager>.fromOpaque(userdata).takeUnretainedValue()
-            // Same surface-bound `state` constraint as read_clipboard_cb above:
-            // capture sync, verify alive async.
-            guard let triggeringSurface = manager.activeSurface else { return }
+            let view = Unmanaged<TerminalNSView>.fromOpaque(userdata).takeUnretainedValue()
+            guard let manager = view.appManager, let triggeringSurface = view.surface else { return }
             // Copy the payload before async dispatch — libghostty frees it once
             // this callback returns. `state` stays valid until we answer, which
             // is exactly what the confirmation flow is designed for.

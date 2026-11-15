@@ -34,7 +34,7 @@ enum TerminalFocusPolicy {
 /// Known workaround:
 /// - Composing keyAction skipped: key encoder leaks first character during composition.
 class TerminalNSView: NSView, NSMenuItemValidation {
-    private var surface: ghostty_surface_t?
+    private(set) var surface: ghostty_surface_t?
     private var surfaceCreationFailed = false
     private var failureNotice: NSView?
     private let ghosttyApp: ghostty_app_t
