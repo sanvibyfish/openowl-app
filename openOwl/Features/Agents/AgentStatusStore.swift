@@ -9,7 +9,8 @@ enum AgentSignal: Equatable {
     /// states were never observed from an agent and are not mapped.
     case progress(active: Bool)
     case notification(title: String, body: String)
-    /// OSC 133;D from shell integration: the foreground command exited.
+    /// The foreground command exited: OSC 133;D from shell integration, or
+    /// SHOW_CHILD_EXITED when the pane's own process exits.
     case commandFinished
 }
 

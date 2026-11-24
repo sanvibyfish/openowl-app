@@ -88,8 +88,12 @@
 | `DESKTOP_NOTIFICATION` | 本轮未结束时 → 等你（6s 后的确认）；本轮结束后的通知不算 | 没有 |
 | 标题盲文前缀 / `[ ! ] Action Required` | — | 工作中 / 等你（需要前台进程是 codex，或这个 pane 已经是 Codex） |
 | 其他标题 | 移除（Claude 不会设无前缀的标题，出现就说明退出了） | 前台进程是 codex → 结束本轮（工作中、等你 → 做完）；否则移除 |
-| `COMMAND_FINISHED`、pane 关闭 | 移除 | 移除 |
+| `COMMAND_FINISHED`、`SHOW_CHILD_EXITED`、pane 关闭 | 移除 | 移除 |
 
+- **移除的入口**（2026-11-24）：条目只在两处被删，别的地方不另加清理
+  - **agent 不在了**：shell 里的 agent 退出时 shell integration 发 `COMMAND_FINISHED`（OSC 133;D）并改回 shell 标题；pane 自己的进程退出时（`exit`、`exec claude`、`openowl new --cmd claude`）没有 shell 来发 133;D，改用 libghostty 的 `SHOW_CHILD_EXITED`，同样当作 `.commandFinished`。pane 留着（libghostty 照旧打 “Process exited”），只是不再算 agent
+  - **pane 不在了**：所有关 pane 的路径（关 pane、关 tab、⌘W、AppleScript）都走 `TerminalWorkspaceStore.destroyPaneHandler`，在那里 `AgentStatusStore.remove`。Remove Project / Archive Worktree 以前不关 tab，被移除 Space 的终端留在后台继续跑、行永远在；现在 `ProjectStore.onProjectRemoved` → `closeTabs(in:)` 也走 `destroyPaneHandler`
+  - 终端 tab 不跨启动恢复，启动时没有旧条目
 - **任务说明**：Claude 取 `✳ / ◐ / ◑` 后的话题，`Claude Code` 是占位不显示；Codex 取 `任务 | 目录` 里的任务段，只有目录时保留上一次的任务
 - **做完 vs 空闲**：一轮在用户眼前结束（这个 pane 是当前聚焦 pane、终端在卡片前面、app 在前台）直接记为空闲；记为“做完”的 pane，用户聚焦它时变空闲。启动后还没干过活的是空闲
 - **Codex 启动**：在已信任的目录里启动时 Codex 先转一会儿盲文 spinner 再显示目录名（Phase 2 实测 1.6s）。以 spinner 开始的条目第一次停下记为空闲而不是做完（代价：`codex "初始提示词"` 那一轮结束也显示空闲）
@@ -114,12 +118,13 @@
 |------|------|
 | `openOwl/Features/Agents/AgentStatusStore.swift` | `AgentSignal`、`AgentTitle.parse`、纯函数状态机 `AgentStatusMachine`（`apply` / `settle`）、`@Observable` 的 `AgentStatusStore`（1s 后 settle、`viewedPaneID`、`oldestNeedsYouPaneID`） |
 | `openOwl/Features/Agents/AgentsSection.swift` | 侧栏 Agents 区、`AgentStatusGlyph` |
-| `openOwl/Ghostty/GhosttyApp.swift` | `onPaneAgentSignal`（进度 / 通知 / 命令结束）；`node` / `bun` 前台进程按 argv[1] 识别 agent；`agent-signal` 日志 |
-| `openOwl/App/openOwlApp.swift` | 接线：标题与信号进 store、pane 销毁时移除、`viewedPaneID` 跟随焦点 / 前台 / 卡片前面是否终端 |
+| `openOwl/Ghostty/GhosttyApp.swift` | `onPaneAgentSignal`（进度 / 通知 / 命令结束 / 进程退出）；`node` / `bun` 前台进程按 argv[1] 识别 agent；`agent-signal` 日志 |
+| `openOwl/App/openOwlApp.swift` | 接线：标题与信号进 store、pane 销毁时移除、项目移除时关掉它的 tab、`viewedPaneID` 跟随焦点 / 前台 / 卡片前面是否终端 |
 | `openOwl/App/AppCommand.swift` | `jumpToAgent`、`AppCommandContext.activatePane` |
 | `openOwl/Features/StatusBar/StatusBarView.swift`、`openOwl/Features/Terminal/TabStrip.swift` | 计数、chip 字形 |
 | `openOwl/Remote/RemoteControlServer.swift` | `agentState` / `agentTask` |
 | `openOwlTests/AgentStatusMachineTests.swift` | 用 §3 的日志原文做 fixture 回放 |
+| `openOwlTests/TerminalNamespaceTests.swift`、`openOwlTests/OrderedProjectTabsTests.swift` | 移除 Space 时关掉它全部 pane、`onProjectRemoved` 的触发 |
 
 `agent-signal` 日志默认关闭（`defaults write com.openowl.app.dev log.agentSignal -bool YES` 打开），Agent 升级后可用它重新测。
 
@@ -128,6 +133,7 @@
 - [x] Claude Code：空闲 → 工作中 → 等你（授权提示）→ 工作中 → 做完，`openowl ls --json` 实测（2026-11-13，dev 版）
 - [x] Codex：前台进程识别为 `codex`；工作中 → 做完 `openowl ls --json` 实测
 - [x] 状态机单测覆盖 §3 全部录到的序列
+- [x] pane 进程退出（`exec` 进去的程序结束、`openowl new --cmd` 的命令结束）后条目消失，`openowl ls --json` 实测（2026-11-24，dev 版；修之前停在 `working` / `idle`）
 - [ ] 侧栏 Agents 区、状态栏计数、tab chip 字形、⇧⌘J 的视觉与点击（待用户看）
 
 ## 5. 不做的事
@@ -150,3 +156,4 @@
 | 2026-03-17 | 初稿（bell 信号 + 侧栏分支下 pane 子行） |
 | 2026-11-13 | 用户决定在桌面端恢复 agent 状态，需求重启并改名。Phase 1 实测 Claude Code / Codex 发出的终端信号（§3）：两者都不响铃；Claude 用 OSC 9;4 进度 + 标题字形 + 授权通知，Codex 只有标题。原 bell 方案与 pane 子行设计作废。加 `agent-signal` 日志 |
 | 2026-11-13 | Phase 2 实现（§4）：`AgentStatusStore` 状态机、侧栏 Agents 区、⇧⌘J、状态栏计数、tab chip 字形、控制协议 `agentState` / `agentTask`；npm 装的 Codex 按 node argv[1] 识别；Codex 启动 spinner 记为空闲；`agent-signal` 日志改为默认关闭。视觉待用户验收 |
+| 2026-11-24 | 修已关闭会话残留在 Agents 区（用户反馈）：pane 进程退出（无 shell 发 133;D）改由 `SHOW_CHILD_EXITED` 移除；Remove Project / Archive Worktree 关闭该 Space 的终端 tab，pane 走 `destroyPaneHandler` 移除。§4.1 写明移除入口。侧栏 Agents 区改为区内滚动（见 FEAT-006） |

@@ -72,8 +72,15 @@ struct AgentStatusGlyph: View {
 }
 
 /// Sidebar "Agents" section (REQ-005): one row per agent pane, needs-you
-/// first. Clicking a row brings its Space, tab and pane forward.
+/// first. Clicking a row brings its Space, tab and pane forward. The rows
+/// take their own height up to `maxListHeight`, then scroll; the header
+/// stays put and the Spaces list keeps the rest of the sidebar.
 struct AgentsSection: View {
+    /// Rows get at most this share of the sidebar height (FEAT-006 §3.7).
+    static let maxListHeightFraction: CGFloat = 0.4
+
+    let maxListHeight: CGFloat
+
     @Environment(AgentStatusStore.self) private var agents
     @Environment(TerminalWorkspaceStore.self) private var workspace
     @Environment(ProjectStore.self) private var projects
@@ -127,16 +134,22 @@ struct AgentsSection: View {
                     .padding(.bottom, 6)
             } else {
                 TimelineView(.periodic(from: .now, by: 15)) { timeline in
-                    VStack(spacing: 2) {
-                        ForEach(rows, id: \.paneID) { row in
-                            AgentRowView(
-                                status: row.status,
-                                meta: meta(for: row.paneID),
-                                now: timeline.date,
-                                action: { context.activatePane(row.paneID) }
-                            )
+                    ScrollView(.vertical) {
+                        VStack(spacing: 2) {
+                            ForEach(rows, id: \.paneID) { row in
+                                AgentRowView(
+                                    status: row.status,
+                                    meta: meta(for: row.paneID),
+                                    now: timeline.date,
+                                    action: { context.activatePane(row.paneID) }
+                                )
+                            }
                         }
                     }
+                    // Ideal height is the rows' height; the cap turns the rest
+                    // into scrolling.
+                    .frame(maxHeight: maxListHeight)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }

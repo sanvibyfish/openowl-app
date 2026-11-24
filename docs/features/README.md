@@ -80,6 +80,7 @@
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-24 | 006：Agents 区行多时在区内滚动（最多侧栏高度 40%，行少按内容高度）；Remove Project / Archive Worktree 关闭该 Space 的终端 tab。REQ-005 §4.1：pane 进程退出（`SHOW_CHILD_EXITED`）与 Space 移除时去掉 agent 条目。完整 XCTest 565 tests / 54 suites 通过 |
 | 2026-11-14 | 002 / 008：分屏的每个 pane 是独立卡片（参考 Herdr）——终端标签去掉外层卡片，pane 卡片自带头部（标题 / cwd / 分支 / 分屏按钮），头部取代三点手柄作为拖拽源，焦点与远程接管的边框、横幅落在各自卡片上，删除非焦点弱化遮罩；新增 `paneCardFrames(in:gap:)`。完整 XCTest 562 tests / 54 suites 通过 |
 | 2026-11-13 | 006：Spaces 与 Settings 之间新增 Agents 区（REQ-005，每个 Claude Code / Codex pane 的状态、任务、时长，点行跳转，“Needs you · ⇧⌘J”）；013：新增 Jump to Agent Needing You（⇧⌘J）；007：新增 `agentTask`、`AppMotion.agentSpinPeriod` / `agentPulsePeriod`；009：新增默认关闭的 `agent-signal` tag。完整 XCTest 558 tests / 54 suites 通过 |
 | 2026-11-13 | 006：侧栏改为仓库分组——仓库标题不可选（悬停 `+` Create Worktree、右键仓库级操作），主 checkout（`house` + 分支 + “main” 标签）与 worktree 平级；只列有终端 tab 或含选中 Space 的仓库，不活跃 checkout 收进 “N more worktrees”，不活跃仓库进 “Spaces” 旁 `+` popover；⌃1–9 只给 Home + 活跃 checkout 编号（`SpaceSidebarModel.numberedSpaces`）。013：命令面板仍列全部 Space，⌃ 提示跟随侧栏编号。完整 XCTest 539 tests / 52 suites 通过 |

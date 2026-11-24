@@ -157,12 +157,14 @@ struct SpaceSidebar: View {
     @State private var showAddMenu = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            spacesLabel
-            spacesList
-            AgentsSection()
-            footer
+        GeometryReader { geometry in
+            VStack(spacing: 0) {
+                header
+                spacesLabel
+                spacesList
+                AgentsSection(maxListHeight: geometry.size.height * AgentsSection.maxListHeightFraction)
+                footer
+            }
         }
         .frame(width: Self.clampedWidth(width))
         .frame(maxHeight: .infinity)

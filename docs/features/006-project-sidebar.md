@@ -18,9 +18,9 @@
 4. **切换 Space**: 点 Home、主 checkout 或 worktree 行，终端 / Git / 文件浏览器同步切换；选中背景以 `matchedGeometryEffect` 滑到新行（`AppMotion.selection`，减弱动态效果时改为淡入淡出）
 5. **Home**: 列表第一行（monogram `~`），即唯一的 free terminal namespace；要多个 shell 就在 Home 里开 tab（⌘T）
 6. **Worktree**: 悬停仓库标题显示 `+`（Create Worktree，`branchPrefix` 缺失或创建中时禁用；新 worktree 创建后自动选中，创建中标题右侧显示进度）
-7. **右键菜单**: 仓库标题 Create Worktree / Copy Path / Reveal in Finder / Remove Project（只从列表移除，不删磁盘文件）；主 checkout 行 Copy Path / Reveal in Finder；worktree 行 Rename Branch… / Copy Path / Reveal in Finder / Archive Worktree；Home 行没有菜单
+7. **右键菜单**: 仓库标题 Create Worktree / Copy Path / Reveal in Finder / Remove Project（只从列表移除，不删磁盘文件；连同它的 worktree 一起，这些 Space 里的终端 tab 全部关闭）；主 checkout 行 Copy Path / Reveal in Finder；worktree 行 Rename Branch… / Copy Path / Reveal in Finder / Archive Worktree（成功后关闭该 worktree 的终端 tab）；Home 行没有菜单
 8. **远程接管**: 某个 Space 里任一 pane 被远程 `openowl` 客户端接管（`GhosttyAppManager.remoteOwners`）时，该行名字后显示青色手机图标
-9. **Agents 区**（REQ-005，2026-11-13 起）: Spaces 列表下方、Settings 上方。每个跑着 Claude Code / Codex 的 pane 一行：状态字形（工作中 = accent 旋转弧，等你 = 呼吸的琥珀点，做完 = 绿勾，空闲 = 灰空心圈）、agent 名、“仓库 · 分支”（Home 的 pane 显示 “Home”）、下一行任务说明（agent 标题里的话题 / 任务，没有就不显示）、右侧在当前状态的时长（`now` / `4m` / `2h` / `3d`，15s 刷新）。排序：等你 → 工作中 → 做完 → 空闲，同状态内等得久的在前。点一行 = 切到那个 pane 的 Space、tab 和 pane，终端到前面。有 agent 在等时标题右侧显示琥珀色 “Needs you · ⇧⌘J” chip，点它等同 ⇧⌘J（跳到等得最久的）。没有 agent 时显示 “No agents. Claude Code and Codex panes show up here.”。状态怎么判断见 [REQ-005](../requirements/REQ-005-terminal-notifications.md) §4
+9. **Agents 区**（REQ-005，2026-11-13 起）: Spaces 列表下方、Settings 上方。每个跑着 Claude Code / Codex 的 pane 一行：状态字形（工作中 = accent 旋转弧，等你 = 呼吸的琥珀点，做完 = 绿勾，空闲 = 灰空心圈）、agent 名、“仓库 · 分支”（Home 的 pane 显示 “Home”）、下一行任务说明（agent 标题里的话题 / 任务，没有就不显示）、右侧在当前状态的时长（`now` / `4m` / `2h` / `3d`，15s 刷新）。排序：等你 → 工作中 → 做完 → 空闲，同状态内等得久的在前。点一行 = 切到那个 pane 的 Space、tab 和 pane，终端到前面。有 agent 在等时标题右侧显示琥珀色 “Needs you · ⇧⌘J” chip，点它等同 ⇧⌘J（跳到等得最久的）。没有 agent 时显示 “No agents. Claude Code and Codex panes show up here.”。行少时区块按内容高度；行多时最多占侧栏高度的 40%，超出部分在区内滚动（“Agents” 标题和 chip 不随之滚动），Spaces 列表占剩下的高度、自己滚动。状态怎么判断、什么时候行会消失见 [REQ-005](../requirements/REQ-005-terminal-notifications.md) §4
 10. **底部**: “Settings” 打开设置窗口；“Remote access” 打开设置并定位到 Remote access 页，右侧显示 `Ready` 或 `N attached`（青色）
 11. **顶部**: 红绿灯、owl 标志 + “openOwl”、搜索按钮（Quick Open，同 ⌘P）、收起侧栏按钮
 12. **收起 / 展开**: 顶部按钮、View › Toggle Sidebar（⌃⌘S）；收起后主列顶部行给红绿灯留位，并显示“展开侧栏”按钮。动画 `AppMotion.sidebar`
@@ -158,7 +158,7 @@ worktree 的创建与归档流程都住在 `ProjectStore`，视图只调用它 �
 - 远程图标：`SpaceRow.remoteNamespaces` 把 `remoteOwners` 的 paneID 经 `TerminalWorkspaceStore.location(of:)` 映射到 namespace
 - **隐藏标题栏**：`WindowGroup` 用 `.windowStyle(.hiddenTitleBar)`，`ContentView` 忽略顶部安全区，侧栏头部和主列顶部行从窗口顶边开始。`TrafficLightsPositioner` 把标题栏容器拉高到 48pt 并把三个按钮垂直居中（窗口 resize、退出全屏后 AppKit 会重排标题栏，届时重新定位）；侧栏头部左侧留 78pt 给红绿灯。内容盖住了标题栏，所以拖动窗口靠 `WindowDragArea`（侧栏头部、主列顶部行的空白处），双击按系统设置缩放 / 最小化
 - 主列顶部行是 Tab 行（`TabStrip`，REQ-011 T3）：终端 tab、Files / Changes 按钮，空白处拖动窗口，侧栏收起时显示“展开侧栏”按钮；见 [FEAT-008](008-right-dock.md)
-- Agents 区（`AgentsSection`）：读 `AgentStatusStore.panes`，只列 `location(of:)` 还找得到的 pane；行内边距 8、圆角 7、悬停 `AppPalette.hover`；agent 名 13/500 `textPrimary`，“仓库 · 分支” 12 `textFaint`（仓库取 worktree 的根项目名，分支取 `worktreeBranch` / `lastBranch`），任务 12 `agentTask`，时长 11 `textFaint`；字形 `AgentStatusGlyph`（12pt，tab chip 用 9pt）。点行走 `AppCommandContext.activatePane`（不同 Space 先 `ProjectStore.activate`，再 `selectPane`，`EditorStore.focusTerminal`），“Needs you” chip 直接执行 `AppCommand.jumpToAgent`。不加滚动：agent 多时由上方 Spaces 列表让出高度
+- Agents 区（`AgentsSection`）：读 `AgentStatusStore.panes`，只列 `location(of:)` 还找得到的 pane；行内边距 8、圆角 7、悬停 `AppPalette.hover`；agent 名 13/500 `textPrimary`，“仓库 · 分支” 12 `textFaint`（仓库取 worktree 的根项目名，分支取 `worktreeBranch` / `lastBranch`），任务 12 `agentTask`，时长 11 `textFaint`；字形 `AgentStatusGlyph`（12pt，tab chip 用 9pt）。点行走 `AppCommandContext.activatePane`（不同 Space 先 `ProjectStore.activate`，再 `selectPane`，`EditorStore.focusTerminal`），“Needs you” chip 直接执行 `AppCommand.jumpToAgent`。行放在 `ScrollView` 里，`.frame(maxHeight:)` + `.fixedSize(vertical:)`：理想高度就是行的总高，上限 `AgentsSection.maxListHeightFraction`（0.4）× 侧栏高度（`SpaceSidebar` 用 `GeometryReader` 量出）；标题行在滚动区外。2026-11-24 前不滚动、靠 Spaces 列表让高度，agent 一多 Spaces 被挤没、多出的行被截掉（用户反馈）
 - ⌃1–9 激活 `numberedSpaces` 第 N 个 Space（Home = 1，之后按侧栏顺序的活跃 checkout），与侧栏点击走同一个 `activate`；命令面板 Space 行的 ⌃ 提示用同一编号，侧栏隐藏的 Space 不显示快捷键
 
 ### 3.8 持久化的界面状态（UserDefaults）
@@ -200,6 +200,7 @@ worktree 的创建与归档流程都住在 `ProjectStore`，视图只调用它 �
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-24 | Agents 区行多时在区内滚动，最多占侧栏高度 40%，行少时按内容高度，Spaces 列表保留剩余高度（用户反馈“没滚动”）。Remove Project / Archive Worktree 关闭被移除 Space 的终端 tab（`ProjectStore.onProjectRemoved` → `TerminalWorkspaceStore.closeTabs(in:)`）：之前 tab 留在后台、shell 和 agent 继续跑、Agents 区一直列着它们 |
 | 2026-11-13 | REQ-005：Spaces 列表与 Settings 之间新增 Agents 区（每个 Claude Code / Codex pane 一行：状态字形、名称、仓库 · 分支、任务、时长；点行跳到 pane；“Needs you · ⇧⌘J” chip；空态文案） |
 | 2026-11-13 | 仓库分组（Conductor 式两级）：仓库成为不可选的组标题（monogram + 名称，悬停 `+` = Create Worktree，右键承接原项目行的 Create Worktree / Copy Path / Reveal / Remove Project）；主 checkout 与 worktree 平级列在其下（`house` 图标 + 分支名 + “main” 标签 / 分支图标 + 分支名），`SpaceRow.Kind.project` 改名 `.mainCheckout`。只列有 tab 或含选中 Space 的仓库，仓库内不活跃的 checkout 收进 “N more worktrees”（就地展开，不持久化），其余仓库移到 “Spaces” 旁 `+` popover（Open Folder… + Inactive 列表）；⌘W 关掉最后一个终端后 checkout 落回 “N more” / popover。⌃1–9 只给 Home + 活跃 checkout 编号（`SpaceSidebarModel.numberedSpaces`），命令面板仍列全部 Space，⌃ 提示跟随该编号 |
 | 2026-11-08 | REQ-011 T3：主列顶部行改为 `TabStrip`，窗口结构图换成卡片 + 检视面板；⌃1–9 按本列表顺序切 Space |

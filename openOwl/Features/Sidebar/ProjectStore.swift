@@ -95,6 +95,10 @@ final class ProjectStore {
 
     let bookmarkStore: BookmarkStore
 
+    /// Set by the host app: a project or worktree left the sidebar, so its
+    /// terminal tabs have nowhere to show and are closed.
+    var onProjectRemoved: ((String) -> Void)?
+
     private static let productionStoreURL: URL = {
         let home = FileManager.default.homeDirectoryForCurrentUser
         return home.appendingPathComponent(".openowl/openowl.json")
@@ -378,6 +382,7 @@ final class ProjectStore {
         bookmarkStore.remove(projectID: id)
         childIDs.forEach { bookmarkStore.remove(projectID: $0) }
         persist()
+        ([id] + childIDs).forEach { onProjectRemoved?($0) }
     }
 
     // MARK: - Branch Tracking
@@ -444,6 +449,7 @@ final class ProjectStore {
             }
         }
         persist()
+        onProjectRemoved?(id)
     }
 
     /// Rename a worktree's local branch via `git branch -m`, then update the

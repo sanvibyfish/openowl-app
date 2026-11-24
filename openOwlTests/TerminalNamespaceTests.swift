@@ -410,4 +410,33 @@ struct TerminalNamespaceTests {
         #expect(store.hasTabs(for: .freeTerminal(UUID())) == false)
         #expect(store.hasTabs(for: .project("proj-A")) == false)
     }
+
+    // MARK: - closeTabs(in:)
+
+    /// A removed Space's panes go through `destroyPaneHandler`, which is where
+    /// the host drops their agent status (REQ-005 §4.1).
+    @Test @MainActor func closeTabs_destroysEveryPaneOfThatNamespaceOnly() {
+        let store = TerminalWorkspaceStore()
+        let removed: TerminalNamespace = .project("proj-A")
+        let kept: TerminalNamespace = .project("proj-B")
+        store.switchNamespace(kept)
+        store.switchNamespace(removed)
+        let firstPane = store.visibleTabs[0].focusedPaneID!
+        let splitPane = store.split(paneID: firstPane, direction: .right)!
+        let secondTab = store.newTab(for: removed)
+        let keptPanes = store.paneInfos(for: kept).map(\.paneID)
+        let removedPanes = store.paneInfos(for: removed).map(\.paneID)
+        var destroyed: [UUID] = []
+        store.destroyPaneHandler = { destroyed.append($0) }
+
+        store.closeTabs(in: removed)
+
+        #expect(Set(destroyed) == Set(removedPanes))
+        #expect(Set(removedPanes).isSuperset(of: [firstPane, splitPane]))
+        #expect(removedPanes.count == 3)
+        #expect(store.namespace(forTabID: secondTab) == nil)
+        #expect(!store.hasTabs(for: removed))
+        #expect(store.paneInfos(for: kept).map(\.paneID) == keptPanes)
+        #expect(removedPanes.allSatisfy { store.location(of: $0) == nil })
+    }
 }

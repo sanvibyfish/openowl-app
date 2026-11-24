@@ -752,6 +752,15 @@ final class TerminalWorkspaceStore {
         return true
     }
 
+    /// Close every tab of a Space that left the sidebar (project removed,
+    /// worktree archived). Its panes go through `destroyPaneHandler` like any
+    /// other closed pane.
+    func closeTabs(in namespace: TerminalNamespace) {
+        for tab in tabs where tabNamespaceMap[tab.id] == namespace {
+            closeTab(id: tab.id)
+        }
+    }
+
     func closeCurrent(
         approveProjectDeactivation: () -> Bool
     ) -> TerminalCloseAction {

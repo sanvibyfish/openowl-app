@@ -65,6 +65,9 @@ struct openOwlApp: App {
                         ghosttyManager?.destroyPane(paneID)
                         agentStatusStore.remove(paneID)
                     }
+                    projectStore.onProjectRemoved = { id in
+                        workspaceStore.closeTabs(in: .project(id))
+                    }
                     workspaceStore.onContextDidChange = {
                         syncActiveProjectContext()
                     }

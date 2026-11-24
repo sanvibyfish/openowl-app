@@ -235,4 +235,48 @@ struct OrderedProjectTabsTests {
         #expect(store.projects.contains(where: { $0.id == worktree.id }))
         #expect(store.activeProjectID == root.id)
     }
+
+    // MARK: - onProjectRemoved
+
+    @Test @MainActor func removeProject_reportsRootAndItsWorktrees() {
+        let store = makeIsolatedProjectStore()
+        let rootURL = URL(fileURLWithPath: "/tmp/test-removed-root-\(UUID().uuidString)", isDirectory: true)
+        store.addOrActivateProject(rootURL)
+        let root = store.projects.first { $0.path == rootURL.standardizedFileURL.path }!
+        let worktree = store.addWorktreeProject(
+            parentID: root.id,
+            path: "/tmp/test-removed-wt-\(UUID().uuidString)",
+            branch: "feature/removed"
+        )
+        var removed: [String] = []
+        store.onProjectRemoved = { removed.append($0) }
+
+        store.removeProject(id: root.id)
+
+        #expect(Set(removed) == [root.id, worktree.id])
+    }
+
+    @Test @MainActor func removeWorktreeProject_reportsWorktree_unlessVetoed() {
+        let store = makeIsolatedProjectStore()
+        let rootURL = URL(fileURLWithPath: "/tmp/test-archived-root-\(UUID().uuidString)", isDirectory: true)
+        store.addOrActivateProject(rootURL)
+        let root = store.projects.first { $0.path == rootURL.standardizedFileURL.path }!
+        let worktree = store.addWorktreeProject(
+            parentID: root.id,
+            path: "/tmp/test-archived-wt-\(UUID().uuidString)",
+            branch: "feature/archived"
+        )
+        var removed: [String] = []
+        store.onProjectRemoved = { removed.append($0) }
+        #expect(store.activateProject(id: worktree.id))
+        let approverID = UUID()
+        store.registerActiveContextChangeApprover(id: approverID) { false }
+
+        store.removeWorktreeProject(id: worktree.id)
+        #expect(removed.isEmpty)
+
+        store.unregisterActiveContextChangeApprover(id: approverID)
+        store.removeWorktreeProject(id: worktree.id)
+        #expect(removed == [worktree.id])
+    }
 }

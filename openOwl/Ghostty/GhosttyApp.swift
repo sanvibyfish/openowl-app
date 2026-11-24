@@ -683,6 +683,15 @@ final class GhosttyAppManager {
             onPaneAgentSignal?(paneID, .commandFinished)
             return false
 
+        case GHOSTTY_ACTION_SHOW_CHILD_EXITED:
+            // The pane's own process exited (`exit`, `exec`, a `--cmd` pane).
+            // No shell is left to send COMMAND_FINISHED. Unhandled, so
+            // libghostty still prints "Process exited" in the pane.
+            guard let paneID = paneID(for: target) else { return false }
+            AppLogger.log("agent-signal", "pane=\(paneID.uuidString) SHOW_CHILD_EXITED exit=\(action.action.child_exited.exit_code)")
+            onPaneAgentSignal?(paneID, .commandFinished)
+            return false
+
         case GHOSTTY_ACTION_PWD:
             guard let paneID = paneID(for: target) else { return false }
             guard let raw = action.action.pwd.pwd else { return true }
