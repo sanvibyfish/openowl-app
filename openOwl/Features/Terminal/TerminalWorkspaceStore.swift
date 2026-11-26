@@ -7,6 +7,9 @@ struct TerminalTabState: Identifiable, Equatable {
     var title: String
     var splitTree: TerminalSplitNode
     var focusedPaneID: UUID?
+    /// Maximize/restore: when set, this pane fills the tab area; the others are
+    /// hidden but kept alive. Per tab, so switching tabs or Spaces keeps it.
+    var maximizedPaneID: UUID?
 }
 
 enum TerminalSplitAxis: String, Equatable {
@@ -447,8 +450,10 @@ final class TerminalWorkspaceStore {
     var dragOverPaneID: UUID?
     var dropZone: PaneDropZone?
 
-    /// Maximize/restore: when set, this pane fills the tab area; others are hidden but kept alive
-    var maximizedPaneID: UUID?
+    /// The active tab's maximized pane.
+    var maximizedPaneID: UUID? {
+        tabs.first(where: { $0.id == activeTabID })?.maximizedPaneID
+    }
 
     // Per-pane search state (paneID → search state, lazily created)
     private(set) var paneSearchStates: [UUID: TerminalSearchState] = [:]
@@ -504,7 +509,6 @@ final class TerminalWorkspaceStore {
             cancelDragIfActive()
         }
         activeNamespace = namespace
-        maximizedPaneID = nil  // Reset maximize when switching namespaces
 
         // Create initial tab if namespace has none.
         // Intentionally does NOT fire `onContextDidChange` — the host's
@@ -926,11 +930,11 @@ final class TerminalWorkspaceStore {
             return
         }
 
-        if let current = maximizedPaneID, tab.splitTree.containsPane(current) {
-            maximizedPaneID = nil
+        if let current = tab.maximizedPaneID {
+            tabs[index].maximizedPaneID = nil
             AppLogger.log("pane-drag", "toggle maximize RESTORE pane=%@", current.uuidString)
         } else if let target = paneID ?? tab.focusedPaneID ?? tab.splitTree.firstPaneID {
-            maximizedPaneID = target
+            tabs[index].maximizedPaneID = target
             AppLogger.log("pane-drag", "toggle maximize SET pane=%@ focused=%@",
                           target.uuidString, tab.focusedPaneID?.uuidString ?? "nil")
         }
@@ -1083,11 +1087,11 @@ final class TerminalWorkspaceStore {
             let newFrames = newTree.normalizedPaneFrames()
             tab.focusedPaneID = nearestPaneID(to: oldFrame, in: newFrames) ?? newTree.firstPaneID
         }
+        if tab.maximizedPaneID == paneID {
+            tab.maximizedPaneID = nil
+        }
         tabs[index] = tab
 
-        if maximizedPaneID == paneID {
-            maximizedPaneID = nil
-        }
         destroyPaneHandler?(paneID)
         cleanPaneState(paneID)
 
@@ -1128,6 +1132,9 @@ final class TerminalWorkspaceStore {
         cleanPaneState(currentPane)
 
         tab.splitTree = newTree
+        if tab.maximizedPaneID == currentPane {
+            tab.maximizedPaneID = nil
+        }
 
         let newFrames = newTree.normalizedPaneFrames()
         tab.focusedPaneID = nearestPaneID(to: oldFrame, in: newFrames) ?? newTree.firstPaneID

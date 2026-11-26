@@ -149,14 +149,12 @@ struct SwitchProjectDragTests {
         #expect(store.dropZone == .right)
     }
 
-    @Test func switchProject_alsoResetMaximize() {
+    @Test func switchProject_alsoResetDrag() {
         let store = TerminalWorkspaceStore()
-        store.maximizedPaneID = UUID()
         store.draggingPaneID = UUID()
 
         store.switchProject("project-xyz")
 
-        #expect(store.maximizedPaneID == nil)
         #expect(store.draggingPaneID == nil)
     }
 }

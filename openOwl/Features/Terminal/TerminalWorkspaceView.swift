@@ -111,8 +111,7 @@ private struct TerminalTabContentView: View {
     var body: some View {
         let paneIDs = tab.splitTree.allPaneIDs
         let isMultiPane = paneIDs.count > 1
-        let isMaximized = workspace.maximizedPaneID != nil
-            && paneIDs.contains(where: { $0 == workspace.maximizedPaneID })
+        let isMaximized = tab.maximizedPaneID != nil
 
         GeometryReader { geometry in
             let size = geometry.size
@@ -124,8 +123,8 @@ private struct TerminalTabContentView: View {
             ZStack(alignment: .topLeading) {
                 // One card per pane, absolutely positioned.
                 ForEach(paneIDs, id: \.self) { paneID in
-                    let isMaximizedPane = isMaximized && paneID == workspace.maximizedPaneID
-                    let isHiddenByMaximize = isMaximized && paneID != workspace.maximizedPaneID
+                    let isMaximizedPane = isMaximized && paneID == tab.maximizedPaneID
+                    let isHiddenByMaximize = isMaximized && paneID != tab.maximizedPaneID
                     let isPaneVisible = isWorkspaceVisible && !isHiddenByMaximize
                     // Maximized pane fills the entire bounds; others keep their normal frame
                     let frame = isMaximizedPane ? bounds : (frames[paneID] ?? .zero)

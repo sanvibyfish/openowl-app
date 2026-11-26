@@ -54,17 +54,101 @@ struct MaximizePaneTests {
         #expect(store.maximizedPaneID == nil)
     }
 
-    // MARK: - switchProject resets maximize
+    // MARK: - Maximize is per tab
 
-    @Test @MainActor func switchProject_resetsMaximize() {
+    @Test @MainActor func switchProject_andBack_keepsMaximize() {
         let store = TerminalWorkspaceStore()
         store.switchProject("project-a")
         store.splitCurrent(axis: .horizontal)
         store.toggleMaximizeCurrentPane()
-        #expect(store.maximizedPaneID != nil)
+        let maximized = store.maximizedPaneID
+        #expect(maximized != nil)
 
         store.switchProject("project-b")
         #expect(store.maximizedPaneID == nil)
+
+        store.switchProject("project-a")
+        #expect(store.maximizedPaneID == maximized)
+    }
+
+    @Test @MainActor func twoSpaces_keepTheirOwnMaximize() {
+        let store = TerminalWorkspaceStore()
+        store.switchProject("project-a")
+        store.splitCurrent(axis: .horizontal)
+        store.toggleMaximizeCurrentPane()
+        let maximizedA = store.maximizedPaneID
+
+        store.switchProject("project-b")
+        store.splitCurrent(axis: .horizontal)
+        store.toggleMaximizeCurrentPane()
+        let maximizedB = store.maximizedPaneID
+        #expect(maximizedB != nil)
+        #expect(maximizedB != maximizedA)
+
+        store.switchProject("project-a")
+        #expect(store.maximizedPaneID == maximizedA)
+        store.switchProject("project-b")
+        #expect(store.maximizedPaneID == maximizedB)
+    }
+
+    @Test @MainActor func switchTab_andBack_keepsMaximize() {
+        let store = TerminalWorkspaceStore()
+        store.ensureInitialTab()
+        let firstTab = store.activeTabID
+        store.splitCurrent(axis: .horizontal)
+        store.toggleMaximizeCurrentPane()
+        let maximized = store.maximizedPaneID
+
+        store.newTab()
+        #expect(store.maximizedPaneID == nil)
+
+        store.activeTabID = firstTab
+        #expect(store.maximizedPaneID == maximized)
+    }
+
+    @Test @MainActor func closePane_clearsItsMaximize() {
+        let store = TerminalWorkspaceStore()
+        store.ensureInitialTab()
+        store.splitCurrent(axis: .horizontal)
+        store.splitCurrent(axis: .horizontal)
+        store.toggleMaximizeCurrentPane()
+        guard let maximized = store.maximizedPaneID else {
+            Issue.record("Not maximized")
+            return
+        }
+
+        #expect(store.closePane(maximized))
+        #expect(store.maximizedPaneID == nil)
+        #expect(store.tabs.allSatisfy { $0.maximizedPaneID == nil })
+    }
+
+    @Test @MainActor func closeFocusedPane_clearsItsMaximize() {
+        let store = TerminalWorkspaceStore()
+        store.ensureInitialTab()
+        store.splitCurrent(axis: .horizontal)
+        store.splitCurrent(axis: .horizontal)
+        store.toggleMaximizeCurrentPane()
+        #expect(store.maximizedPaneID != nil)
+
+        _ = store.closeCurrent(approveProjectDeactivation: { true })
+        #expect(store.maximizedPaneID == nil)
+        #expect(store.tabs.allSatisfy { $0.maximizedPaneID == nil })
+    }
+
+    @Test @MainActor func closeTab_dropsItsMaximize() {
+        let store = TerminalWorkspaceStore()
+        store.ensureInitialTab()
+        store.splitCurrent(axis: .horizontal)
+        store.toggleMaximizeCurrentPane()
+        guard let maximizedTab = store.activeTabID else {
+            Issue.record("No active tab")
+            return
+        }
+        store.newTab()
+
+        #expect(store.closeTab(id: maximizedTab))
+        #expect(store.maximizedPaneID == nil)
+        #expect(store.tabs.allSatisfy { $0.maximizedPaneID == nil })
     }
 
     // MARK: - Maximize persists across focus changes within same tab
