@@ -200,7 +200,7 @@ worktree 的创建与归档流程都住在 `ProjectStore`，视图只调用它 �
 
 | 日期 | 说明 |
 |------|------|
-| 2026-11-24 | Agents 区行多时在区内滚动，最多占侧栏高度 40%，行少时按内容高度，Spaces 列表保留剩余高度（用户反馈“没滚动”）。Remove Project / Archive Worktree 关闭被移除 Space 的终端 tab（`ProjectStore.onProjectRemoved` → `TerminalWorkspaceStore.closeTabs(in:)`）：之前 tab 留在后台、shell 和 agent 继续跑、Agents 区一直列着它们 |
+| 2026-11-24 | Agents 区行多时在区内滚动，最多占侧栏高度 40%，行少时按内容高度，Spaces 列表保留剩余高度（用户反馈“没滚动”）。Remove Project / Archive Worktree 关闭被移除 Space 的终端 tab（`ProjectStore.onProjectRemoved` → `TerminalWorkspaceStore.closeTabs(in:)`）：之前 tab 留在后台、shell 和 agent 继续跑、Agents 区一直列着它们。2026-11-26 用户确认保留此行为（在跑的 agent 随之结束） |
 | 2026-11-13 | REQ-005：Spaces 列表与 Settings 之间新增 Agents 区（每个 Claude Code / Codex pane 一行：状态字形、名称、仓库 · 分支、任务、时长；点行跳到 pane；“Needs you · ⇧⌘J” chip；空态文案） |
 | 2026-11-13 | 仓库分组（Conductor 式两级）：仓库成为不可选的组标题（monogram + 名称，悬停 `+` = Create Worktree，右键承接原项目行的 Create Worktree / Copy Path / Reveal / Remove Project）；主 checkout 与 worktree 平级列在其下（`house` 图标 + 分支名 + “main” 标签 / 分支图标 + 分支名），`SpaceRow.Kind.project` 改名 `.mainCheckout`。只列有 tab 或含选中 Space 的仓库，仓库内不活跃的 checkout 收进 “N more worktrees”（就地展开，不持久化），其余仓库移到 “Spaces” 旁 `+` popover（Open Folder… + Inactive 列表）；⌘W 关掉最后一个终端后 checkout 落回 “N more” / popover。⌃1–9 只给 Home + 活跃 checkout 编号（`SpaceSidebarModel.numberedSpaces`），命令面板仍列全部 Space，⌃ 提示跟随该编号 |
 | 2026-11-08 | REQ-011 T3：主列顶部行改为 `TabStrip`，窗口结构图换成卡片 + 检视面板；⌃1–9 按本列表顺序切 Space |
