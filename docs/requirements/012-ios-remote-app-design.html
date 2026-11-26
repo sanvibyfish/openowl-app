@@ -51,6 +51,12 @@
       align-self: start;
       padding-top: 40px;
       font-size: 13px;
+      /* 目录比视口高时自己滚动：吸顶后不跟页面走，没有这两行底部条目永远点不到 */
+      max-height: calc(100vh - env(safe-area-inset-top, 0px) - 32px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding-bottom: 24px;
+      box-sizing: border-box;
     }
   }
   nav.toc .toc-label {
