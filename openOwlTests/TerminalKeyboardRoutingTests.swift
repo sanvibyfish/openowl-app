@@ -260,3 +260,52 @@ struct TerminalFocusPolicyTests {
         #expect(!TerminalFocusPolicy.shouldClaimFocus(in: nil))
     }
 }
+
+/// Clicking a split pane while the window is in the background only activates
+/// the window, so ⌘F used to open search in the pane focused before ("在第二个
+/// 分屏打开搜索会跳到第一个分屏").
+@Suite("Background-window click focuses the clicked pane")
+@MainActor
+struct TerminalClickFocusTests {
+    private final class Pane: NSView {
+        override var acceptsFirstResponder: Bool { true }
+    }
+
+    /// Two side-by-side panes in a window that is never ordered front, so it is
+    /// not key — the state the first click on a background window sees.
+    private func makeWindow() -> (NSWindow, Pane, Pane) {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
+            styleMask: [.titled], backing: .buffered, defer: true
+        )
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
+        let first = Pane(frame: NSRect(x: 0, y: 0, width: 100, height: 100))
+        let second = Pane(frame: NSRect(x: 100, y: 0, width: 100, height: 100))
+        content.addSubview(first)
+        content.addSubview(second)
+        window.contentView = content
+        window.makeFirstResponder(first)
+        return (window, first, second)
+    }
+
+    @Test func clickOnOtherPaneInBackgroundWindowFocusesIt() {
+        let (window, _, second) = makeWindow()
+        #expect(!window.isKeyWindow)
+
+        let pane = TerminalFocusPolicy.paneToFocus(Pane.self, forClickAt: NSPoint(x: 150, y: 50), in: window)
+
+        #expect(pane === second)
+    }
+
+    @Test func clickOnAlreadyFocusedPaneLeavesFocusAlone() {
+        let (window, _, _) = makeWindow()
+
+        #expect(TerminalFocusPolicy.paneToFocus(Pane.self, forClickAt: NSPoint(x: 50, y: 50), in: window) == nil)
+    }
+
+    @Test func clickOutsideAnyPaneLeavesFocusAlone() {
+        let (window, _, _) = makeWindow()
+
+        #expect(TerminalFocusPolicy.paneToFocus(Pane.self, forClickAt: NSPoint(x: 150, y: 150), in: window) == nil)
+    }
+}

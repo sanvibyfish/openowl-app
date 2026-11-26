@@ -445,8 +445,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // dragging session never routes that event through NSApp.sendEvent, so
         // the monitor never fired. TerminalWorkspaceView polls the button state
         // instead — see watchForPaneDragEnd.
-        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
+        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { [weak self] event in
             guard let self else { return event }
+            if event.type == .leftMouseDown {
+                // Clicking a pane in a background window: see TerminalFocusPolicy.paneToFocus.
+                if let window = event.window,
+                   let pane = TerminalFocusPolicy.paneToFocus(
+                       TerminalNSView.self, forClickAt: event.locationInWindow, in: window
+                   ) {
+                    window.makeFirstResponder(pane)
+                }
+                return event
+            }
             return self.handleLocalKeyDown(event) ? nil : event
         }
     }

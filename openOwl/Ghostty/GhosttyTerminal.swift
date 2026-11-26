@@ -26,6 +26,25 @@ enum TerminalFocusPolicy {
         }
         return true
     }
+
+    /// The pane a mouse-down should focus before AppKit handles it. A click on
+    /// a window that isn't key only activates the window: `acceptsFirstMouse`
+    /// is false, so `mouseDown` never runs and the clicked pane never becomes
+    /// first responder — typing and ⌘F then go to the pane focused before
+    /// (with splits, usually the first one). Ghostty's own app handles this
+    /// with the same mouse-down monitor. Not accepting first mouse keeps that
+    /// activating click out of the pty.
+    static func paneToFocus<Pane: NSView>(
+        _ paneType: Pane.Type,
+        forClickAt locationInWindow: NSPoint,
+        in window: NSWindow
+    ) -> Pane? {
+        guard !window.isKeyWindow,
+              let contentView = window.contentView,
+              let pane = contentView.hitTest(contentView.convert(locationInWindow, from: nil)) as? Pane,
+              window.firstResponder !== pane else { return nil }
+        return pane
+    }
 }
 
 /// Core terminal NSView backed by CAMetalLayer + ghostty_surface_t.

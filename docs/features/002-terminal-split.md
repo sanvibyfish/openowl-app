@@ -17,7 +17,7 @@
 5. **放大/还原**: 双击 pane 卡片头部，或 Cmd+Shift+Return（菜单 Terminal → Maximize Pane，标题随状态切换 Restore Pane）。放大后只剩一张卡片铺满整个区域，头部照常——双击它还原——但不再可拖动
 6. **关闭窗格**: Cmd+W 关闭当前窗格；最后一个窗格时关闭标签。关掉的是某个 namespace 的最后一个标签时按 namespace 分流——项目：先审批 context 切换，成功后留空并让项目变非激活（见 FEAT-006），审批失败则保持原 terminal；free terminal：关窗口
 7. **交换窗格**: 按住 pane 卡片头部拖到另一个窗格的边缘区域（左/右/上/下/中心），或拖到另一张卡片的头部（中心交换）；单击头部聚焦该 pane
-8. **终端搜索**: Cmd+F 在焦点 pane 卡片右上角打开搜索栏（每个 pane 各自一份搜索状态）；搜索栏已打开时再按 Cmd+F（例如点回终端之后）把焦点拉回输入框并全选原搜索词。Return / Shift+Return 下一个 / 上一个匹配；Esc 关闭——仅在终端在前时：文件 tab 在前时 Esc 归编辑器（关它自己的查找栏），被盖住的终端搜索保持原状
+8. **终端搜索**: Cmd+F 在焦点 pane 卡片右上角打开搜索栏（每个 pane 各自一份搜索状态）；搜索栏已打开时再按 Cmd+F（例如点回终端之后）把焦点拉回输入框并全选原搜索词。Return / Shift+Return 下一个 / 上一个匹配；Esc 关闭——仅在终端在前时：文件 tab 在前时 Esc 归编辑器（关它自己的查找栏），被盖住的终端搜索保持原状。从别的 App 切回来时直接点某个 pane，这一下点击就会让该 pane 拿到焦点（随后的 ⌘F、输入都落在它上面）；其他 pane 已打开的搜索栏在焦点移走时照旧自动关闭
 
 ## 3. 技术实现
 
@@ -84,6 +84,7 @@ indirect enum TerminalSplitNode: Equatable {
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-26 | 修复「在第二个分屏按 ⌘F，搜索却开在第一个分屏」：窗口不是 key（刚从别的 App / 别的窗口切回来）时，点在 pane 上的第一下只用来激活窗口——`TerminalNSView` 不接受 first mouse，`mouseDown` 不会执行，被点的 pane 拿不到 first responder，键盘焦点和 store 的焦点 pane 还停在原来那个（多为第一个）pane，⌘F 随之开在那里。AppDelegate 的本地事件监听现在也看 `leftMouseDown`：后台窗口里点中的 `TerminalNSView` 先被设为 first responder（`TerminalFocusPolicy.paneToFocus`，与 Ghostty 自家 app 的做法一致）；这一下点击仍不传给 pty |
 | 2026-11-26 | 修复终端 ⌘F 两处问题：(1) 搜索栏已打开、焦点回到终端后再按 ⌘F 无反应，接下来的输入直接进 shell——搜索框只在首次出现时 `onAppear` 抢焦点，`startSearch` 对已打开的栏是空操作；现在 `TerminalSearchState.focusRequest` 每次 ⌘F 递增，搜索栏据此重新聚焦（原词全选）。(2) 文件 tab 在前时按 Esc（如关编辑器的查找栏）会被 AppDelegate 当作「关终端搜索」吃掉，同时把键盘焦点交给被盖住的终端，之后的输入进了看不见的 shell；Esc 关搜索现只在终端在前时生效（`searchPaneClosedByEscape(terminalInFront:)`） |
 | 2026-11-26 | 修复切 Space 悄悄取消 pane 放大：放大态从 store 全局唯一的 `maximizedPaneID` 改为 `TerminalTabState.maximizedPaneID`，删除 `switchNamespace` 里的重置。此前切走再切回，被放大的 pane 缩回分屏宽度（约 150 列 → 76 列），Claude Code 等 TUI 随之重画出错位副本；全局唯一还会让另一个 Space 的放大顶掉这个 Space 的。⌘W 关掉被放大的 pane 现在也清记录（原先只有 `closePane` 清） |
 | 2026-11-14 | pane 卡片头部加 × 关闭按钮（仅多 pane 时显示，与分屏按钮同样焦点常驻 / 悬停出现），调用 `closePane`（用户反馈：此前只能用快捷键关分屏） |
