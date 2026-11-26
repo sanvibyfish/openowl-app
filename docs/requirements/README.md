@@ -26,6 +26,7 @@
 | 009 | 跨 Agent 消息总线 (Message Bus) | ❌ 已删除 | [REQ-009-message-bus.md](REQ-009-message-bus.md)（存档，2026-08-18 删除） |
 | 010 | 远程会话接管 | 🟡 In Progress | [REQ-010-remote-session.md](REQ-010-remote-session.md) |
 | 011 | Zed 风格界面重构 | 🔵 Draft | [REQ-011-zed-ui-redesign.md](REQ-011-zed-ui-redesign.md) |
+| 012 | 原生 iOS 远程 App | 🔵 Draft | [REQ-012-ios-remote-app.md](REQ-012-ios-remote-app.md) |
 
 ## 分类
 
@@ -39,7 +40,8 @@
 
 - [REQ-006-claude-status-sidebar.md](REQ-006-claude-status-sidebar.md) — Claude 状态展示
 - [REQ-007-right-dock.md](REQ-007-right-dock.md) — Terminal 主工作区与 Right Dock
-- [REQ-010-remote-session.md](REQ-010-remote-session.md) — SSH 进来接管 pane（路线 B），原生 iOS 暂缓
+- [REQ-010-remote-session.md](REQ-010-remote-session.md) — 远程接管协议与 size ownership；路线 B（SSH + CLI）2026-11-26 判定失败，路线 A 由 REQ-012 承接
+- [REQ-012-ios-remote-app.md](REQ-012-ios-remote-app.md) — 原生 iOS App：Tailscale 直连、扫码配对、SwiftTerm 快照种子 + 字节流
 - [REQ-011-zed-ui-redesign.md](REQ-011-zed-ui-redesign.md) — 宽侧栏 + 统一 tab 行 + 卡片布局，替代 Rail / Right Dock
 
 ### Git 与文件
@@ -52,12 +54,15 @@
 ```text
 008-terminal-applescript -> REQ-001-terminal
                          -> REQ-007-right-dock
+REQ-012-ios-remote-app   -> REQ-010-remote-session
+                         -> REQ-005-terminal-notifications
 ```
 
 ## 更新记录
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-26 | 新增 REQ-012 原生 iOS 远程 App（正文为 Artifact），承接 REQ-010 路线 A；REQ-010 分类说明同步 |
 | 2026-11-13 | REQ-005 Phase 2 实现（§4）：侧栏 Agents 区、⇧⌘J、状态栏计数、tab chip 字形、控制协议 `agentState` / `agentTask`；REQ-011 恢复 Agents 区。仍 🟡，视觉待用户验收 |
 | 2026-11-13 | REQ-005 重启为“终端 Agent 状态”（⏸️ → 🟡）：Phase 1 实测 Claude Code / Codex 的终端信号写入 §3，原 bell 方案作废 |
 | 2026-11-08 | REQ-011 T7 完成（Markdown Source / Preview 切换），§11 预览引擎定为系统 `AttributedString(markdown:)`；功能文档 FEAT-004 §3.9 |
