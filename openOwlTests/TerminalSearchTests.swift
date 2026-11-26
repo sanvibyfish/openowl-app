@@ -102,6 +102,72 @@ struct EndSearchTests {
     }
 }
 
+// MARK: - ⌘F while the bar is open
+
+@Suite("TerminalWorkspaceStore — startSearch")
+@MainActor
+struct StartSearchTests {
+
+    /// ⌘F with the bar already open (focus back in the terminal) must still
+    /// ask the bar to take the keyboard; `isSearching` alone does not change.
+    @Test func startSearch_againWhileOpen_requestsFocusAgain() {
+        let store = TerminalWorkspaceStore()
+        let paneID = UUID()
+        store.startSearch(paneID: paneID)
+        let state = store.paneSearchStates[paneID]!
+        let first = state.focusRequest
+
+        store.startSearch(paneID: paneID)
+
+        #expect(state.isSearching)
+        #expect(state.focusRequest == first + 1)
+    }
+
+    @Test func startSearch_keepsNeedle() {
+        let store = TerminalWorkspaceStore()
+        let paneID = UUID()
+        store.startSearch(paneID: paneID)
+        store.paneSearchStates[paneID]!.needle = "error"
+
+        store.startSearch(paneID: paneID)
+
+        #expect(store.paneSearchStates[paneID]!.needle == "error")
+    }
+}
+
+// MARK: - Escape scope
+
+@Suite("TerminalWorkspaceStore — Escape closes search")
+@MainActor
+struct SearchEscapeScopeTests {
+
+    private func storeSearchingFocusedPane() throws -> (TerminalWorkspaceStore, UUID) {
+        let store = TerminalWorkspaceStore()
+        store.switchNamespace(.freeTerminal(UUID()))
+        let paneID = try #require(store.activeFocusedPaneID)
+        store.startSearch(paneID: paneID)
+        return (store, paneID)
+    }
+
+    @Test func terminalInFront_focusedPaneSearching_closesIt() throws {
+        let (store, paneID) = try storeSearchingFocusedPane()
+        #expect(store.searchPaneClosedByEscape(terminalInFront: true) == paneID)
+    }
+
+    /// A file tab covers the bar: Escape belongs to the editor (its own find
+    /// bar), and must not close the hidden search or focus the hidden pane.
+    @Test func editorInFront_leavesTerminalSearchAlone() throws {
+        let (store, _) = try storeSearchingFocusedPane()
+        #expect(store.searchPaneClosedByEscape(terminalInFront: false) == nil)
+    }
+
+    @Test func noSearchOpen_returnsNil() throws {
+        let (store, paneID) = try storeSearchingFocusedPane()
+        store.endSearch(paneID: paneID)
+        #expect(store.searchPaneClosedByEscape(terminalInFront: true) == nil)
+    }
+}
+
 // MARK: - switchProject drag state
 
 @Suite("TerminalWorkspaceStore — switchProject drag state")

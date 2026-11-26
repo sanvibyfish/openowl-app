@@ -50,6 +50,9 @@ struct TerminalSearchOverlay: View {
                 .onChange(of: state.needle) { _, newValue in
                     scheduleSearch(newValue)
                 }
+                .onChange(of: state.focusRequest) { _, _ in
+                    isTextFieldFocused = true
+                }
 
             // Match count
             if !state.matchDisplay.isEmpty {

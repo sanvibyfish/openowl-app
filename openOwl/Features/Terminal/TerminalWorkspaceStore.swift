@@ -1025,6 +1025,18 @@ final class TerminalWorkspaceStore {
     func startSearch(paneID: UUID) {
         let state = searchState(for: paneID)
         state.isSearching = true
+        state.focusRequest += 1
+    }
+
+    /// Pane whose open search bar Escape closes: the focused pane's, and only
+    /// while the terminal is in front. With a file tab in front the bar is
+    /// covered, and closing it would also hand the keyboard to that hidden
+    /// terminal — the editor's Escape (closing its own find bar) never ran.
+    func searchPaneClosedByEscape(terminalInFront: Bool) -> UUID? {
+        guard terminalInFront,
+              let paneID = activeFocusedPaneID,
+              paneSearchStates[paneID]?.isSearching == true else { return nil }
+        return paneID
     }
 
     func endSearch(paneID: UUID) {

@@ -479,13 +479,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return true
         }
 
-        // Search shortcuts: Esc (close) works from anywhere.
+        // Search shortcuts: Esc (close) works from anywhere while the terminal is in front.
         // Return/Shift+Return (navigate) only when the search text field is focused —
         // if TerminalNSView has focus, the user is typing in the terminal and Return
         // must reach the shell (e.g. IME confirmation, command execution).
-        if let paneID = workspaceStore.activeFocusedPaneID,
-           let searchState = workspaceStore.paneSearchStates[paneID],
-           searchState.isSearching {
+        if let paneID = workspaceStore.searchPaneClosedByEscape(
+            terminalInFront: editorStore?.front != .editor
+        ) {
             switch event.keyCode {
             // Return/Shift+Return handled by SwiftUI onKeyPress in TerminalSearchOverlay —
             // only fires when the search text field has SwiftUI focus, so it never

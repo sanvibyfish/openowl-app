@@ -70,7 +70,7 @@ REQ-011 T6。一份命令注册表 `AppCommand.all` 同时生成菜单栏的 Ter
 
 - 新命令只加到 `AppCommand.all`；需要进菜单就给 `menu`，键盘监听里另有入口的（⌘T / ⌘W / ⌘D / ⌘F / ⌘ + 方向键 / ⇧⌘↩）要让 `isEnabled` 与监听里的守卫保持一致——菜单 key equivalent 被启用时会先于终端吃掉按键。
 - 面板里 Space 的执行与 ⌃1–9 相同：`editor.focusTerminal()` 后 `projects.activate(namespace)`；有未保存文件时由 `ProjectStore` 的 context approver 决定能否切换。
-- Esc 的优先级：命令面板 → Quick Open → 终端搜索 → 终端回落。
+- Esc 的优先级：命令面板 → Quick Open → 终端搜索（仅终端在前；文件 tab 在前时 Esc 交给编辑器）→ 终端回落。
 
 ## 5. 相关需求
 
