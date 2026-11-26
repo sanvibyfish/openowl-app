@@ -1,0 +1,982 @@
+<meta charset="utf-8">
+<title>REQ-012 原生 iOS 远程 App</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>  /* 取自 req-html shell（v3 token，浅色单主题） */
+  :root {
+    --bg: #F6F7F4;
+    --card: #FFFFFF;
+    --muted: #EEF1EB;
+    --border: #E7EAE5;
+    --text: #111111;
+    --text-2: #444444;
+    --text-3: #6B6B6B;
+    --brand: #15803D;
+    --brand-soft: #DCFCE7;
+    --brand-ink: #14532D;
+    --warn-soft: #FEF3C7;
+    --warn-ink: #78350F;
+    --risk-soft: #FEE2E2;
+    --risk-ink: #7F1D1D;
+    --font: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.75;
+    padding-inline: 16px;
+    padding-block: 0 96px;
+  }
+  .shell {
+    max-width: 1180px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 48px;
+  }
+  @media (min-width: 1024px) {
+    .shell { grid-template-columns: 220px minmax(0, 1fr); }
+  }
+
+  /* 目录 */
+  nav.toc { display: none; }
+  @media (min-width: 1024px) {
+    nav.toc {
+      display: block;
+      position: sticky;
+      top: calc(env(safe-area-inset-top, 0px) + 32px);
+      align-self: start;
+      padding-top: 40px;
+      font-size: 13px;
+    }
+  }
+  nav.toc .toc-label {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: var(--text-3);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  nav.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  nav.toc a {
+    display: block;
+    padding: 6px 12px;
+    border-radius: 999px;
+    color: var(--text-2);
+    text-decoration: none;
+  }
+  nav.toc a:hover { background: var(--muted); color: var(--text); }
+  nav.toc a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  nav.toc .sub a { padding-left: 24px; font-size: 12.5px; color: var(--text-3); }
+
+  main { min-width: 0; max-width: 820px; }
+
+  /* 头部 */
+  header.top { padding-top: 40px; padding-bottom: 8px; }
+  .eyebrow {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+  h1 {
+    font-size: clamp(32px, 6vw, 52px);
+    line-height: 1.1;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    margin: 12px 0 20px;
+    text-wrap: balance;
+  }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: var(--muted);
+    color: var(--text-2);
+  }
+  .chip.draft { background: var(--brand-soft); color: var(--brand-ink); font-weight: 500; }
+
+  .thesis {
+    font-size: 19px;
+    line-height: 1.7;
+    font-weight: 500;
+    margin: 0 0 20px;
+    text-wrap: pretty;
+  }
+  .thesis strong { color: var(--brand); font-weight: 700; }
+
+  .pair { display: grid; gap: 12px; grid-template-columns: 1fr; margin: 24px 0 8px; }
+  @media (min-width: 640px) { .pair { grid-template-columns: 1fr 1fr; } }
+  .pair > div { border-radius: 16px; padding: 16px 20px; }
+  .pair .goal { background: var(--brand-soft); color: var(--brand-ink); }
+  .pair .keep { background: var(--muted); color: var(--text-2); }
+  .pair .k { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.85; margin-bottom: 4px; }
+
+  /* 正文 */
+  section { padding-top: 56px; }
+  h2 {
+    font-size: 26px;
+    font-weight: 900;
+    line-height: 1.25;
+    margin: 0 0 16px;
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    text-wrap: balance;
+  }
+  h2 .no { font-family: var(--mono); font-size: 14px; font-weight: 500; color: var(--brand); }
+  h3 { font-size: 18px; font-weight: 700; margin: 36px 0 10px; text-wrap: balance; }
+  p { margin: 0 0 14px; max-width: 68ch; }
+  ul { margin: 0 0 14px; padding-left: 20px; max-width: 68ch; }
+  li { margin: 4px 0; }
+  code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    background: var(--muted);
+    padding: 1px 6px;
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+  }
+  a { color: var(--brand); }
+
+  /* 图 */
+  figure { margin: 20px 0 24px; }
+  .diagram-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 20px;
+    overflow-x: auto;
+  }
+  /* 手写 SVG 图：颜色只走上面的 token，亮 / 暗自动跟随 */
+  svg.dg { display: block; width: 100%; height: auto; margin: 0 auto; font-family: var(--font); font-size: 13px; }
+  svg.dg.wide { min-width: 640px; }
+  .dg .node { fill: var(--muted); stroke: var(--text-3); stroke-width: 1; }
+  .dg .node-accent { fill: var(--brand-soft); stroke: var(--brand); stroke-width: 1; }
+  .dg .node-warn { fill: var(--warn-soft); stroke: var(--warn-ink); stroke-width: 1; }
+  .dg .node-risk { fill: var(--risk-soft); stroke: var(--risk-ink); stroke-width: 1; }
+  .dg .subgraph { fill: var(--bg); stroke: var(--border); stroke-width: 1.5; }
+  .dg .subgraph-title { fill: var(--text-2); font-size: 12px; font-weight: 700; }
+  .dg .label { fill: var(--text); font-weight: 500; }
+  .dg .label-2 { fill: var(--text-2); font-size: 12px; }
+  .dg .code { font-family: var(--mono); font-size: 12px; }
+  .dg .edge { fill: none; stroke: var(--text-2); stroke-width: 1.5; }
+  .dg .edge-dashed { stroke-dasharray: 6 4; }
+  .dg .edge-thick { stroke-width: 3; }
+  .dg .arrowhead { fill: var(--text-2); }
+  .dg .edge-label-bg { fill: var(--card); }
+  .dg .edge-label { fill: var(--text-2); font-size: 12px; }
+  .dg .lifeline { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 3 4; }
+  .dg .actor { fill: var(--card); stroke: var(--text-2); stroke-width: 1.5; }
+  .dg .msg { fill: var(--text); font-size: 12.5px; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+  .dg .step { fill: var(--brand); }
+  .dg .step-num { fill: var(--card); font-size: 11px; font-weight: 700; }
+  .dg .note { fill: var(--brand-soft); }
+  .dg .note-text { fill: var(--brand-ink); font-size: 12.5px; }
+  figcaption { font-size: 13px; color: var(--text-3); margin-top: 10px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--text-2); margin-top: 10px; }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .legend i { display: inline-block; width: 28px; height: 0; border-top: 2px solid var(--text-2); }
+  .legend i.dash { border-top-style: dashed; }
+  .legend i.thick { border-top-width: 4px; }
+
+  /* 表 */
+  .table-wrap { overflow-x: auto; margin: 16px 0 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 1.6; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  tr:last-child td { border-bottom: 0; }
+  th { font-size: 12px; font-weight: 500; letter-spacing: 0.06em; color: var(--text-3); background: var(--muted); white-space: nowrap; }
+  td:first-child { font-weight: 500; }
+
+  .tag { display: inline-block; font-size: 12px; padding: 1px 10px; border-radius: 999px; white-space: nowrap; font-weight: 500; }
+  .tag.long { background: var(--brand-soft); color: var(--brand-ink); }
+  .tag.transit { background: var(--warn-soft); color: var(--warn-ink); }
+  .tag.retire { background: var(--muted); color: var(--text-2); }
+  .tag.high { background: var(--risk-soft); color: var(--risk-ink); }
+
+  .callout {
+    border-radius: 16px;
+    padding: 14px 18px;
+    margin: 16px 0;
+    background: var(--muted);
+    color: var(--text-2);
+    font-size: 14px;
+  }
+  .callout strong { color: var(--text); }
+
+  footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-3); }
+
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+  html { scroll-behavior: smooth; }
+  section[id], h3[id] { scroll-margin-top: 24px; }
+
+  /* ---- 设计稿：手机画板 ---- */
+  .screens { display: flex; flex-wrap: wrap; gap: 32px; margin: 20px 0 28px; }
+  .screen { display: grid; gap: 10px; width: 390px; max-width: 100%; }
+  .screen-scroll { overflow-x: auto; }
+  .phone {
+    width: 390px; min-height: 844px; max-width: 100%;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 44px;
+    overflow: hidden; position: relative; padding: 54px 16px 34px;
+  }
+  .phone.wide-834 { width: 834px; min-height: 1112px; border-radius: 28px; }
+  .phone.wide-1440 { width: 1440px; min-height: 900px; border-radius: 16px; }
+  .screen-title { font-weight: 700; font-size: 15px; }
+  .screen-note { font-size: 13px; color: var(--text-3); line-height: 1.6; }
+
+
+  /* REQ-012 架构文档补充 */
+  .dg .node-keep { fill: var(--card); stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 5 4; }
+  .legend .sw { display: inline-block; width: 16px; height: 11px; border-radius: 3px; border: 1.5px solid; }
+  .legend .sw.risk { background: var(--risk-soft); border-color: var(--risk-ink); }
+  .legend .sw.new { background: var(--brand-soft); border-color: var(--brand); }
+  .legend .sw.keep { background: var(--card); border-color: var(--text-3); border-style: dashed; }
+  .tbd { display: inline-block; font-size: 12px; padding: 0 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn-ink); font-weight: 500; }
+  pre { font-family: var(--mono); font-size: 12.5px; background: var(--muted); padding: 10px 12px; border-radius: 10px; overflow-x: auto; margin: 8px 0; }
+  ol.steps { padding-left: 22px; max-width: 76ch; }
+  ol.steps li { margin: 12px 0; }
+  ol.steps .see { color: var(--text-2); font-size: 14px; }
+  td ul { margin: 0; padding-left: 18px; }
+  .docmeta { font-size: 13px; color: var(--text-3); display: grid; gap: 2px; }
+  body { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .table-wrap td:first-child { min-width: 104px; }
+</style>
+
+<div class="shell">
+  <nav class="toc" aria-label="目录">
+    <div class="toc-label">目录</div>
+    <ol>
+      <li><a href="#decisions">1 已定决策</a></li>
+      <li><a href="#arch">2 现状与目标架构</a></li>
+      <li><a href="#spike">3 SwiftTerm 验证结论</a></li>
+      <li><a href="#changes">4 改动清单</a></li>
+      <li><a href="#data">5 数据模型</a></li>
+      <li><a href="#api">6 接口契约</a></li>
+      <li><a href="#flows">7 关键流程</a></li>
+      <li class="sub"><a href="#f-pair">7.1 扫码配对</a></li>
+      <li class="sub"><a href="#f-stream">7.2 连接：种子 + 字节流</a></li>
+      <li class="sub"><a href="#f-size">7.3 接管与尺寸归属</a></li>
+      <li class="sub"><a href="#f-bg">7.4 后台与重连</a></li>
+      <li class="sub"><a href="#f-alert">7.5 App 内提醒</a></li>
+      <li><a href="#ios">8 iOS 端</a></li>
+      <li><a href="#compat">9 兼容与旧版</a></li>
+      <li><a href="#rollout">10 上线、回滚、删旧代码</a></li>
+      <li><a href="#tasks">11 任务拆分</a></li>
+      <li><a href="#accept">12 验收指南</a></li>
+      <li><a href="#risks">13 风险与待验证</a></li>
+      <li><a href="#open">14 未拍板</a></li>
+      <li><a href="#nope">15 不做的事</a></li>
+      <li><a href="#log">16 更新记录</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header class="top">
+      <div class="eyebrow">REQ-012 · 架构实现文档</div>
+      <h1>REQ-012 原生 iOS 远程 App</h1>
+      <div class="meta">
+        <span class="chip draft">🔵 Draft</span>
+        <span class="chip">P1</span>
+        <span class="chip">2026-11-26</span>
+        <span class="chip">承接 REQ-010 路线 A</span>
+        <span class="chip">依赖 REQ-005 agent 状态</span>
+      </div>
+      <p class="thesis">在 iPhone 上接管 Mac 上 openOwl 正在跑的终端 pane（常跑 Claude Code / Codex）：看实时画面、打字、看 agent 状态。手机经 <strong>Tailscale 直连</strong>，扫码配对一次；Mac 先发<strong>当前屏快照作种子，再推 pty 原始字节流</strong>，手机用 SwiftTerm 渲染。</p>
+      <div class="pair">
+        <div class="goal"><div class="k">目标</div>替掉 REQ-010 路线 B（SSH + <code>openowl</code> CLI）：手机终端 App 拿 8fps 整屏快照自己重绘，2026-11-26 用户实测花屏、字宽错位，判定失败。原生 App 能接替后 CLI 下线。</div>
+        <div class="keep"><div class="k">不变的</div>桌面是唯一真相源；JSON 行控制协议和现有 op；size ownership、青色横幅与 Take back、Pin desktop size、接管记录；REQ-005 的 agent 四态。</div>
+      </div>
+      <div class="docmeta">
+        <div>设计稿：<a href="https://claude.ai/artifact/DdRgp6rx5Wb8czxSmYrVEP">REQ-012 设计稿</a>（源文件 <code>012-ios-remote-app-design.html</code>）</div>
+        <div>本地摘要：<code>docs/requirements/REQ-012-ios-remote-app.md</code></div>
+        <div>R2 备份：待指定 openOwl 私有桶，key <code>requirements/012-ios-remote-app-architecture.html</code></div>
+        <div>行号按 <code>feat/zed-ui</code> HEAD（9f388d8）与 ghostty fork <code>6f5e505</code> 核对。</div>
+      </div>
+    </header>
+
+    <section id="decisions">
+      <h2><span class="no">1</span>已定决策</h2>
+      <p>这些是 2026-11-26 已定的结论，实现时不再讨论；还没定的在 <a href="#open">§14</a>。</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>#</th><th>项</th><th>结论</th><th>理由</th></tr></thead>
+        <tbody>
+          <tr><td>D1</td><td>连接</td><td>走 Tailscale。Mac 必须登录官方 Tailscale；手机用官方 Tailscale App，或 Surge 的 Tailscale 策略加规则 <code>IP-CIDR,100.64.0.0/10,Tailscale</code></td><td>Surge 的 Tailscale 策略只管出站，Mac 不能靠它被连入。不嵌 TailscaleKit：会成为独立 tailnet 设备、要单独登录、App 挂起时整个节点断开、多带 Go 运行时</td></tr>
+          <tr><td>D2</td><td>监听地址</td><td>只在 <code>tailscale ip -4</code> 的地址上监听，不监听 0.0.0.0 / 局域网；Tailscale 断开 / 重连时重绑</td><td>不暴露到局域网</td></tr>
+          <tr><td>D3</td><td>认证</td><td>照 herdrup 扫码配对一次：二维码含 Mac 的 Tailscale 地址 + 一次性 token，手机换长期设备凭证存 Keychain；Mac 列出已配对设备、可撤销；连接时不弹确认；不另做 TLS</td><td>取代 REQ-010「配对码 → device token」；WireGuard 链路已加密</td></tr>
+          <tr><td>D4</td><td>渲染</td><td>SwiftTerm；快照种子 + 原始字节流，切点在解析器 ground 状态，带累计字节序号；覆写 <code>send</code> 丢掉 DA / DSR 等自动回复；锁精确版本</td><td>spike 字宽三方 0 不一致、种子 + 字节流逐格一致（§3）；1.99.x 是 2.0 预览</td></tr>
+          <tr><td>D5</td><td>尺寸</td><td>沿用 REQ-010 §6.6 size ownership：接管时 pty 改手机列 × 行，桌面显示青色横幅、可 Take back；Pin desktop size 时手机只看；resize 后以 Mac 新快照为准</td><td>不依赖 SwiftTerm 本地 reflow</td></tr>
+          <tr><td>D6</td><td>输入</td><td>第一版：系统键盘 + 自制按键条（<code>inputAccessoryView</code>）+ 独立输入框，中文输完整再发。第二步加功能键面板与 agent 快捷面板。不做完整 PC 键盘布局（§8）。<span class="tbd">调研完成，细节待用户确认</span></td><td>未上屏的拼音不能进 pty；SwiftTerm 组字时不显示预编辑文字；完整 PC 布局会替换系统键盘、丢掉中文输入法</td></tr>
+          <tr><td>D7</td><td>后台</td><td>不保活；切后台断开并归还尺寸，回前台（<code>scenePhase</code>）+ <code>NWPathMonitor</code> 重连</td><td>App Store 审核指南 2.5.4：定位 / 音频保活违规</td></tr>
+          <tr><td>D8</td><td>提醒</td><td>第一版不做推送，只在 App 打开时显示 App 内横幅</td><td>推送路线未定（§14）</td></tr>
+          <tr><td>D9</td><td>agent 状态</td><td>复用 REQ-005 四态：工作中 / 等你操作 / 刚做完 / 空闲（<code>openOwl/Features/Agents/AgentStatusStore.swift:29-34</code>），<code>list</code> 已带 <code>agentState</code> / <code>agentTask</code>（<code>openOwl/Remote/RemoteControlServer.swift:533-537</code>）</td><td>与桌面 Agents 区一致</td></tr>
+          <tr><td>D10</td><td>分发</td><td>TestFlight / App Store，上传与审核用户自己处理</td><td>—</td></tr>
+          <tr><td>D11</td><td>首页</td><td>做 agent 收件箱：按「等你操作 → 工作中 → 刚做完」分组排序，点一行直接进入接管；另有「全部终端」视图，用分段控件切换（2026-11-26 用户确认）</td><td>手机上最常见的问题是「谁在等我」</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="arch">
+      <h2><span class="no">2</span>现状与目标架构</h2>
+      <p>结论：控制协议、size ownership、agent 状态都留着；拆掉 SSH + CLI 这条链，在同一个 <code>RemoteControlServer</code> 上加 Tailscale 地址上的 TCP 入口、配对、<code>stream</code> 消息；fork 多交出一个 pty 输出 tap。</p>
+      <div class="legend">
+        <span><i class="sw risk"></i>要拆掉 / 出问题</span>
+        <span><i class="sw new"></i>新增</span>
+        <span><i class="sw keep"></i>保留不变</span>
+      </div>
+
+      <h3>现状</h3>
+      <figure><div class="diagram-box">
+<svg class="dg wide" viewBox="0 0 900 330" width="100%" role="img" aria-label="现状：手机终端 App 经 SSH 运行 openowl CLI，通过 unix socket 拿 8fps 快照">
+<defs><marker id="a1" viewBox="0 0 10 10" refX="0.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="node-risk" x="10" y="30" width="160" height="60" rx="10"/>
+<text class="label" x="90" y="56" text-anchor="middle">手机终端 App</text>
+<text class="label-2" x="90" y="74" text-anchor="middle">UU 远程 · Termius</text>
+<rect class="node-risk" x="195" y="30" width="140" height="60" rx="10"/>
+<text class="label" x="265" y="56" text-anchor="middle">SSH</text>
+<text class="label-2" x="265" y="74" text-anchor="middle">macOS 远程登录</text>
+<rect class="node-risk" x="360" y="30" width="160" height="60" rx="10"/>
+<text class="label" x="440" y="56" text-anchor="middle">openowl CLI / TUI</text>
+<text class="label-2 code" x="440" y="74" text-anchor="middle">Tools/openowl</text>
+<rect class="node-risk" x="545" y="30" width="140" height="60" rx="10"/>
+<text class="label code" x="615" y="56" text-anchor="middle">control.sock</text>
+<text class="label-2" x="615" y="74" text-anchor="middle">unix · 0600</text>
+<rect class="node-keep" x="710" y="30" width="180" height="60" rx="10"/>
+<text class="label code" x="800" y="56" text-anchor="middle">RemoteControlServer</text>
+<text class="label-2" x="800" y="74" text-anchor="middle">JSON 行 · 8fps 快照泵</text>
+<path class="edge" d="M170,60 L186,60" marker-end="url(#a1)"/>
+<path class="edge" d="M335,60 L351,60" marker-end="url(#a1)"/>
+<path class="edge" d="M520,60 L536,60" marker-end="url(#a1)"/>
+<path class="edge" d="M685,60 L701,60" marker-end="url(#a1)"/>
+<rect class="node-risk" x="195" y="150" width="325" height="60" rx="10"/>
+<text class="label" x="357" y="176" text-anchor="middle">Settings › Remote access</text>
+<text class="label-2" x="357" y="194" text-anchor="middle">SSH / CLI 就绪检测 · ssh / mosh 命令</text>
+<rect class="node-keep" x="545" y="150" width="140" height="60" rx="10"/>
+<text class="label" x="615" y="176" text-anchor="middle">size ownership</text>
+<text class="label-2 code" x="615" y="194" text-anchor="middle">beginRemoteSize</text>
+<rect class="node-risk" x="710" y="150" width="180" height="60" rx="10"/>
+<text class="label code" x="800" y="176" text-anchor="middle">format_vt 快照</text>
+<text class="label-2" x="800" y="194" text-anchor="middle">缺模式 · 备用屏 · DECSC</text>
+<rect class="node-keep" x="710" y="260" width="180" height="56" rx="10"/>
+<text class="label" x="800" y="284" text-anchor="middle">Ghostty surface</text>
+<text class="label-2" x="800" y="302" text-anchor="middle">Termio · pty</text>
+<path class="edge" d="M800,90 L800,141" marker-end="url(#a1)"/>
+<path class="edge" d="M800,210 L800,251" marker-end="url(#a1)"/>
+<path class="edge" d="M730,90 L730,120 L615,120 L615,141" marker-end="url(#a1)"/>
+</svg>
+      </div><figcaption>现状：手机端由第三方终端自己重绘整屏快照，花屏与字宽错位都出在这一侧。</figcaption></figure>
+      <div class="table-wrap"><table>
+        <thead><tr><th>位置</th><th>现状</th></tr></thead>
+        <tbody>
+          <tr><td><code>openOwl/Remote/RemoteControlServer.swift:78-145</code></td><td><code>start()</code> 只开 unix socket（<code>socket(AF_UNIX)</code> :92，<code>chmod 0600</code> :120），0600 权限就是鉴权；没有任何网络监听</td></tr>
+          <tr><td><code>RemoteControlServer.swift:44</code>、<code>:467-487</code></td><td>每 125ms <code>pump()</code> 对每个已 attach 的客户端推 <code>{t:"snapshot", seq, cols, rows, vt}</code>，内容没变就不发</td></tr>
+          <tr><td><code>openOwl/Ghostty/GhosttyApp.swift:508-541</code></td><td><code>remoteSnapshot</code> 取 active 区域，调 fork 的 <code>ghostty_surface_format_vt</code>（:535）</td></tr>
+          <tr><td><code>ghostty/src/apprt/embedded.zig:1953-2014</code></td><td><code>format_vt</code> 持 renderer mutex（:1959），用 <code>ScreenFormatter</code>（:1969），只带 cursor / style / hyperlink / kitty keyboard / charsets，不带模式、滚动区域、tabstops、备用屏、DECSC</td></tr>
+          <tr><td><code>GhosttyApp.swift:598-626</code></td><td>size ownership：<code>beginRemoteSize</code> / <code>beginRemoteView</code> / <code>endRemoteSize</code> / <code>takeBackRemoteSize</code>，状态在 <code>remoteOwners</code>（:24）。保留</td></tr>
+          <tr><td><code>openOwl/App/SettingsView.swift:228-346</code></td><td>Remote access 页：SSH / CLI 就绪检测、ssh / mosh 命令（:250-260）、Pin desktop size（:262-274）、Recent takeovers（:277-291）</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>目标</h3>
+      <figure><div class="diagram-box">
+<svg class="dg wide" viewBox="0 0 900 340" width="100%" role="img" aria-label="目标：iOS App 经 Tailscale 连到只绑 Tailscale 地址的监听，配对后走快照种子加字节流">
+<defs><marker id="a2" viewBox="0 0 10 10" refX="0.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="node-accent" x="10" y="30" width="160" height="60" rx="10"/>
+<text class="label" x="90" y="56" text-anchor="middle">openOwl iOS</text>
+<text class="label-2" x="90" y="74" text-anchor="middle">SwiftTerm · Keychain</text>
+<rect class="node-keep" x="195" y="30" width="140" height="60" rx="10"/>
+<text class="label" x="265" y="56" text-anchor="middle">Tailscale</text>
+<text class="label-2" x="265" y="74" text-anchor="middle">WireGuard 隧道</text>
+<rect class="node-accent" x="360" y="30" width="160" height="60" rx="10"/>
+<text class="label" x="440" y="56" text-anchor="middle">TCP 监听</text>
+<text class="label-2" x="440" y="74" text-anchor="middle">只绑 tailscale ip -4</text>
+<rect class="node-accent" x="545" y="30" width="140" height="60" rx="10"/>
+<text class="label" x="615" y="56" text-anchor="middle">pair · hello</text>
+<text class="label-2" x="615" y="74" text-anchor="middle">设备凭证校验</text>
+<rect class="node-keep" x="710" y="30" width="180" height="60" rx="10"/>
+<text class="label code" x="800" y="56" text-anchor="middle">RemoteControlServer</text>
+<text class="label-2" x="800" y="74" text-anchor="middle">JSON 行 · proto 2 追加</text>
+<path class="edge" d="M170,60 L186,60" marker-end="url(#a2)"/>
+<path class="edge" d="M335,60 L351,60" marker-end="url(#a2)"/>
+<path class="edge" d="M520,60 L536,60" marker-end="url(#a2)"/>
+<path class="edge" d="M685,60 L701,60" marker-end="url(#a2)"/>
+<rect class="node-keep" x="195" y="150" width="140" height="60" rx="10"/>
+<text class="label" x="265" y="176" text-anchor="middle">size ownership</text>
+<text class="label-2" x="265" y="194" text-anchor="middle">逻辑不变</text>
+<rect class="node-accent" x="360" y="150" width="160" height="60" rx="10"/>
+<text class="label" x="440" y="176" text-anchor="middle">Settings 页</text>
+<text class="label-2" x="440" y="194" text-anchor="middle">二维码 · 设备列表</text>
+<rect class="node-accent" x="545" y="150" width="140" height="60" rx="10"/>
+<text class="label" x="615" y="176" text-anchor="middle">已配对设备</text>
+<text class="label-2" x="615" y="194" text-anchor="middle">凭证哈希 · Revoke</text>
+<rect class="node-accent" x="710" y="150" width="180" height="60" rx="10"/>
+<text class="label" x="800" y="176" text-anchor="middle">snapshot + stream</text>
+<text class="label-2" x="800" y="194" text-anchor="middle">byteSeq · ground 切点</text>
+<rect class="node-risk" x="10" y="260" width="510" height="60" rx="10" stroke-dasharray="5 4"/>
+<text class="label" x="265" y="286" text-anchor="middle">删除：openowl CLI · control.sock · SSH 就绪检测</text>
+<text class="label-2" x="265" y="304" text-anchor="middle">iOS App 接替后（T10）</text>
+<rect class="node-keep" x="545" y="260" width="140" height="60" rx="10"/>
+<text class="label" x="615" y="286" text-anchor="middle">Termio · pty</text>
+<text class="label-2" x="615" y="304" text-anchor="middle">Ghostty 主体不变</text>
+<rect class="node-accent" x="710" y="260" width="180" height="60" rx="10"/>
+<text class="label" x="800" y="286" text-anchor="middle">fork 输出 tap</text>
+<text class="label-2 code" x="800" y="304" text-anchor="middle">processOutputLocked</text>
+<path class="edge" d="M615,90 L615,141" marker-end="url(#a2)"/>
+<path class="edge" d="M800,90 L800,141" marker-end="url(#a2)"/>
+<path class="edge" d="M800,260 L800,219" marker-end="url(#a2)"/>
+<path class="edge" d="M685,290 L701,290" marker-end="url(#a2)"/>
+<path class="edge" d="M520,180 L536,180" marker-end="url(#a2)"/>
+<path class="edge" d="M720,90 L720,120 L697,120 L697,232 L265,232 L265,219" marker-end="url(#a2)"/>
+<rect class="edge-label-bg" x="420" y="223" width="96" height="18" rx="4"/>
+<text class="edge-label" x="468" y="236" text-anchor="middle">attach / resize</text>
+</svg>
+      </div><figcaption>目标：快照与 tap 在同一把 renderer mutex 下读写同一个字节计数，所以种子和续传的切点精确对齐。</figcaption></figure>
+      <div class="table-wrap"><table>
+        <thead><tr><th>位置</th><th>目标</th><th>依据</th></tr></thead>
+        <tbody>
+          <tr><td>fork <code>src/termio/Termio.zig:714</code></td><td>输出 tap：<code>processOutputLocked</code> 把 <code>buf</code> 和这段之前的累计字节序号交给 embedder</td><td><code>processOutput</code>（:705-711）在 io-reader 线程持 renderer mutex 调它；<code>Exec.zig:1495</code>、<code>:1806</code> 是两处调用</td></tr>
+          <tr><td>fork <code>src/apprt/embedded.zig:1953</code></td><td>快照多交出 <code>byte_seq</code> 与 ground 标志，补全终端状态</td><td>同一把锁（:1959）；ground 判断现成：<code>terminal_stream.ground()</code>（<code>src/terminal/stream.zig:637-641</code>，<code>Termio.zig:66</code>）</td></tr>
+          <tr><td><code>RemoteControlServer.swift</code></td><td>同一个 server 多一个 TCP 监听，认证前只放行 <code>pair</code> / <code>hello</code></td><td>协议分发在 <code>handle</code>（:306）；accept / read / flush（:219-304）按 fd 写，TCP 监听可复用</td></tr>
+          <tr><td><code>SettingsView.swift:228</code></td><td>页面改成「Tailscale 状态 + 配对二维码 + 已配对设备」，Pin 与接管记录保留</td><td>设计稿 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-MacPairing">MacPairing</a></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="spike">
+      <h2><span class="no">3</span>SwiftTerm 验证结论</h2>
+      <p>结论：SwiftTerm 能当镜像端，前提是切点在 ground、快照补全终端状态。spike 在 <code>Spikes/swiftterm-mirror/</code>（提交 <code>ba59dff</code>），SwiftTerm <code>exact: "1.99.4"</code>（<code>Package.swift:18</code>），对照基准是 fork 的 libghostty-vt。</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>项</th><th>样本</th><th>结果</th></tr></thead>
+        <tbody>
+          <tr><td>字宽</td><td>238 个样本（<code>scripts/width-samples.json</code>）：中文、全角、歧义宽度、box-drawing、Claude Code 界面符号、emoji VS16 / VS15 / 肤色 / ZWJ / 国旗 / keycap、组合字符、天城文、泰文、ZWSP、私用区</td><td><span class="tag long">一致</span> SwiftTerm / libghostty-vt / dev 版 openOwl 三方 0 不一致；前提是 grapheme 聚类 mode 2027 开着（App 默认开）</td></tr>
+          <tr><td>快照种子</td><td>真实 Claude Code、Ink 演示、shell × 47×40 / 80×24 / 120×40（<code>out/*.vt</code>）</td><td><span class="tag long">一致</span> 逐格一致</td></tr>
+          <tr><td>种子 + 字节流</td><td>Ink 演示与真实 Claude Code 录制（<code>out/*.bin</code>），在 ground 处切 30–60 处</td><td><span class="tag long">一致</span> 全部一致；切在任意字节上会错</td></tr>
+          <tr><td>滚动区域 / autowrap 关 / origin / insert / tabstops</td><td><code>out/edge/</code> 用例（<code>scripts/edge-cases.py</code>）</td><td><span class="tag transit">需补</span> 改动前 5/104、55/196、6/13、10/12、1/12 份一致；换 <code>TerminalFormatter</code> 打开 modes / scrolling_region / tabstops / keyboard 后全部一致（<code>Sources/SpikeKit/Screens.swift:185-230</code>）</td></tr>
+          <tr><td>备用屏 / DECSC 保存的光标</td><td>同上</td><td><span class="tag high">自己补</span> 20/39、8/30；formatter 没有对应附加项，要先出主屏再 <code>?1049h</code> + 备用屏，快照带上保存的光标</td></tr>
+          <tr><td>解析性能</td><td>同一份输入</td><td>SwiftTerm 每秒 144–195 MB，libghostty-vt 197–350 MB</td></tr>
+          <tr><td>镜像窗口</td><td><code>Sources/mirror-view/main.swift</code>，AppKit TerminalView 连 dev socket</td><td>实时显示、可输入、中文正常；<code>MirrorTerminalView.send</code> 覆写丢掉查询回复（:15-21）</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout"><strong>数字来源：</strong>份数与吞吐取自 spike 运行记录，本次没有复跑；验收项 A2 会把这些用例纳入回归。</div>
+    </section>
+
+    <section id="changes">
+      <h2><span class="no">4</span>改动清单</h2>
+      <h3>4.1 ghostty fork（Zig + C 头）</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>文件</th><th>类型</th><th>改什么</th><th>依据</th></tr></thead>
+        <tbody>
+          <tr><td><code>ghostty/src/termio/Termio.zig</code></td><td><span class="tag transit">修改</span></td><td><code>Termio</code> 加 <code>output_tap</code>（回调 + userdata）和 <code>byte_seq: u64</code>；<code>processOutputLocked</code> 在 <code>nextSlice</code> 前调 tap，传 <code>buf</code> 与当前 <code>byte_seq</code>，然后 <code>byte_seq += buf.len</code>。tap 为空时行为与现在一样</td><td><code>Termio.zig:714</code>、<code>:753</code>；持锁调用见 :705-711</td></tr>
+          <tr><td><code>ghostty/include/ghostty.h</code></td><td><span class="tag transit">修改</span></td><td>新增 <code>ghostty_surface_set_output_tap(surface, cb, userdata)</code>，<code>cb</code> 签名 <code>void (*)(void* ud, const uint8_t* buf, uintptr_t len, uint64_t byte_seq)</code>；注释写明在 io-reader 线程持锁执行，只能拷贝，不能回调 surface API。<code>ghostty_surface_format_vt</code> 加出参 <code>uint64_t* byte_seq, bool* ground</code></td><td>现有声明 <code>ghostty.h:1249-1256</code></td></tr>
+          <tr><td><code>ghostty/src/apprt/embedded.zig</code></td><td><span class="tag transit">修改</span></td><td>导出 <code>set_output_tap</code>；<code>format_vt</code> 改用 <code>terminal.formatter.TerminalFormatter</code>，打开 modes / scrolling_region / tabstops / keyboard；处于备用屏时先输出主屏再 <code>?1049h</code> + 备用屏；带上 DECSC 保存的光标；回填 <code>byte_seq</code> 与 <code>terminal_stream.ground()</code></td><td><code>embedded.zig:1953-2014</code>；<code>src/terminal/formatter.zig:251</code>、<code>:277-300</code>；<code>stream.zig:637</code></td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>4.2 Mac App</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>文件</th><th>类型</th><th>改什么</th><th>依据</th></tr></thead>
+        <tbody>
+          <tr><td><code>openOwl/Remote/RemoteControlServer.swift</code></td><td><span class="tag transit">修改</span></td><td>
+            <ul>
+              <li><code>protocolVersion</code> 1 → 2（:19）</li>
+              <li><code>start()</code> 之外加 TCP 监听：<code>AF_INET</code> socket 绑 Tailscale IPv4 + 固定端口，复用现有 accept / read / flush；Tailscale 地址变化（<code>NWPathMonitor</code> + <code>tailscaleStatus()</code>）时关掉重绑。也可用 <code>NWListener</code>，但要另写一套读写，<span class="tbd">实现时定，推荐复用 fd</span></li>
+              <li><code>Client</code>（:189）加 <code>isNetwork</code>、<code>deviceID</code>、<code>authenticated</code>、<code>streaming</code>、<code>lastSize</code></li>
+              <li><code>handle</code>（:306）：网络连接未认证时只接受 <code>pair</code> / <code>hello</code>；新增 <code>pair</code></li>
+              <li><code>attach</code>（:396）带 <code>stream:true</code> 时：注册 tap → 发带 <code>byteSeq</code> 的快照 → 之后转发字节；不带则沿用 8fps 快照</li>
+              <li><code>pump</code>（:467）对 stream 客户端只检查尺寸：<code>remoteSurfaceSize</code> 变了就重发快照（桌面 Take back、手机 resize 都会触发）</li>
+              <li><code>flush</code>（:270）：stream 客户端 <code>output</code> 积压超上限就清空、重发快照；<span class="tbd">上限实现时定</span></li>
+              <li><code>sessions</code>（:507）加 <code>agentSince</code>；<code>sendMeta</code>（:489）加 <code>size</code></li>
+              <li>撤销设备时断开该设备所有连接（<code>disconnect</code> :237 会走 <code>leavePane</code> 归还尺寸）</li>
+            </ul></td><td><code>:78</code>、<code>:219-304</code>、<code>:306-394</code>、<code>:396-442</code>、<code>:467-487</code></td></tr>
+          <tr><td><code>openOwl/Remote/RemotePairing.swift</code></td><td><span class="tag long">新增</span></td><td>一次性 token（生成、作废、New code）、已配对设备表（增、查、撤销、<code>lastSeenAt</code>）、<code>macId</code>；凭证只存 SHA-256 哈希。见 §5</td><td>D3</td></tr>
+          <tr><td><code>openOwl/Ghostty/GhosttyApp.swift</code></td><td><span class="tag transit">修改</span></td><td><code>remoteSnapshot</code> 返回 <code>byteSeq</code> / <code>ground</code>（:508-541，调用 :535）；新增按 pane 注册 / 注销 tap，tap 回调把字节拷进锁外缓冲，主线程分发给该 pane 的 stream 客户端；<code>RemoteOwner</code> 加 <code>clientName</code>（:840-845），<code>beginRemoteSize</code> / <code>beginRemoteView</code>（:598、:608）多传一个名字</td><td>surface 在 <code>paneSurfaceMap</code>（:17）</td></tr>
+          <tr><td><code>openOwl/Features/Terminal/RemoteTakeoverBanner.swift</code></td><td><span class="tag transit">修改</span></td><td>横幅副标题 <code>"openowl attach · 47×22 · 18 min"</code> 的前缀换成设备名（iPhone 16 Pro）</td><td><code>:104-108</code>；设计稿 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-MacRemotePane">MacRemotePane</a></td></tr>
+          <tr><td><code>openOwl/Remote/RemoteAccessReadiness.swift</code></td><td><span class="tag transit">修改</span></td><td>保留 <code>tailscaleStatus()</code>（:97）作为监听地址来源；<code>cliStatus</code>（:65）、Remote Login 检测（:78）、<code>connectCommands</code>（:136）随 CLI 删除</td><td>文件头注释 :4-5 写的就是 SSH 检测</td></tr>
+          <tr><td><code>openOwl/App/SettingsView.swift</code></td><td><span class="tag transit">修改</span></td><td>页头文案（:243「openOwl itself never opens a port」不再成立）改写；<code>readinessCard</code>（:307-346）改成 Tailscale 状态 + Pair an iPhone 二维码 + New code；新增 Paired devices 列表（名称、Connected now / Last connected、Revoke）；删「Connect from your phone」（:250-260）；Pin desktop size（:262-274）与 Recent takeovers（:277-291）保留</td><td>设计稿 MacPairing</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>4.3 iOS App（新 target）</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>模块</th><th>类型</th><th>做什么</th><th>依据 / 设计稿</th></tr></thead>
+        <tbody>
+          <tr><td>工程</td><td><span class="tag long">新增</span></td><td><code>project.yml</code> 加 iOS App target（现在只有 macOS 的 <code>openOwl</code> :27 和 <code>openOwlTests</code> :105）；SPM 锁 SwiftTerm 精确版本；相机权限文案。target 名 <span class="tbd">实现时定</span></td><td>spike <code>Package.swift:18</code></td></tr>
+          <tr><td>连接</td><td><span class="tag long">新增</span></td><td><code>NWConnection</code>（TCP）+ JSON 行编解码；协议模型写成 <code>Codable</code>（只在 iOS 端；Mac 端沿用字典写法，只两处用，不建共享包）</td><td>§6</td></tr>
+          <tr><td>配对</td><td><span class="tag long">新增</span></td><td>扫码 → 解析 <code>openowl://pair</code> → 连地址 → <code>pair</code> → 凭证写 Keychain</td><td>Main、Scan</td></tr>
+          <tr><td>首页</td><td><span class="tag long">新增</span></td><td>收件箱 / 全部终端两段（D11），数据来自 <code>list</code></td><td>Inbox、AllTerminals</td></tr>
+          <tr><td>接管页</td><td><span class="tag long">新增</span></td><td>SwiftTerm <code>TerminalView</code> 子类：覆写 <code>send</code> 丢查询回复；快照种子 + 字节流喂入；Pin 时固定网格放进可缩放容器</td><td>Takeover、Landscape</td></tr>
+          <tr><td>输入</td><td><span class="tag long">新增</span></td><td>系统键盘 + 按键条 <code>inputAccessoryView</code> + 独立输入框（§8）。<span class="tbd">调研完成，细节待用户确认</span></td><td>Takeover、Compose</td></tr>
+          <tr><td>生命周期与提醒</td><td><span class="tag long">新增</span></td><td><code>scenePhase</code> + <code>NWPathMonitor</code> 断开 / 重连；App 内横幅</td><td>Reconnecting、Unreachable、SessionEnded、InAppBanner</td></tr>
+          <tr><td>设置</td><td><span class="tag long">新增</span></td><td>已连接的 Mac、断开连接、重新配对、字号</td><td>Settings</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>4.4 删除（iOS App 接替后，T10）</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>对象</th><th>类型</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td><code>Tools/openowl/</code></td><td><span class="tag retire">删除</span></td><td>CLI / TUI / attach 中继（<code>Sources/openowl/</code> 7 个文件 + Tests）</td></tr>
+          <tr><td><code>scripts/install-cli.sh</code></td><td><span class="tag retire">删除</span></td><td>CLI 安装脚本</td></tr>
+          <tr><td>unix socket 入口</td><td><span class="tag retire">删除</span></td><td><code>RemoteControlServer.swift:21-40</code>（<code>socketPath</code>）、<code>:78-146</code> 的 unix 部分、<code>:148</code> <code>isSocketServing</code>；pane 环境变量 <code>OPENOWL_CONTROL_SOCKET</code>（<code>openOwl/Ghostty/GhosttyTerminal.swift:354-358</code>）。调用方只有 CLI（<code>Tools/openowl/Sources/openowl/ControlClient.swift:43-53</code>）和 spike 的 <code>DevSocket.swift</code></td></tr>
+          <tr><td>Settings SSH 相关</td><td><span class="tag retire">删除</span></td><td>Remote Login 行、CLI 行（<code>SettingsView.swift:309-322</code>、<code>:349-365</code>）、ssh / mosh 命令；<code>RemoteAccessReadiness</code> 对应函数</td></tr>
+          <tr><td>文档</td><td><span class="tag transit">修改</span></td><td><code>docs/features/002-remote-sessions.md</code> 改写为 iOS App 手册；REQ-010 标注路线 B 已删除</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="data">
+      <h2><span class="no">5</span>数据模型</h2>
+      <p>没有数据库。Mac 端新增三类本地记录，iPhone 一类；协议新增字段见 §6。</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>记录</th><th>存哪</th><th>字段</th><th>一条代表什么</th></tr></thead>
+        <tbody>
+          <tr><td>配对 token</td><td>Mac 内存</td><td><code>token</code>（32 字节随机，base64url）、<code>createdAt</code></td><td>Settings 上当前显示的那张二维码。配对成功、点 New code、关掉 Remote access 页都作废；同一时刻最多一张</td></tr>
+          <tr><td>已配对设备</td><td>Mac 本地持久化（Keychain 或 Application Support，<span class="tbd">实现时定</span>）</td><td><code>deviceId</code>（手机生成的 UUID）、<code>deviceName</code>、<code>credentialHash</code>（SHA-256）、<code>pairedAt</code>、<code>lastSeenAt</code></td><td>一台配对过的手机。撤销 = 删记录 + 断开它当前的连接</td></tr>
+          <tr><td>Mac 标识</td><td>Mac UserDefaults</td><td><code>macId</code>（首次启动生成的 UUID）</td><td>手机区分多台 Mac</td></tr>
+          <tr><td>已配对的 Mac</td><td>iPhone Keychain</td><td><code>macId</code>、<code>macName</code>、<code>host</code>（Tailscale IPv4）、<code>port</code>、<code>deviceId</code>、<code>credential</code></td><td>手机记住的一台 Mac；「重新配对」删掉它</td></tr>
+          <tr><td><code>RemoteOwner</code></td><td>Mac 内存（<code>GhosttyApp.swift:840-845</code>）</td><td>现有 <code>cols</code>、<code>rows</code>、<code>since</code>、<code>pinned</code>，新增 <code>clientName</code></td><td>一个被接管的 pane；横幅和状态栏读它</td></tr>
+        </tbody>
+      </table></div>
+      <p>凭证原文只在 <code>pair</code> 响应里出现一次，Mac 只留哈希。Tailscale IP 一般稳定；真变了，手机连不上，进「不可达」页，需要重新扫码（§13）。</p>
+    </section>
+
+    <section id="api">
+      <h2><span class="no">6</span>接口契约</h2>
+      <p>沿用现有 JSON 行协议：每行一个 JSON 对象，<code>op</code> 选操作（<code>RemoteControlServer.swift:306</code>），失败统一回 <code>{"ok":false,"error":"…"}</code>。承载从 unix socket 扩到 Tailscale 地址上的 TCP，端口 <span class="tbd">实现时定</span>，写进二维码。<code>proto</code> 从 1 升到 2，只追加字段和消息。</p>
+
+      <h3>6.1 鉴权规则</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>连接</th><th>认证前</th><th>认证方式</th><th>失败</th></tr></thead>
+        <tbody>
+          <tr><td>unix socket</td><td>全部 op 可用（不变）</td><td>文件权限 0600（:120）</td><td>—（随 CLI 删除）</td></tr>
+          <tr><td>TCP（Tailscale 地址）</td><td>只接受 <code>pair</code>、<code>hello</code></td><td><code>hello</code> 带 <code>deviceId</code> + <code>credential</code>，哈希比对已配对设备</td><td>其他 op → <code>unauthorized</code> 并断开；凭证错或已撤销 → <code>unpaired</code> 并断开</td></tr>
+        </tbody>
+      </table></div>
+      <p>二维码内容：<code>openowl://pair?host=100.x.y.z&amp;port=&lt;端口&gt;&amp;token=&lt;一次性 token&gt;&amp;name=&lt;Mac 名称&gt;</code></p>
+
+      <h3>6.2 消息</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>消息</th><th>方向</th><th>鉴权</th><th>请求</th><th>响应</th><th>错误</th></tr></thead>
+        <tbody>
+          <tr><td><code>pair</code> <span class="tag long">新增</span></td><td>c→s</td><td>无（只限 TCP）</td><td><code>{op:"pair", token, deviceId, deviceName}</code></td><td><code>{ok:true, credential, macId, macName}</code></td><td><code>bad token</code>（不存在 / 已用 / 已作废）后断开</td></tr>
+          <tr><td><code>hello</code> <span class="tag transit">变更</span></td><td>c→s</td><td>TCP 上即认证</td><td><code>{op:"hello", proto:2, deviceId, credential, client:"ios/&lt;版本&gt;"}</code>；unix 上照旧不带凭证</td><td>现有 <code>{ok, proto, app, host, pid}</code>（:314-320）+ <code>macId</code>、<code>macName</code></td><td><code>unpaired</code>；客户端 proto 不支持 → <code>{ok:false, error:"proto", proto:&lt;Mac 版本&gt;}</code></td></tr>
+          <tr><td><code>list</code> <span class="tag transit">变更</span></td><td>c→s</td><td>已认证</td><td><code>{op:"list"}</code></td><td><code>{ok, sessions:[{id, project, tab, tabIndex, cols, rows, active, title?, cwd?, foreground?, agent?, status, agentState?, agentTask?, agentSince?}]}</code>；<code>agentSince</code> 为新增（ISO 8601，取 <code>AgentPaneStatus.since</code>，<code>AgentStatusStore.swift:42</code>）</td><td>—</td></tr>
+          <tr><td><code>attach</code> <span class="tag transit">变更</span></td><td>c→s</td><td>已认证</td><td><code>{op:"attach", id, cols, rows, resize?, stream?}</code>；<code>stream:true</code> 为新增</td><td><code>{ok, proto}</code>，随后 <code>meta</code> 与 <code>snapshot</code>（:430-441）</td><td><code>no such session</code>（:399）</td></tr>
+          <tr><td><code>snapshot</code> <span class="tag transit">变更</span></td><td>s→c</td><td>—</td><td>—</td><td>stream 模式：<code>{t:"snapshot", byteSeq, cols, rows, vt}</code>，只在 ground 取；旧模式不变 <code>{t, seq, cols, rows, vt}</code>（:479-485）</td><td>—</td></tr>
+          <tr><td><code>stream</code> <span class="tag long">新增</span></td><td>s→c</td><td>—</td><td>—</td><td><code>{t:"stream", byteSeq, data}</code>：<code>data</code> base64，<code>byteSeq</code> 是 <code>data</code> 第一个字节的序号</td><td>—</td></tr>
+          <tr><td><code>meta</code> <span class="tag transit">变更</span></td><td>s→c</td><td>—</td><td>—</td><td>现有 <code>{t:"meta", id, title, cwd, tab, foreground, status}</code>（:489-504）+ <code>size</code>：<code>remote</code> / <code>desktop</code> / <code>pinned</code></td><td>—</td></tr>
+          <tr><td><code>sync</code></td><td>c→s</td><td>已认证</td><td><code>{op:"sync"}</code></td><td>重发快照 + meta（:380-386）；stream 模式下快照带 <code>byteSeq</code></td><td><code>not attached</code></td></tr>
+          <tr><td><code>input</code> / <code>paste</code> / <code>resize</code> / <code>detach</code></td><td>c→s</td><td>已认证</td><td>不变（:329-349）：<code>input{data:base64}</code>、<code>paste{text}</code>、<code>resize{cols, rows}</code>（只在 <code>ownsSize</code> 时生效）</td><td>不变</td><td><code>input needs base64 data</code></td></tr>
+          <tr><td><code>preview</code> / <code>status</code> / <code>send</code> / <code>new</code></td><td>c→s</td><td>已认证</td><td>不变（:351-390）；App 不暴露 <code>new</code></td><td>不变</td><td>不变</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>6.3 客户端处理规则</h3>
+      <ul>
+        <li>收到 <code>snapshot</code>：重置 SwiftTerm，按 <code>cols × rows</code> 建网格，喂 <code>vt</code>，记 <code>next = byteSeq</code>。</li>
+        <li>收到 <code>stream</code>：<code>byteSeq == next</code> 才喂入并 <code>next += len</code>；<code>byteSeq &lt; next</code> 的重叠部分丢掉；<code>byteSeq &gt; next</code>（缺口）发 <code>sync</code>。</li>
+        <li>尺寸变化后 Mac 主动发新快照，客户端以它为准，不用 SwiftTerm 本地 reflow。</li>
+        <li>SwiftTerm 对 DA / DSR 等查询生成的回复一律丢弃；只有按键条、输入框、硬件键盘走 <code>input</code> / <code>paste</code>。</li>
+        <li>Mac 端积压超上限时清空、重发快照，客户端按第一条重置（herdr-core「落后整屏重绘」同类做法）。</li>
+      </ul>
+    </section>
+
+    <section id="flows">
+      <h2><span class="no">7</span>关键流程</h2>
+
+      <h3 id="f-pair">7.1 扫码配对</h3>
+      <p>配对只做一次：之后每次打开只走第 10–11 步。界面见设计稿画板 1 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Main">Main</a>、2 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Scan">Scan</a>、3 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-MacPairing">MacPairing</a>。</p>
+      <figure><div class="diagram-box">
+<svg class="dg wide" viewBox="0 0 860 620" width="100%" role="img" aria-label="配对时序：Mac 显示二维码，手机扫码后用一次性 token 换设备凭证">
+<defs><marker id="a3" viewBox="0 0 10 10" refX="0.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="actor" x="15" y="16" width="150" height="38" rx="8"/><text class="label" x="90" y="40" text-anchor="middle">用户</text>
+<rect class="actor" x="225" y="16" width="150" height="38" rx="8"/><text class="label" x="300" y="40" text-anchor="middle">Mac Settings</text>
+<rect class="actor" x="455" y="16" width="170" height="38" rx="8"/><text class="label code" x="540" y="40" text-anchor="middle">RemoteControlServer</text>
+<rect class="actor" x="695" y="16" width="150" height="38" rx="8"/><text class="label" x="770" y="40" text-anchor="middle">iPhone App</text>
+<path class="lifeline" d="M90,54 L90,560"/><path class="lifeline" d="M300,54 L300,560"/><path class="lifeline" d="M540,54 L540,560"/><path class="lifeline" d="M770,54 L770,560"/>
+<circle class="step" cx="104" cy="100" r="9"/><text class="step-num" x="104" y="104" text-anchor="middle">1</text>
+<path class="edge" d="M116,100 L291,100" marker-end="url(#a3)"/><text class="msg" x="200" y="92" text-anchor="middle">打开 Remote access</text>
+<circle class="step" cx="314" cy="140" r="9"/><text class="step-num" x="314" y="144" text-anchor="middle">2</text>
+<path class="edge" d="M326,140 L531,140" marker-end="url(#a3)"/><text class="msg" x="428" y="132" text-anchor="middle">生成一次性 token（最多 1 张）</text>
+<circle class="step" cx="286" cy="180" r="9"/><text class="step-num" x="286" y="184" text-anchor="middle">3</text>
+<path class="edge edge-dashed" d="M274,180 L99,180" marker-end="url(#a3)"/><text class="msg" x="190" y="172" text-anchor="middle">显示二维码</text>
+<rect class="note" x="120" y="194" width="400" height="30" rx="6"/><text class="note-text code" x="320" y="214" text-anchor="middle">openowl://pair?host=100.x&amp;port=…&amp;token=…&amp;name=…</text>
+<circle class="step" cx="104" cy="260" r="9"/><text class="step-num" x="104" y="264" text-anchor="middle">4</text>
+<path class="edge" d="M116,260 L761,260" marker-end="url(#a3)"/><text class="msg" x="660" y="252" text-anchor="middle">扫码（画板 2）</text>
+<circle class="step" cx="756" cy="300" r="9"/><text class="step-num" x="756" y="304" text-anchor="middle">5</text>
+<path class="edge" d="M744,300 L549,300" marker-end="url(#a3)"/><text class="msg" x="648" y="292" text-anchor="middle">TCP 连 100.x:port</text>
+<circle class="step" cx="756" cy="340" r="9"/><text class="step-num" x="756" y="344" text-anchor="middle">6</text>
+<path class="edge" d="M744,340 L549,340" marker-end="url(#a3)"/><text class="msg" x="645" y="332" text-anchor="middle">pair{token, deviceId, name}</text>
+<circle class="step" cx="526" cy="374" r="9"/><text class="step-num" x="526" y="378" text-anchor="middle">7</text>
+<path class="edge" d="M540,384 L505,384 L505,402 L531,402" marker-end="url(#a3)"/><text class="msg" x="498" y="397" text-anchor="end">token 作废；生成 credential，存哈希</text>
+<circle class="step" cx="554" cy="440" r="9"/><text class="step-num" x="554" y="444" text-anchor="middle">8</text>
+<path class="edge edge-dashed" d="M566,440 L761,440" marker-end="url(#a3)"/><text class="msg" x="662" y="432" text-anchor="middle">{ok, credential, macId}</text>
+<circle class="step" cx="784" cy="470" r="9"/><text class="step-num" x="784" y="474" text-anchor="middle">9</text>
+<path class="edge" d="M770,480 L735,480 L735,498 L761,498" marker-end="url(#a3)"/><text class="msg" x="728" y="493" text-anchor="end">credential 写入 Keychain</text>
+<circle class="step" cx="756" cy="530" r="9"/><text class="step-num" x="756" y="534" text-anchor="middle">10</text>
+<path class="edge" d="M744,530 L549,530" marker-end="url(#a3)"/><text class="msg" x="645" y="522" text-anchor="middle">hello{deviceId, credential}</text>
+<circle class="step" cx="554" cy="560" r="9"/><text class="step-num" x="554" y="564" text-anchor="middle">11</text>
+<path class="edge edge-dashed" d="M566,560 L761,560" marker-end="url(#a3)"/><text class="msg" x="662" y="552" text-anchor="middle">{ok, proto:2}</text>
+<rect class="note" x="300" y="580" width="540" height="30" rx="6"/><text class="note-text" x="570" y="600" text-anchor="middle">之后每次连接只走 10–11；Mac 不弹确认；Revoke 立即断开该设备</text>
+</svg>
+      </div></figure>
+      <div class="table-wrap"><table>
+        <thead><tr><th>位置</th><th>改动</th><th>原因</th></tr></thead>
+        <tbody>
+          <tr><td><code>SettingsView.swift:307</code> <code>readinessCard</code></td><td>换成二维码卡片：Mac 名、Tailscale 地址、两行状态、New code</td><td>步骤 1–3</td></tr>
+          <tr><td><code>RemoteControlServer.swift:306</code> <code>handle</code></td><td>加 <code>pair</code>；<code>hello</code> 在 TCP 上校验凭证（:314）</td><td>步骤 6–7、10–11</td></tr>
+          <tr><td><code>RemotePairing.swift</code>（新）</td><td>token 与设备表</td><td>步骤 2、7、Revoke</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3 id="f-stream">7.2 连接：快照种子 + 字节流</h3>
+      <p>tap 先于快照注册，两者在同一把 renderer mutex 下读写同一个计数：<code>byteSeq = S</code> 的快照加上从 S 开始的字节，等于 Mac 上的画面。S 之前的字节客户端按 §6.3 丢掉。界面见画板 6 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Takeover">Takeover</a>。</p>
+      <figure><div class="diagram-box">
+<svg class="dg wide" viewBox="0 0 880 640" width="100%" role="img" aria-label="接管时序：attach 后先发 ground 处的快照，再按字节序号转发 pty 输出">
+<defs><marker id="a4" viewBox="0 0 10 10" refX="0.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="actor" x="15" y="16" width="150" height="38" rx="8"/><text class="label" x="90" y="40" text-anchor="middle">iPhone · SwiftTerm</text>
+<rect class="actor" x="245" y="16" width="170" height="38" rx="8"/><text class="label code" x="330" y="40" text-anchor="middle">RemoteControlServer</text>
+<rect class="actor" x="485" y="16" width="170" height="38" rx="8"/><text class="label code" x="570" y="40" text-anchor="middle">GhosttyAppManager</text>
+<rect class="actor" x="715" y="16" width="150" height="38" rx="8"/><text class="label" x="790" y="40" text-anchor="middle">Termio（fork）</text>
+<path class="lifeline" d="M90,54 L90,580"/><path class="lifeline" d="M330,54 L330,580"/><path class="lifeline" d="M570,54 L570,580"/><path class="lifeline" d="M790,54 L790,580"/>
+<circle class="step" cx="104" cy="100" r="9"/><text class="step-num" x="104" y="104" text-anchor="middle">1</text>
+<path class="edge" d="M116,100 L321,100" marker-end="url(#a4)"/><text class="msg" x="218" y="92" text-anchor="middle">attach{id, cols, rows, stream}</text>
+<circle class="step" cx="344" cy="140" r="9"/><text class="step-num" x="344" y="144" text-anchor="middle">2</text>
+<path class="edge" d="M356,140 L561,140" marker-end="url(#a4)"/><text class="msg" x="458" y="132" text-anchor="middle">beginRemoteSize(cols, rows)</text>
+<circle class="step" cx="344" cy="180" r="9"/><text class="step-num" x="344" y="184" text-anchor="middle">3</text>
+<path class="edge" d="M356,180 L561,180" marker-end="url(#a4)"/><text class="msg" x="458" y="172" text-anchor="middle">注册 pane 的输出 tap</text>
+<circle class="step" cx="584" cy="220" r="9"/><text class="step-num" x="584" y="224" text-anchor="middle">4</text>
+<path class="edge" d="M596,220 L781,220" marker-end="url(#a4)"/><text class="msg" x="688" y="212" text-anchor="middle">format_vt（持锁）</text>
+<circle class="step" cx="776" cy="260" r="9"/><text class="step-num" x="776" y="264" text-anchor="middle">5</text>
+<path class="edge edge-dashed" d="M764,260 L579,260" marker-end="url(#a4)"/><text class="msg" x="672" y="252" text-anchor="middle">vt, byteSeq=S, ground</text>
+<circle class="step" cx="556" cy="292" r="9"/><text class="step-num" x="556" y="296" text-anchor="middle">6</text>
+<path class="edge" d="M570,302 L535,302 L535,320 L561,320" marker-end="url(#a4)"/><text class="msg" x="528" y="315" text-anchor="end">ground=false → 下个周期重试</text>
+<circle class="step" cx="316" cy="350" r="9"/><text class="step-num" x="316" y="354" text-anchor="middle">7</text>
+<path class="edge edge-dashed" d="M304,350 L99,350" marker-end="url(#a4)"/><text class="msg" x="200" y="342" text-anchor="middle">snapshot{byteSeq:S, vt}</text>
+<circle class="step" cx="76" cy="382" r="9"/><text class="step-num" x="76" y="386" text-anchor="middle">8</text>
+<path class="edge" d="M90,392 L125,392 L125,410 L99,410" marker-end="url(#a4)"/><text class="msg" x="132" y="405" text-anchor="start">重置 → 建网格 → 喂 vt；next = S</text>
+<circle class="step" cx="776" cy="450" r="9"/><text class="step-num" x="776" y="454" text-anchor="middle">9</text>
+<path class="edge" d="M764,450 L579,450" marker-end="url(#a4)"/><text class="msg" x="672" y="442" text-anchor="middle">tap(buf, seq)：只拷贝</text>
+<circle class="step" cx="556" cy="490" r="9"/><text class="step-num" x="556" y="494" text-anchor="middle">10</text>
+<path class="edge" d="M544,490 L339,490" marker-end="url(#a4)"/><text class="msg" x="442" y="482" text-anchor="middle">主线程按 pane 分发</text>
+<circle class="step" cx="316" cy="530" r="9"/><text class="step-num" x="316" y="534" text-anchor="middle">11</text>
+<path class="edge edge-dashed" d="M304,530 L99,530" marker-end="url(#a4)"/><text class="msg" x="200" y="522" text-anchor="middle">stream{byteSeq, data}</text>
+<rect class="note" x="20" y="590" width="620" height="34" rx="6"/><text class="note-text" x="330" y="612" text-anchor="middle">byteSeq == next 才喂入；&lt; next 丢重叠；&gt; next（缺口）发 sync 取新快照</text>
+</svg>
+      </div></figure>
+      <div class="table-wrap"><table>
+        <thead><tr><th>位置</th><th>改动</th><th>原因</th></tr></thead>
+        <tbody>
+          <tr><td><code>RemoteControlServer.swift:396</code> <code>attach</code></td><td><code>stream:true</code> 分支：步骤 3 → 4 → 7；去掉 0.15s 后补发第二帧（:437）的需要，因为尺寸变化由 pump 检测后重发</td><td>步骤 1–7</td></tr>
+          <tr><td><code>GhosttyApp.swift:508</code> <code>remoteSnapshot</code></td><td>返回 <code>byteSeq</code>、<code>ground</code>；ground 为 false 返回 nil，下个 pump 周期重试</td><td>步骤 4–6</td></tr>
+          <tr><td><code>GhosttyApp.swift</code> 新增 tap 分发</td><td>回调里只把字节追加进带锁的 per-pane 缓冲，<code>DispatchQueue.main</code> 取出发送</td><td>步骤 9–10：回调在 io-reader 线程持 renderer mutex，做重活会拖慢终端输出</td></tr>
+          <tr><td>fork <code>Termio.zig:714</code>、<code>embedded.zig:1953</code></td><td>见 §4.1</td><td>步骤 4–5、9</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3 id="f-size">7.3 接管与尺寸归属</h3>
+      <p>尺寸规则沿用 REQ-010 §6.6，新增两点：桌面 Take back 后手机会收到桌面尺寸的新快照（pump 检测尺寸变化，§4.2）；<code>meta.size</code> 告诉手机当前谁定尺寸。界面见画板 6、8 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Landscape">Landscape</a> 与对照画板 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-MacRemotePane">MacRemotePane</a>。</p>
+      <figure><div class="diagram-box">
+<svg class="dg wide" viewBox="0 0 820 340" width="100%" role="img" aria-label="尺寸状态图：桌面尺寸、手机尺寸、只看、桌面已收回四种状态">
+<defs><marker id="a5" viewBox="0 0 10 10" refX="0.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="node" x="20" y="120" width="170" height="60" rx="10"/>
+<text class="label" x="105" y="146" text-anchor="middle">桌面尺寸</text>
+<text class="label-2" x="105" y="164" text-anchor="middle">没有远程客户端</text>
+<rect class="node-accent" x="320" y="30" width="200" height="60" rx="10"/>
+<text class="label" x="420" y="56" text-anchor="middle">手机尺寸 · size=remote</text>
+<text class="label-2" x="420" y="74" text-anchor="middle">pty = 手机列 × 行</text>
+<rect class="node-keep" x="320" y="214" width="200" height="60" rx="10"/>
+<text class="label" x="420" y="240" text-anchor="middle">只看 · size=pinned</text>
+<text class="label-2" x="420" y="258" text-anchor="middle">pty = 桌面尺寸</text>
+<rect class="node-warn" x="620" y="30" width="180" height="60" rx="10"/>
+<text class="label" x="710" y="56" text-anchor="middle">桌面已收回</text>
+<text class="label-2" x="710" y="74" text-anchor="middle">size=desktop</text>
+<path class="edge" d="M190,132 L255,132 L255,58 L311,58" marker-end="url(#a5)"/>
+<rect class="edge-label-bg" x="206" y="86" width="98" height="18" rx="4"/><text class="edge-label" x="255" y="99" text-anchor="middle">attach · Pin 关</text>
+<path class="edge" d="M190,168 L255,168 L255,244 L311,244" marker-end="url(#a5)"/>
+<rect class="edge-label-bg" x="206" y="198" width="98" height="18" rx="4"/><text class="edge-label" x="255" y="211" text-anchor="middle">attach · Pin 开</text>
+<path class="edge" d="M520,48 L611,48" marker-end="url(#a5)"/>
+<text class="edge-label" x="566" y="40" text-anchor="middle">Take back</text>
+<path class="edge" d="M620,74 L529,74" marker-end="url(#a5)"/>
+<text class="edge-label" x="574" y="92" text-anchor="middle">手机 resize</text>
+<rect class="note" x="20" y="292" width="780" height="32" rx="6"/><text class="note-text" x="410" y="313" text-anchor="middle">任一状态 detach / 断开 / 切后台 → leavePane 归还尺寸 → 桌面尺寸（RemoteControlServer.swift:455-463）</text>
+</svg>
+      </div></figure>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Pin desktop size</th><th>手机操作</th><th>pty 尺寸</th><th>桌面</th><th>手机显示</th></tr></thead>
+        <tbody>
+          <tr><td>关</td><td>attach 带 cols / rows</td><td>手机列 × 行</td><td>青色横幅 Controlled remotely + 设备名 + Take back</td><td>满屏网格；横竖屏变化发 <code>resize</code>（画板 6 / 8）</td></tr>
+          <tr><td>关</td><td>—（桌面点 Take back / 点击 / 按键）</td><td>回到桌面尺寸</td><td>横幅消失</td><td>收到桌面尺寸的新快照，<code>size=desktop</code>；手机下次 resize 拿回（<code>GhosttyApp.swift:623-626</code>，客户端仍持 <code>ownsSize</code>）</td></tr>
+          <tr><td>开</td><td>任意</td><td>保持桌面尺寸</td><td>Viewed remotely 横幅（<code>RemoteTakeoverBanner.swift:36</code>）</td><td>固定网格放进可缩放容器</td></tr>
+          <tr><td>任意</td><td>断开 / 切后台</td><td>回到桌面尺寸</td><td>横幅消失，接管记录写「离开」（:461）</td><td>—</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3 id="f-bg">7.4 后台与重连</h3>
+      <p>不请求任何后台模式：进后台立即断开，回前台从头连，拿新快照。界面见画板 9a <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Reconnecting">Reconnecting</a>、9b <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Unreachable">Unreachable</a>、9c <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-SessionEnded">SessionEnded</a>。</p>
+      <figure><div class="diagram-box">
+<svg class="dg wide" viewBox="0 0 880 410" width="100%" role="img" aria-label="后台断开与回前台重连流程">
+<defs><marker id="a6" viewBox="0 0 10 10" refX="0.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="node" x="10" y="20" width="170" height="52" rx="10"/><text class="label" x="95" y="42" text-anchor="middle">进后台</text><text class="label-2" x="95" y="60" text-anchor="middle">scenePhase ≠ active</text>
+<rect class="node" x="215" y="20" width="190" height="52" rx="10"/><text class="label" x="310" y="42" text-anchor="middle">关闭连接</text><text class="label-2" x="310" y="60" text-anchor="middle">不申请后台模式</text>
+<rect class="node-keep" x="440" y="20" width="220" height="52" rx="10"/><text class="label code" x="550" y="42" text-anchor="middle">disconnect → leavePane</text><text class="label-2" x="550" y="60" text-anchor="middle">Mac 归还尺寸 · 记「离开」</text>
+<path class="edge" d="M180,46 L206,46" marker-end="url(#a6)"/>
+<path class="edge" d="M405,46 L431,46" marker-end="url(#a6)"/>
+<rect class="node" x="10" y="140" width="170" height="52" rx="10"/><text class="label" x="95" y="162" text-anchor="middle">回前台 / 网络可用</text><text class="label-2" x="95" y="180" text-anchor="middle">active · NWPathMonitor</text>
+<rect class="node-accent" x="215" y="140" width="190" height="52" rx="10"/><text class="label" x="310" y="162" text-anchor="middle">重连 + hello</text><text class="label-2" x="310" y="180" text-anchor="middle">画板 9a 重连中</text>
+<path class="edge" d="M180,166 L206,166" marker-end="url(#a6)"/>
+<path class="edge" d="M405,166 L451,166" marker-end="url(#a6)"/>
+<path class="node" d="M460,166 L520,131 L580,166 L520,201 Z"/><text class="label" x="520" y="171" text-anchor="middle">hello 结果</text>
+<rect class="node-warn" x="640" y="108" width="220" height="44" rx="10"/><text class="label" x="750" y="135" text-anchor="middle">回到画板 1 重新扫码</text>
+<rect class="node-warn" x="640" y="180" width="220" height="44" rx="10"/><text class="label" x="750" y="207" text-anchor="middle">画板 9b 不可达 · 重试</text>
+<path class="edge" d="M580,166 L610,166 L610,130 L631,130" marker-end="url(#a6)"/>
+<path class="edge" d="M610,166 L610,202 L631,202" marker-end="url(#a6)"/>
+<rect class="edge-label-bg" x="580" y="100" width="60" height="18" rx="4"/><text class="edge-label" x="610" y="113" text-anchor="middle">unpaired</text>
+<rect class="edge-label-bg" x="584" y="214" width="52" height="18" rx="4"/><text class="edge-label" x="610" y="227" text-anchor="middle">连不上</text>
+<rect class="node-accent" x="430" y="250" width="180" height="52" rx="10"/><text class="label" x="520" y="272" text-anchor="middle">list 刷新</text><text class="label-2" x="520" y="290" text-anchor="middle">agentState 最新</text>
+<path class="edge" d="M520,201 L520,241" marker-end="url(#a6)"/>
+<rect class="edge-label-bg" x="530" y="212" width="26" height="18" rx="4"/><text class="edge-label" x="543" y="225" text-anchor="middle">ok</text>
+<path class="node" d="M440,356 L520,322 L600,356 L520,390 Z"/><text class="label" x="520" y="361" text-anchor="middle">之前在接管页？</text>
+<path class="edge" d="M520,302 L520,313" marker-end="url(#a6)"/>
+<rect class="node-accent" x="650" y="330" width="220" height="52" rx="10"/><text class="label" x="760" y="352" text-anchor="middle">attach stream → 画板 6</text><text class="label-2" x="760" y="370" text-anchor="middle">pane 已关 → 画板 9c</text>
+<path class="edge" d="M600,356 L641,356" marker-end="url(#a6)"/>
+<rect class="edge-label-bg" x="610" y="336" width="24" height="18" rx="4"/><text class="edge-label" x="622" y="349" text-anchor="middle">是</text>
+<rect class="node" x="190" y="330" width="200" height="52" rx="10"/><text class="label" x="290" y="352" text-anchor="middle">停在首页</text><text class="label-2" x="290" y="370" text-anchor="middle">画板 4 / 5</text>
+<path class="edge" d="M440,356 L399,356" marker-end="url(#a6)"/>
+<rect class="edge-label-bg" x="406" y="336" width="24" height="18" rx="4"/><text class="edge-label" x="418" y="349" text-anchor="middle">否</text>
+</svg>
+      </div></figure>
+      <div class="table-wrap"><table>
+        <thead><tr><th>位置</th><th>改动</th><th>原因</th></tr></thead>
+        <tbody>
+          <tr><td><code>RemoteControlServer.swift:237</code> <code>disconnect</code></td><td>不改：已经走 <code>leavePane</code>（:455）归还尺寸、记录离开</td><td>切后台 = 断开</td></tr>
+          <tr><td>iOS 连接层</td><td><code>scenePhase</code> 变化与 <code>NWPathMonitor</code> 驱动；重连超时进 9b；<code>attach</code> 回 <code>no such session</code> 进 9c</td><td>D7</td></tr>
+          <tr><td>心跳</td><td>前台链路假死时手机以为还连着；<span class="tbd">实现时观察，需要再加</span></td><td>§13</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3 id="f-alert">7.5 App 内提醒</h3>
+      <p>App 在前台时，某个 pane 新进入「等你操作」或「刚做完」，且不是正在看的 pane，就弹横幅；点「切过去」直接接管。界面见画板 10 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-InAppBanner">InAppBanner</a>。</p>
+      <figure><div class="diagram-box">
+<svg class="dg wide" viewBox="0 0 880 150" width="100%" role="img" aria-label="App 内提醒流程">
+<defs><marker id="a7" viewBox="0 0 10 10" refX="0.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="node-keep" x="10" y="20" width="190" height="56" rx="10"/><text class="label" x="105" y="44" text-anchor="middle">agent 状态变化</text><text class="label-2 code" x="105" y="62" text-anchor="middle">AgentStatusStore.panes</text>
+<rect class="node-warn" x="235" y="20" width="190" height="56" rx="10"/><text class="label" x="330" y="44" text-anchor="middle">送到手机</text><text class="label-2" x="330" y="62" text-anchor="middle">轮询 list 或推送：实现时定</text>
+<rect class="node-accent" x="460" y="20" width="190" height="56" rx="10"/><text class="label" x="555" y="44" text-anchor="middle">和上一份比对</text><text class="label-2" x="555" y="62" text-anchor="middle">新进 needsYou / done</text>
+<rect class="node-accent" x="685" y="20" width="185" height="56" rx="10"/><text class="label" x="777" y="44" text-anchor="middle">横幅 · 画板 10</text><text class="label-2" x="777" y="62" text-anchor="middle">「切过去」→ attach</text>
+<path class="edge" d="M200,48 L226,48" marker-end="url(#a7)"/>
+<path class="edge" d="M425,48 L451,48" marker-end="url(#a7)"/>
+<path class="edge" d="M650,48 L676,48" marker-end="url(#a7)"/>
+<rect class="note" x="10" y="100" width="860" height="32" rx="6"/><text class="note-text" x="440" y="121" text-anchor="middle">正在看的 pane 不弹；App 在后台不弹（第一版无推送）；多条同时到只显示最早的一条</text>
+</svg>
+      </div></figure>
+      <div class="table-wrap"><table>
+        <thead><tr><th>位置</th><th>改动</th><th>原因</th></tr></thead>
+        <tbody>
+          <tr><td><code>AgentStatusStore.swift:232</code> <code>panes</code></td><td>不改；它是 <code>@Observable</code>，推送方案可直接观察</td><td>数据源</td></tr>
+          <tr><td><code>RemoteControlServer.swift:507</code> <code>sessions</code></td><td>加 <code>agentSince</code>，横幅与收件箱显示「3m」</td><td>设计稿 Inbox 的时长</td></tr>
+          <tr><td>送达方式</td><td>轮询 <code>list</code>（零协议改动）或 server 在状态变化时推 <code>{t:"agents", sessions}</code>；<span class="tbd">实现时定</span></td><td>二者都不影响其他流程</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="ios">
+      <h2><span class="no">8</span>iOS 端</h2>
+      <p>页面与设计稿画板一一对应，视觉和文案以设计稿为准（<a href="https://claude.ai/artifact/DdRgp6rx5Wb8czxSmYrVEP">REQ-012 设计稿</a>）。</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>页面</th><th>画板</th><th>内容</th></tr></thead>
+        <tbody>
+          <tr><td>首次连接</td><td>1 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Main">Main</a></td><td>两步说明（Mac 登录官方 Tailscale；手机用官方 App 或 Surge + <code>IP-CIDR,100.64.0.0/10,Tailscale</code>）→ 扫描配对二维码</td></tr>
+          <tr><td>扫码</td><td>2 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Scan">Scan</a></td><td>相机取景框；扫到即 <code>pair</code>，不用在 Mac 上确认</td></tr>
+          <tr><td>首页</td><td>4 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Inbox">Inbox</a> / 5 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-AllTerminals">AllTerminals</a></td><td>收件箱（等你操作 → 工作中 → 刚做完）与全部终端（按 Space / tab 分组）两段，分段控件切换（D11）</td></tr>
+          <tr><td>接管页</td><td>6 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Takeover">Takeover</a> / 7 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Compose">Compose</a> / 8 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Landscape">Landscape</a></td><td>顶栏（pane、状态、尺寸 chip）、SwiftTerm、按键条、输入框</td></tr>
+          <tr><td>状态页</td><td>9a / 9b / 9c、10</td><td>重连中、不可达、会话已结束、App 内横幅</td></tr>
+          <tr><td>设置</td><td>11 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Settings">Settings</a></td><td>已连接的 Mac、断开连接、重新配对、按键条、字号</td></tr>
+        </tbody>
+      </table></div>
+      <h3>输入</h3>
+      <div class="callout"><strong>键盘调研完成，细节待用户确认。</strong>方向已定：用系统键盘，不做完整 PC 键盘布局（自定义键盘会替换系统键盘，丢掉中文输入法）。下面四点待定：按键条在系统键盘收起时是否常驻；⌃ 的粘滞方式；数字键 1 / 2 / 3 固定还是按需出现；面板是否可自定义。</div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>阶段</th><th>内容</th></tr></thead>
+        <tbody>
+          <tr><td>第一版</td><td>系统键盘 + 自制按键条：左侧固定 <code>Esc</code> <code>⌃</code> <code>⇧Tab</code> <code>Tab</code>；中间可横滑 <code>↑ ↓ ← →</code>（长按连发）、<code>⏎</code>、<code>⌃C</code>、<code>⌃R</code>、<code>1</code> <code>2</code> <code>3</code>（回答 agent 的编号选项）+ 独立输入框</td></tr>
+          <tr><td>第二步</td><td>功能键面板（F1–F12、Home / End / PgUp / PgDn、Alt、常用符号，无字母区）；长按 <code>⌃</code> 弹 agent 快捷面板；滑动方向键</td></tr>
+          <tr><td>不做</td><td>完整 PC 键盘布局</td></tr>
+        </tbody>
+      </table></div>
+      <ul>
+        <li>按键条：作为 <code>inputAccessoryView</code>，按键直接编码成字节走 <code>input</code>（<code>⇧Tab</code> = <code>ESC [ Z</code>，<code>⏎</code> = <code>\r</code>）。</li>
+        <li>输入框：系统输入法完整输入，「发送」走 <code>paste</code>，勾「发送后回车」时再补 <code>\r</code>；拼音组字期间不发任何字节。</li>
+        <li>硬件键盘：直接进 SwiftTerm 的按键处理，生成的字节走 <code>input</code>。</li>
+      </ul>
+    </section>
+
+    <section id="compat">
+      <h2><span class="no">9</span>兼容与旧版</h2>
+      <p>CLI 下线前两条路并存，互不影响：旧路径不发 <code>stream:true</code>，服务端照旧给 8fps 快照。</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>调用方</th><th>改后行为</th><th>为什么不受影响 / 要做什么</th></tr></thead>
+        <tbody>
+          <tr><td><code>openowl</code> CLI（unix socket）</td><td>不变，直到 T10 删除</td><td>unix 连接不要求凭证；<code>snapshot</code> 旧字段不变；proto 2 只追加。CLI 也会拿到 <code>TerminalFormatter</code> 补全后的快照，画面只会更对</td></tr>
+          <tr><td>iOS App 连旧版 Mac（proto 1）</td><td>连不上 TCP（旧版没有监听）；扫码失败</td><td>不可达页提示「请更新 Mac 上的 openOwl」；hello 里 <code>proto</code> &lt; 2 同样提示</td></tr>
+          <tr><td>新版 Mac 收到旧版 App（将来 proto 3）</td><td><code>{ok:false, error:"proto", proto:2}</code></td><td>App 提示更新</td></tr>
+          <tr><td>Settings 的 Pin desktop size（<code>openowl.remote.pinDesktopSize</code>，<code>RemoteControlServer.swift:48</code>）与接管记录</td><td>对 iOS App 同样生效</td><td>走同一个 <code>attach</code></td></tr>
+          <tr><td>桌面接管可见化（REQ-011 R1：青色边框、横幅、状态栏 <code>Remote · N attached</code>，<code>StatusBarView.swift:31</code>）</td><td>只多显示设备名</td><td>读同一个 <code>remoteOwners</code></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="rollout">
+      <h2><span class="no">10</span>上线、回滚、删旧代码</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>项</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>上线顺序</td><td>① Mac 版（fork + TCP 监听 + 配对 + stream），unix socket 与 CLI 不动 → ② iOS App 上 TestFlight（用户处理）→ ③ 用户确认 App 能接替 → ④ T10 删 CLI</td></tr>
+          <tr><td>数据迁移</td><td>无</td></tr>
+          <tr><td>环境要求</td><td>Mac 登录官方 Tailscale；手机能访问 <code>100.64.0.0/10</code>。没登录 Tailscale 时不监听，Settings 显示原因</td></tr>
+          <tr><td>回滚</td><td>Mac 端 TCP 入口是独立代码路径，回退版本即可；unix socket 在 T10 前一直可用。fork 的 tap 未注册时 Ghostty 行为不变。已配对设备记录留着无害</td></tr>
+          <tr><td>删旧代码时机</td><td>用户确认 App 可接替后一次删完（§4.4 清单），不保留兼容层；删后 <code>which openowl</code> 为空、Settings 无 SSH 内容（A16）</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="tasks">
+      <h2><span class="no">11</span>任务拆分</h2>
+      <p>T1–T5 可以先在 Mac 上用 spike 的 <code>mirror-view</code> 验证，不必等 iOS 工程。估时为单人粗估。</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>任务</th><th>内容</th><th>依赖</th><th>估时</th><th>覆盖验收</th></tr></thead>
+        <tbody>
+          <tr><td>T1</td><td>fork 输出 tap + 字节序号（<code>Termio.zig</code>、<code>ghostty.h</code>、<code>embedded.zig</code>），重编 GhosttyKit</td><td>—</td><td>1–2 天</td><td>A1、A3</td></tr>
+          <tr><td>T2</td><td>fork 快照补全：<code>TerminalFormatter</code> 附加项、备用屏、DECSC、<code>byte_seq</code> / <code>ground</code> 出参</td><td>—</td><td>2–3 天</td><td>A2</td></tr>
+          <tr><td>T3</td><td>Mac <code>stream</code>：tap 分发、attach 分支、尺寸变化重发快照、积压丢弃、<code>meta.size</code>、<code>agentSince</code></td><td>T1、T2</td><td>1–2 天</td><td>A1、A3、A8</td></tr>
+          <tr><td>T4</td><td>Mac TCP 监听：只绑 Tailscale IPv4、地址变化重绑、认证门</td><td>—</td><td>1 天</td><td>A4、A5</td></tr>
+          <tr><td>T5</td><td>配对：<code>RemotePairing</code>、<code>pair</code> / <code>hello</code>、Revoke、Settings 页改版、横幅显示设备名</td><td>T4</td><td>1–2 天</td><td>A6</td></tr>
+          <tr><td>T6</td><td>iOS 骨架：target、连接层、首次连接 / 扫码 / Keychain、首页两段</td><td>T4、T5</td><td>2–3 天</td><td>A6、A7</td></tr>
+          <tr><td>T7</td><td>iOS 接管页：SwiftTerm 子类、种子 + 流、按键条、输入框、横竖屏、Pin 可缩放</td><td>T3、T6</td><td>3–5 天</td><td>A8–A11、A14</td></tr>
+          <tr><td>T8</td><td>iOS 生命周期与状态：后台断开 / 前台重连、9a / 9b / 9c、App 内横幅、设置页</td><td>T7</td><td>2–4 天</td><td>A12、A13、A15</td></tr>
+          <tr><td>T9</td><td>TestFlight：构建配置、权限文案、图标；上传与审核用户处理</td><td>T8</td><td>1–2 天</td><td>—</td></tr>
+          <tr><td>T10</td><td>CLI 下线：§4.4 清单 + 文档</td><td>用户确认 App 可接替</td><td>0.5–1 天</td><td>A16</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="accept">
+      <h2><span class="no">12</span>验收指南</h2>
+      <p>准备：Mac 登录官方 Tailscale，装好新版 openOwl；iPhone 装官方 Tailscale App（另测一次 Surge 的 Tailscale 策略）；桌面开一个跑 Claude Code 的 pane、一个 shell pane。</p>
+      <ol class="steps">
+        <li><strong>A1 字节流一致</strong>
+          <div class="see">mirror-view（或 App）接 stream，pane 里依次跑 Claude Code、<code>vim</code>、<code>less</code>，期间断开重连 3 次 → 镜像与桌面逐格一致；重连后画面立刻正确。</div></li>
+        <li><strong>A2 状态补全</strong>
+          <div class="see">跑 spike 的 <code>out/edge/</code> 用例（DECSTBM、autowrap、origin、insert、tabstops、备用屏、DECSC）→ 全部一致。</div>
+          <pre>cd Spikes/swiftterm-mirror &amp;&amp; swift run spike stream out/edge/alt-screen.bin 80 24</pre></li>
+        <li><strong>A3 大输出</strong>
+          <div class="see">接管中在 pane 里 <code>seq 1 1000000</code> → 手机不卡死；结束后画面与桌面一致。</div></li>
+        <li><strong>A4 只监听 Tailscale</strong>
+          <pre>lsof -nP -iTCP -sTCP:LISTEN | grep -i openowl</pre>
+          <div class="see">只有 <code>100.x.y.z:&lt;端口&gt;</code>，没有 <code>*</code> 或局域网地址。</div></li>
+        <li><strong>A5 Tailscale 断开重连</strong>
+          <div class="see">菜单栏断开 Tailscale → <code>lsof</code> 里监听消失、Settings 显示未连接；连上 → 监听回来，手机能连。</div></li>
+        <li><strong>A6 配对与撤销</strong>
+          <div class="see">扫码配对 → 手机杀进程重开，直接连上不再扫码；同一张二维码再扫一次失败；桌面 Revoke 该设备 → 手机立刻断开并回到首次连接页；Paired devices 列表里该设备消失。</div></li>
+        <li><strong>A7 首页与桌面一致</strong>
+          <div class="see">手机首页对比桌面侧栏 Agents 区 → 同样的 pane、同样的状态（工作中 / 等你操作 / 刚做完 / 空闲）和时长。</div></li>
+        <li><strong>A8 接管尺寸</strong>
+          <div class="see">接管 shell pane，<code>stty size</code> 是手机行列；桌面 pane 青色横幅写着设备名和尺寸；点 Take back → 手机收到桌面尺寸画面、尺寸 chip 变化；离开后桌面 <code>stty size</code> 回到桌面尺寸。</div></li>
+        <li><strong>A9 Pin desktop size</strong>
+          <div class="see">Settings 打开 Pin 后接管 → pty 尺寸不变，横幅是 Viewed remotely；手机可双指缩放查看。</div></li>
+        <li><strong>A10 输入</strong>
+          <div class="see">输入框用拼音输入「继续」发送 → pty 只收到「继续」，没有拼音字母；按键条 Esc、⌃C、⇧Tab、方向键（长按连发）、1 / 2 / 3 在 Claude Code 和 shell 里生效。</div></li>
+        <li><strong>A11 查询回复不重复</strong>
+          <div class="see">pane 里 <code>printf '\e[c'</code>（DA）和 <code>printf '\e[6n'</code>（DSR）→ 只有一份回复（来自 Mac 上的 Ghostty），不出现多余字符。</div></li>
+        <li><strong>A12 后台</strong>
+          <div class="see">接管中切后台 10 秒 → 桌面横幅消失、尺寸已归还、接管记录写「离开」；回前台 → 先看到「正在重连」，随后自动回到该 pane，画面和列表是最新的。</div></li>
+        <li><strong>A13 App 内提醒</strong>
+          <div class="see">App 打开、停在另一个 pane 时，让 Claude Code 进入等你操作 → 顶部出现横幅，点「切过去」直达该 pane。</div></li>
+        <li><strong>A14 横竖屏</strong>
+          <div class="see">接管页旋转 → pty 尺寸跟着变（竖屏约 47 列、横屏约 94 列，13pt），画面以 Mac 新快照为准，不错位。</div></li>
+        <li><strong>A15 异常态</strong>
+          <div class="see">Mac 休眠或退出 openOwl 后回前台 → 不可达页，「重试」可用；在 Mac 上关掉正在接管的 pane → 会话已结束页，保留最后画面。</div></li>
+        <li><strong>A16 CLI 下线（T10 后）</strong>
+          <pre>which openowl; ls ~/Library/Application\ Support/com.openowl.app/control*.sock
+grep -rn "control.sock\|OPENOWL_CONTROL_SOCKET\|install-cli" openOwl scripts Tools</pre>
+          <div class="see">CLI 不存在、没有 socket 文件、grep 无结果；Settings › Remote access 无 SSH / CLI 内容。</div></li>
+      </ol>
+    </section>
+
+    <section id="risks">
+      <h2><span class="no">13</span>风险与待验证</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>风险</th><th>怎么验证</th><th>不通过的后果 / 对策</th></tr></thead>
+        <tbody>
+          <tr><td>切点不在 ground</td><td>A1</td><td>拼出错误画面。<code>format_vt</code> 返回 ground，不在 ground 就下个周期重试；fork 的 stream 另有 continuation tracker（<code>stream.zig:549</code>），重试不够用时再评估</td></tr>
+          <tr><td>快照补全不完整</td><td>A2，spike 用例纳入回归</td><td>特定 TUI 状态下画面错</td></tr>
+          <tr><td>tap 回调持锁</td><td>A3</td><td>回调做重活会拖慢终端输出；只拷贝，发送放主线程</td></tr>
+          <tr><td>没有滚动历史</td><td>—</td><td>重连后只有当前屏；第一版接受（§14）</td></tr>
+          <tr><td>SwiftTerm 2.0 破坏性改动</td><td>—</td><td>锁精确版本，升级单独评估</td></tr>
+          <tr><td>Surge 用户缺规则</td><td>验收两种手机网络都测</td><td>连不上 100.x；首次连接页与不可达页写清规则</td></tr>
+          <tr><td>Tailscale IP 变化</td><td>A5</td><td>监听失效或二维码地址过期；跟随重绑，地址真变了要重新扫码</td></tr>
+          <tr><td>前台链路假死</td><td>实测地铁 / 电梯切网</td><td>画面不动但显示已连接；需要时加心跳</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="open">
+      <h2><span class="no">14</span>未拍板</h2>
+      <ul>
+        <li><strong>推送路线</strong>：① CloudKit 订阅，不用自建服务，但没有先例要实测；② Cloudflare Worker 无状态中转 APNs（herdrup PushRelay、Happy 的做法），APNs <code>.p8</code> 不能放进分发给用户的 Mac App。第一版不做。</li>
+        <li><strong>滚动历史</strong>：以后按需向 Mac 拉。第一版不做。</li>
+        <li><strong>设计稿里的「手动输入地址」</strong>（画板 1、2）：决策里没有。手动输入要同时填地址和一次性 token。推荐第一版不做，只留扫码。</li>
+        <li><strong>收件箱行的附加信息</strong>（画板 4）：分支名 <code>list</code> 不带；「要批准 Bash：…」这类第三行要从屏幕内容取（<code>preview</code> :365）；「用时 6m 12s」要记 turn 开始时间。推荐第一版只显示 <code>agentTask</code> 与 <code>agentSince</code> 时长。</li>
+        <li><strong>键盘细节四点</strong>（画板 6、7、8、11，§8）：按键条在系统键盘收起时是否常驻；⌃ 粘滞方式；数字键固定还是按需；面板是否可自定义。</li>
+      </ul>
+      <p>实现时定（不需要用户决定）：TCP 端口、已配对设备存储位置、积压上限、提醒的轮询 / 推送、心跳、iOS target 名、TCP 监听用 fd 还是 <code>NWListener</code>。</p>
+    </section>
+
+    <section id="nope">
+      <h2><span class="no">15</span>不做的事</h2>
+      <ul>
+        <li>不嵌 TailscaleKit，不做自建中继，不监听局域网 / Bonjour，不做 TLS。</li>
+        <li>不保活，不申请后台模式。</li>
+        <li>第一版不做推送、不做滚动历史。</li>
+        <li>不做编辑器、Git、文件浏览、Chat UI（REQ-010 决策 5 的产品边界）。</li>
+        <li>不从手机新建 Space / tab（<code>new</code> op 保留但 App 不暴露）。</li>
+        <li>不做多客户端同时接管同一 pane（REQ-010 决策 9）。</li>
+        <li>不再给 <code>openowl</code> CLI 加功能。</li>
+      </ul>
+      <h3>调研参考</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>项目</th><th>做法</th></tr></thead>
+        <tbody>
+          <tr><td>herdr-core / herdrup</td><td>首帧 + 原始 pty 输出；credit 流控；落后整屏重绘；原生 iOS、vendor 改过的 SwiftTerm；扫码配对（主机指纹 + 一次性 token）；PushRelay</td></tr>
+          <tr><td>UU 远程</td><td>不开源；Mac 版 4.48.3 安装包可见 SwiftTerm；传输 WebRTC / QUIC</td></tr>
+          <tr><td>VibeTunnel / Happy / Blink / mosh</td><td>WebView + ghostty-web / 传结构化消息 + Worker 推送 / hterm + 定位保活（GPL）/ SSP 状态同步</td></tr>
+          <tr><td>Surge Tailscale 策略</td><td>只管出站</td></tr>
+          <tr><td>App Store 审核指南</td><td>2.5.4 后台模式</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="log">
+      <h2><span class="no">16</span>更新记录</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>日期</th><th>变更</th></tr></thead>
+        <tbody>
+          <tr><td>2026-11-26</td><td>用户确认：首页做 agent 收件箱（D11，移出未拍板）；键盘调研结论写入 D6 与 §8（第一版系统键盘 + 按键条 + 输入框，第二步功能键面板与 agent 快捷面板，不做完整 PC 布局），四点细节待确认</td></tr>
+          <tr><td>2026-11-26</td><td>按需求文档标准重写：拆成架构实现文档 + 设计稿两份；现状 / 改动点按代码核对 <code>file:line</code>；补接口契约（鉴权、错误）、五条关键流程图、任务拆分与验收 A1–A16；新增 <code>meta.size</code>、<code>list.agentSince</code>、尺寸变化重发快照；设计稿与决策不一致处列入 §14</td></tr>
+          <tr><td>2026-11-26</td><td>初稿：承接 REQ-010 路线 A；已定决策、SwiftTerm spike（<code>ba59dff</code>）结论、Mac / iOS 改动评估、协议增量、里程碑</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <footer>
+      源文件 <code>012-ios-remote-app-architecture.html</code>（会话 scratchpad）。相关：<code>docs/requirements/REQ-010-remote-session.md</code>、<code>docs/requirements/REQ-005-terminal-notifications.md</code>、<code>docs/features/002-remote-sessions.md</code>、<code>Spikes/swiftterm-mirror/</code>。<br>
+      2026-11-26 创建并重写。
+    </footer>
+  </main>
+</div>
