@@ -377,6 +377,50 @@
   .dg .node-keep { fill: var(--card); stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 5 4; }
   .docmeta { font-size: 13px; color: var(--text-3); display: grid; gap: 2px; }
   body { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  /* 项目页、新会话、新分支、组合键面板 */
+  .p-list { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+  .p-repo { display: flex; align-items: center; gap: 8px; padding: 0 2px 0 4px; height: 36px; margin-top: 4px; }
+  .p-mono { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #0E0F11; flex: none; }
+  .p-repo .nm { font-size: 13px; font-weight: 600; color: var(--a-tx2); flex: 1; min-width: 0; }
+  .p-btn { height: 32px; padding: 0 10px; border-radius: 8px; background: var(--a-key); border: 1px solid var(--a-line2); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--a-tx); flex: none; }
+  .p-btn.off { color: var(--a-tx4); border-color: var(--a-line); background: transparent; }
+  .p-co { min-height: 44px; padding: 0 0 0 14px; display: flex; align-items: center; gap: 10px; }
+  .p-ico { width: 18px; text-align: center; color: var(--a-tx3); font-size: 14px; flex: none; }
+  .p-co .nm { font-size: 15px; font-weight: 500; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p-co .tag2 { font-size: 11px; color: var(--a-tx4); border: 1px solid var(--a-line2); border-radius: 5px; padding: 0 5px; flex: none; }
+  .p-add { width: 44px; height: 44px; display: grid; place-items: center; color: var(--a-blue); font-size: 20px; flex: none; }
+  .p-pane { min-height: 36px; padding: 0 14px 0 42px; display: flex; align-items: center; gap: 10px; }
+  .p-pane .dot { margin-top: 0; }
+  .p-pane .pn { font-size: 14px; font-weight: 500; flex: none; }
+  .p-pane .e-task { flex: 1; min-width: 0; font-size: 13px; }
+  .p-empty { padding: 0 14px 10px 42px; font-size: 13px; color: var(--a-tx4); }
+  .p-fold { min-height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--a-tx2); }
+  .p-fold .val { margin-left: auto; color: var(--a-tx4); }
+  .a-bsheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--a-raise); border-top: 1px solid var(--a-line2); border-radius: 18px 18px 0 0; padding: 8px 16px 34px; display: flex; flex-direction: column; gap: 12px; z-index: 2; }
+  .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--a-line2); align-self: center; flex: none; }
+  .sh-head { display: flex; align-items: center; justify-content: space-between; height: 32px; }
+  .sh-head b { font-size: 17px; font-weight: 600; }
+  .sh-head span { color: var(--a-blue); font-size: 15px; }
+  .a-lab { font-size: 12px; font-weight: 500; color: var(--a-tx3); letter-spacing: 0.02em; display: flex; align-items: center; gap: 8px; }
+  .opt { display: flex; gap: 12px; align-items: flex-start; padding: 11px 14px; border: 1px solid var(--a-line2); border-radius: 12px; background: var(--a-card); }
+  .opt.on { border-color: var(--a-blue); background: #16202C; }
+  .radio { width: 18px; height: 18px; border-radius: 9px; border: 1.5px solid var(--a-tx4); flex: none; margin-top: 2px; }
+  .opt.on .radio { border: 5px solid var(--a-blue); }
+  .opt .code { font-family: var(--mono); font-size: 12px; color: var(--a-tx3); }
+  .field { background: var(--a-bg); border: 1px solid var(--a-line2); border-radius: 10px; padding: 10px 12px; font-size: 15px; line-height: 21px; min-height: 44px; }
+  .field .ph { color: var(--a-tx4); }
+  .field .pre { color: var(--a-tx3); font-family: var(--mono); font-size: 14px; }
+  .field .mono { font-family: var(--mono); font-size: 14px; }
+  .field.on { border-color: var(--a-blue); }
+  .warn-line { font-size: 12px; line-height: 17px; color: var(--a-amber); }
+  .steps2 { display: flex; flex-direction: column; }
+  .steps2 .a-row { align-items: center; }
+  .combo { flex: none; background: #1B1C1F; border-top: 1px solid var(--a-line); padding: 10px 10px 24px; display: flex; flex-direction: column; gap: 6px; }
+  .combo .g { font-size: 11.5px; line-height: 17px; color: var(--a-tx3); font-weight: 600; padding: 2px 4px 0; }
+  .combo .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .ck { height: 44px; border-radius: 8px; background: var(--a-key); border: 1px solid var(--a-line2); display: flex; align-items: center; gap: 6px; padding: 0 7px; min-width: 0; }
+  .ck b { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--a-tx); flex: none; }
+  .ck span { font-size: 12px; color: var(--a-tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
 
 <div class="shell">
@@ -388,12 +432,13 @@
     <li><a href="#rules">0 共用规则</a></li>
     <li><a href="#pair">1 配对与连接</a></li>
     <li><a href="#home">2 首页</a></li>
-    <li><a href="#take">3 接管</a></li>
-    <li><a href="#alert">4 App 内提醒</a></li>
-    <li><a href="#states">5 重连与异常</a></li>
-    <li><a href="#settings">6 设置</a></li>
-    <li><a href="#open">7 待定项</a></li>
-    <li><a href="#log">8 更新记录</a></li>
+    <li><a href="#new">3 新会话与新分支</a></li>
+    <li><a href="#take">4 接管</a></li>
+    <li><a href="#alert">5 App 内提醒</a></li>
+    <li><a href="#states">6 重连与异常</a></li>
+    <li><a href="#settings">7 设置</a></li>
+    <li><a href="#open">8 待定项</a></li>
+    <li><a href="#log">9 更新记录</a></li>
   </ol>
 </nav>
 <main>
@@ -403,11 +448,11 @@
   <div class="meta">
     <span class="chip draft">🔵 Draft</span>
     <span class="chip">2026-11-26</span>
-    <span class="chip">14 张画板</span>
+    <span class="chip">21 张画板</span>
   </div>
-  <p class="thesis">手机是 Mac 终端的一块远程屏幕：<strong>首页先告诉你哪个 agent 在等你</strong>，点进去就是那个 pane 的实时画面，底下一条按键条加一个独立输入框。</p>
+  <p class="thesis">手机是 Mac 终端的一块远程屏幕：<strong>首页先告诉你哪个 agent 在等你</strong>，点进去就是那个 pane 的实时画面，底下一条按键条加一个独立输入框。<strong>项目</strong>页按仓库列出 checkout，可以直接新开 agent 或建新分支。</p>
   <div class="pair">
-    <div class="goal"><div class="k">依据</div>架构文档 <a href="https://claude.ai/artifact/7LYTMCK1BFhVDiGRPw3Lvs">REQ-012 原生 iOS 远程 App</a> 的决策 D1–D10 与流程 §7；画面取自 Design 画布 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC">openOwl iOS 设计稿</a>（每张画板下有对应链接）。</div>
+    <div class="goal"><div class="k">依据</div>架构文档 <a href="https://claude.ai/artifact/7LYTMCK1BFhVDiGRPw3Lvs">REQ-012 原生 iOS 远程 App</a> 的决策 D1–D14 与流程 §7；1–11、M 的画面取自 Design 画布 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC">openOwl iOS 设计稿</a>（每张画板下有对应链接），12–15 是本稿新增、画布里没有。</div>
     <div class="keep"><div class="k">照留的现有功能</div>Mac 上被接管 pane 的青色边框、横幅与 Take back（<code>openOwl/Features/Terminal/RemoteTakeoverBanner.swift:36-61</code>）；Settings 的 Pin desktop size 与 Recent takeovers（<code>openOwl/App/SettingsView.swift:262-291</code>）；REQ-005 agent 四态与配色。</div>
   </div>
   <div class="docmeta">
@@ -419,32 +464,52 @@
 
 <section id="flow">
   <h2><span class="no">·</span>流程总览</h2>
-  <p>首次使用走 1 → 2（Mac 上同时开着 3）；之后打开 App 直接进 4。接管页 6 是中心：输入框 7、横屏 8 都从它展开，Mac 上对应的样子见 M。</p>
+  <p>首次使用走 1 → 2（Mac 上同时开着 3）；之后打开 App 直接进 4。首页三段 4 / 12 / 5 用分段控件切换；在 12 里新开 agent 走 13a，建新分支走 14a → 14b，两条都经 13b 进接管页 6。6 是中心：输入框 7、横屏 8、组合键面板 15 都从它展开，Mac 上对应的样子见 M。</p>
   <figure><div class="diagram-box">
-<svg class="dg wide" viewBox="0 0 920 366" width="100%" role="img" aria-label="界面流程总览：配对、首页、接管、提醒、重连与异常、设置">
+<svg class="dg wide" viewBox="0 0 920 546" width="100%" role="img" aria-label="界面流程总览：配对、首页三段、新会话与新分支、接管、提醒、重连与异常、设置">
 <defs>
 <marker id="d1" viewBox="0 0 10 10" refX="0.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker>
 </defs>
 <rect class="node" x="10" y="20" width="180" height="56" rx="10"/><text class="label" x="100" y="44" text-anchor="middle">1 首次连接</text><text class="label-2 code" x="100" y="62" text-anchor="middle">Main</text>
 <rect class="node" x="10" y="110" width="180" height="56" rx="10"/><text class="label" x="100" y="134" text-anchor="middle">2 扫码</text><text class="label-2 code" x="100" y="152" text-anchor="middle">Scan</text>
 <rect class="node-keep" x="10" y="200" width="180" height="56" rx="10"/><text class="label" x="100" y="224" text-anchor="middle">3 Mac 配对区</text><text class="label-2 code" x="100" y="242" text-anchor="middle">MacPairing</text>
+<rect class="node" x="10" y="290" width="180" height="56" rx="10"/><text class="label" x="100" y="314" text-anchor="middle">14a 新分支</text><text class="label-2" x="100" y="332" text-anchor="middle">名字预填，可改</text>
+<rect class="node" x="10" y="380" width="180" height="56" rx="10"/><text class="label" x="100" y="404" text-anchor="middle">14b 创建中</text><text class="label-2" x="100" y="422" text-anchor="middle">git worktree add</text>
+<rect class="node-risk" x="10" y="470" width="180" height="56" rx="10"/><text class="label" x="100" y="494" text-anchor="middle">14c 创建失败</text><text class="label-2" x="100" y="512" text-anchor="middle">可回 14a 改名</text>
 <rect class="node" x="250" y="20" width="180" height="56" rx="10"/><text class="label" x="340" y="44" text-anchor="middle">4 收件箱</text><text class="label-2" x="340" y="62" text-anchor="middle">默认首页</text>
 <rect class="node" x="250" y="110" width="180" height="56" rx="10"/><text class="label" x="340" y="134" text-anchor="middle">5 全部终端</text><text class="label-2 code" x="340" y="152" text-anchor="middle">AllTerminals</text>
-<rect class="node" x="250" y="200" width="180" height="56" rx="10"/><text class="label" x="340" y="224" text-anchor="middle">11 设置</text><text class="label-2 code" x="340" y="242" text-anchor="middle">Settings</text>
+<rect class="node" x="250" y="200" width="180" height="56" rx="10"/><text class="label" x="340" y="224" text-anchor="middle">12 项目</text><text class="label-2" x="340" y="242" text-anchor="middle">仓库 → checkout</text>
+<rect class="node" x="250" y="290" width="180" height="56" rx="10"/><text class="label" x="340" y="314" text-anchor="middle">13a 新会话</text><text class="label-2" x="340" y="332" text-anchor="middle">预设 + 提示词</text>
+<rect class="node" x="250" y="470" width="180" height="56" rx="10"/><text class="label" x="340" y="494" text-anchor="middle">11 设置</text><text class="label-2" x="340" y="512" text-anchor="middle">首页右上 ⚙</text>
 <rect class="node-accent" x="490" y="20" width="180" height="56" rx="10"/><text class="label" x="580" y="44" text-anchor="middle">6 接管 · 竖屏</text><text class="label-2 code" x="580" y="62" text-anchor="middle">Takeover</text>
 <rect class="node-accent" x="490" y="110" width="180" height="56" rx="10"/><text class="label" x="580" y="134" text-anchor="middle">7 输入框</text><text class="label-2 code" x="580" y="152" text-anchor="middle">Compose</text>
 <rect class="node-accent" x="490" y="200" width="180" height="56" rx="10"/><text class="label" x="580" y="224" text-anchor="middle">8 横屏</text><text class="label-2 code" x="580" y="242" text-anchor="middle">Landscape</text>
 <rect class="node-keep" x="490" y="290" width="180" height="56" rx="10"/><text class="label" x="580" y="314" text-anchor="middle">M Mac 被接管 pane</text><text class="label-2" x="580" y="332" text-anchor="middle">对照 6 / 7 / 8</text>
+<rect class="node-accent" x="490" y="380" width="180" height="56" rx="10"/><text class="label" x="580" y="404" text-anchor="middle">13b 正在启动</text><text class="label-2" x="580" y="422" text-anchor="middle">首帧到了即 6</text>
 <rect class="node" x="730" y="20" width="180" height="56" rx="10"/><text class="label" x="820" y="44" text-anchor="middle">10 App 内横幅</text><text class="label-2 code" x="820" y="62" text-anchor="middle">InAppBanner</text>
 <rect class="node" x="730" y="110" width="180" height="56" rx="10"/><text class="label" x="820" y="134" text-anchor="middle">9a 重连中</text><text class="label-2" x="820" y="152" text-anchor="middle">回前台</text>
 <rect class="node-risk" x="730" y="200" width="180" height="56" rx="10"/><text class="label" x="820" y="224" text-anchor="middle">9b 不可达</text><text class="label-2" x="820" y="242" text-anchor="middle">Mac 连不上</text>
 <rect class="node-risk" x="730" y="290" width="180" height="56" rx="10"/><text class="label" x="820" y="314" text-anchor="middle">9c 会话已结束</text><text class="label-2" x="820" y="332" text-anchor="middle">从 6 进入</text>
+<rect class="node-accent" x="730" y="380" width="180" height="56" rx="10"/><text class="label" x="820" y="404" text-anchor="middle">15 组合键面板</text><text class="label-2" x="820" y="422" text-anchor="middle">从 6 / 7 / 8 打开 · 第二步</text>
 <path class="edge" d="M100,76 L100,101" marker-end="url(#d1)"/>
 <path class="edge edge-dashed" d="M100,200 L100,175" marker-end="url(#d1)"/>
 <path class="edge" d="M190,138 L220,138 L220,48 L241,48" marker-end="url(#d1)"/>
 <rect class="edge-label-bg" x="192" y="84" width="56" height="18" rx="4"/><text class="edge-label" x="220" y="97" text-anchor="middle">配对成功</text>
 <path class="edge" d="M340,85 L340,101" marker-start="url(#d1)" marker-end="url(#d1)"/>
-<path class="edge" d="M340,166 L340,191" marker-end="url(#d1)"/>
+<path class="edge" d="M340,175 L340,191" marker-start="url(#d1)" marker-end="url(#d1)"/>
+<text class="edge-label" x="352" y="187">分段切换</text>
+<path class="edge" d="M340,256 L340,281" marker-end="url(#d1)"/>
+<text class="edge-label" x="352" y="273">＋ 新会话</text>
+<path class="edge" d="M250,228 L220,228 L220,318 L199,318" marker-end="url(#d1)"/>
+<rect class="edge-label-bg" x="198" y="264" width="44" height="18" rx="4"/><text class="edge-label" x="220" y="277" text-anchor="middle">新分支</text>
+<path class="edge" d="M100,346 L100,371" marker-end="url(#d1)"/>
+<text class="edge-label" x="110" y="363">创建</text>
+<path class="edge" d="M100,436 L100,461" marker-end="url(#d1)"/>
+<text class="edge-label" x="110" y="453">失败</text>
+<path class="edge" d="M430,318 L460,318 L460,408" />
+<rect class="edge-label-bg" x="444" y="354" width="32" height="18" rx="4"/><text class="edge-label" x="460" y="367" text-anchor="middle">启动</text>
+<path class="edge" d="M190,408 L481,408" marker-end="url(#d1)"/>
+<rect class="edge-label-bg" x="202" y="399" width="36" height="18" rx="4"/><text class="edge-label" x="220" y="412" text-anchor="middle">建好</text>
 <path class="edge" d="M430,48 L481,48" marker-end="url(#d1)"/>
 <rect class="edge-label-bg" x="436" y="24" width="40" height="18" rx="4"/><text class="edge-label" x="456" y="37" text-anchor="middle">点一行</text>
 <path class="edge" d="M580,85 L580,101" marker-start="url(#d1)" marker-end="url(#d1)"/>
@@ -457,12 +522,12 @@
 <path class="edge" d="M820,166 L820,191" marker-end="url(#d1)"/>
 <text class="edge-label" x="830" y="184">连不上</text>
 </svg>
-  </div><figcaption>灰虚线框是 Mac 上的画面；红框是异常态。5 的每一行同样进 6（图里省略）；9c「回收件箱」回到 4。</figcaption></figure>
+  </div><figcaption>灰虚线框是 Mac 上的画面；红框是异常态。5、12 里的每个 pane 行同样进 6（图里省略）；9c「回收件箱」回到 4；13a 与 14b 都汇到 13b。</figcaption></figure>
 </section>
 
 <section id="map">
   <h2><span class="no">·</span>画板对照</h2>
-  <p>编号与 Design 画布的画板标题一致。验收项编号见架构文档 §12。</p>
+  <p>1–11、M 与 Design 画布的画板标题一致；12–15 是本稿新增。验收项编号见架构文档 §12。</p>
   <div class="table-wrap"><table>
     <thead><tr><th>编号</th><th>界面</th><th>画布画板</th><th>架构流程</th><th>验收</th></tr></thead>
     <tbody>
@@ -480,6 +545,13 @@
       <tr><td>9c</td><td>会话已结束</td><td><a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-SessionEnded">SessionEnded</a></td><td>§7.4</td><td>A15</td></tr>
       <tr><td>10</td><td>App 内提醒横幅</td><td><a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-InAppBanner">InAppBanner</a></td><td>§7.5</td><td>A13</td></tr>
       <tr><td>11</td><td>设置</td><td><a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Settings">Settings</a></td><td>§7.4</td><td>A6、A12</td></tr>
+      <tr><td>12</td><td>首页 · 项目</td><td>—（新增）</td><td>§7.6、§7.7</td><td>A19、A20</td></tr>
+      <tr><td>13a</td><td>新会话面板</td><td>—（新增）</td><td>§7.6</td><td>A17</td></tr>
+      <tr><td>13b</td><td>正在启动</td><td>—（新增）</td><td>§7.6、§7.7</td><td>A17、A18</td></tr>
+      <tr><td>14a</td><td>新分支</td><td>—（新增）</td><td>§7.7</td><td>A18</td></tr>
+      <tr><td>14b</td><td>新分支 · 创建中</td><td>—（新增）</td><td>§7.7</td><td>A18</td></tr>
+      <tr><td>14c</td><td>新分支 · 创建失败</td><td>—（新增）</td><td>§6.4、§7.7</td><td>A18</td></tr>
+      <tr><td>15</td><td>组合键面板（第二步）</td><td>—（新增）</td><td>§8</td><td>A21</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -492,6 +564,7 @@
     <li><strong>接管中</strong>用青色：终端外框、尺寸 chip（<code>47×36</code>）。与 Mac 上被接管 pane 的青色横幅同一个颜色，两边一眼对得上。</li>
     <li><strong>触控目标</strong>不小于 44pt；终端字体等宽 13pt，竖屏约 47 列、横屏约 94 列。</li>
     <li><strong>文案</strong>：手机端中文；Mac 端沿用现有英文界面。</li>
+    <li><strong>项目图标</strong>沿用桌面侧栏：主 checkout ⌂、worktree ⑂（<code>openOwl/Features/Sidebar/SpaceSidebar.swift:439-447</code>）；仓库用首字母色块（<code>SpaceMonogram</code>）。主 checkout 显示分支名，与侧栏 <code>sidebarTitle</code>（:25-27）一致。</li>
   </ul>
 </section>
 
@@ -526,7 +599,7 @@
       <ol class="notes">
         <li>没有已配对的 Mac 时启动进这里；Keychain 里有 Mac 记录就直接进 4。</li>
         <li>「扫描配对二维码」→ 2；首次点时请求相机权限，拒绝后按钮下方提示去系统设置打开。</li>
-        <li>「手动输入地址」决策里没有，见 §7。</li>
+        <li>「手动输入地址」决策里没有，见 §8。</li>
       </ol>
       <div class="screen-note">画布 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Main">Main</a> · 决策 D1、D3 · 验收 A6</div>
     </div>
@@ -615,7 +688,8 @@
 
 <section id="home">
   <h2><span class="no">2</span>首页</h2>
-  <p>首页做 agent 收件箱（2026-11-26 用户确认，架构文档 D11）：按「等你操作 → 工作中 → 刚做完」排序，点一行直接接管；分段控件切到「全部终端」看所有 pane。顶部是当前 Mac 和连接状态，右上进设置。</p>
+  <p>首页做 agent 收件箱（2026-11-26 用户确认，架构文档 D11）：按「等你操作 → 工作中 → 刚做完」排序，点一行直接接管。分段控件三段：收件箱 / 项目（D12）/ 全部终端。顶部是当前 Mac 和连接状态，右上进设置。</p>
+  <p><strong>导航选分段控件，不用底部 tab</strong>：三段是同一批 pane 换一种分组看，不是三个独立的功能区；接管页要整屏，底部 tab 栏会和按键条抢屏幕底边；沿用 D11 已定的分段写法，改动最小。三段里「项目」已能看到全部终端，与「全部终端」重叠，见 §8。</p>
   <div class="screens">
     <div class="screen">
       <div class="screen-title">4 收件箱</div>
@@ -624,7 +698,7 @@
           <div class="a-mac"><div class="a-macicon">⌨</div><div><div class="a-title">Studio MacBook Pro</div><div class="a-state"><span class="dot green small"></span>已连接 · Tailscale</div></div></div>
           <div class="a-iconbtn" aria-label="设置">⚙</div>
         </div>
-        <div class="a-seg"><span class="on">收件箱</span><span>全部终端</span></div>
+        <div class="a-seg"><span class="on">收件箱</span><span>项目</span><span>全部终端</span></div>
         <div class="a-grp amber">等你操作<em>2</em></div>
         <div class="a-card">
           <div class="a-row" style="padding:12px 14px"><span class="dot amber"></span><div class="e-main"><div class="e-top"><span class="e-name">claude</span><span class="e-where">openowl-app · feat/zed-ui</span><span class="e-time">3m</span></div><div class="e-task">跑 RemoteSession 单元测试</div><div class="e-extra">要批准 Bash：xcodebuild … test</div></div></div>
@@ -639,7 +713,7 @@
       <ol class="notes">
         <li>分组顺序：等你操作 → 工作中 → 刚做完；空闲 pane 不进收件箱（在 5 里）。组内按 <code>agentSince</code> 最早的在上。</li>
         <li>每行：agent 名（<code>agent</code>）、位置（<code>project</code>）、时长（<code>agentSince</code>，新增字段）、任务（<code>agentTask</code>）。</li>
-        <li>第三行（「要批准 Bash：…」「用时 6m 12s」）和分支名当前协议拿不到，见 §7。</li>
+        <li>第三行（「要批准 Bash：…」「用时 6m 12s」）和分支名当前协议拿不到，见 §8。</li>
         <li>点一行 → <code>attach</code> 该 pane → 6。</li>
         <li>空状态：「没有 agent 在跑」+ 切到全部终端的链接。下拉刷新 = 重新 <code>list</code>。</li>
       </ol>
@@ -653,7 +727,7 @@
           <div class="a-mac"><div class="a-macicon">⌨</div><div><div class="a-title">Studio MacBook Pro</div><div class="a-state"><span class="dot green small"></span>已连接 · Tailscale</div></div></div>
           <div class="a-iconbtn" aria-label="设置">⚙</div>
         </div>
-        <div class="a-seg"><span>收件箱</span><span class="on">全部终端</span></div>
+        <div class="a-seg"><span>收件箱</span><span>项目</span><span class="on">全部终端</span></div>
         <div class="a-grp">openowl-app<code>feat/zed-ui</code></div>
         <div class="a-card" style="padding-bottom:4px">
           <div class="t-tab">dev</div>
@@ -679,15 +753,206 @@
         <li>按 Space（<code>project</code>）→ tab（<code>tab</code>、<code>tabIndex</code>）分组，顺序与桌面侧栏一致；含空闲 shell。</li>
         <li>行名：有 <code>agent</code> 用 agent 名，否则 <code>foreground</code> 进程名，再否则 shell；第二行 <code>cwd</code>。</li>
         <li>点一行 → 6。桌面当前聚焦的 pane（<code>active</code>）行首不加标记 <span class="tbd">待定</span>。</li>
+        <li>与 12 重叠：12 也按 checkout 列出所有 pane。是否合并见 §8。</li>
       </ol>
       <div class="screen-note">画布 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-AllTerminals">AllTerminals</a> · 数据 <code>RemoteControlServer.swift:507-541</code> · 验收 A7</div>
+    </div>
+
+    <div class="screen" id="b12">
+      <div class="screen-title">12 项目</div>
+      <div class="screen-scroll"><div class="phone app">
+        <div class="a-head">
+          <div class="a-mac"><div class="a-macicon">⌨</div><div><div class="a-title">Studio MacBook Pro</div><div class="a-state"><span class="dot green small"></span>已连接 · Tailscale</div></div></div>
+          <div class="a-iconbtn" aria-label="设置">⚙</div>
+        </div>
+        <div class="a-seg"><span>收件箱</span><span class="on">项目</span><span>全部终端</span></div>
+        <div class="p-list">
+          <div class="p-repo"><span class="p-mono" style="background:#74ADE8">O</span><span class="nm">openowl-app</span><span class="p-btn">⑂ 新分支</span></div>
+          <div class="a-card">
+            <div class="p-co"><span class="p-ico">⌂</span><span class="nm">feat/zed-ui</span><span class="tag2">主</span><span class="p-add" aria-label="新会话">＋</span></div>
+            <div class="p-pane"><span class="dot amber"></span><span class="pn">claude</span><span class="e-task">跑 RemoteSession 单元测试</span><span class="t-state amber">3m</span></div>
+            <div class="p-pane"><span class="dot idle"></span><span class="pn">zsh</span><span class="e-task">dev</span><span class="t-state">空闲</span></div>
+            <div class="p-pane" style="padding-bottom:6px"><span class="dot idle"></span><span class="pn">zsh</span><span class="e-task">build</span><span class="t-state">空闲</span></div>
+            <div class="a-sep" style="margin-left:14px"></div>
+            <div class="p-co"><span class="p-ico">⑂</span><span class="nm">sanvi/calm-vale</span><span class="p-add" aria-label="新会话">＋</span></div>
+            <div class="p-pane" style="padding-bottom:6px"><span class="dot work"></span><span class="pn">codex</span><span class="e-task">补 RemoteSession 重连测试</span><span class="t-state blue">12m</span></div>
+            <div class="a-sep" style="margin-left:14px"></div>
+            <div class="p-co"><span class="p-ico">⑂</span><span class="nm">sanvi/bold-fern</span><span class="p-add" aria-label="新会话">＋</span></div>
+            <div class="p-empty">没有终端</div>
+          </div>
+          <div class="p-repo"><span class="p-mono" style="background:#E0A84E">S</span><span class="nm">studythai-api</span><span class="p-btn off">⑂ 新分支</span></div>
+          <div class="a-card">
+            <div class="p-co"><span class="p-ico">⌂</span><span class="nm">main</span><span class="tag2">主</span><span class="p-add" aria-label="新会话">＋</span></div>
+            <div class="p-pane"><span class="dot amber"></span><span class="pn">codex</span><span class="e-task">把 lesson 表迁到新 schema</span><span class="t-state amber">8m</span></div>
+            <div class="p-pane" style="padding-bottom:6px"><span class="dot idle"></span><span class="pn">node</span><span class="e-task">pnpm dev</span><span class="t-state">空闲</span></div>
+          </div>
+          <div class="a-card"><div class="p-fold">其他项目<span class="val">2 个 ›</span></div></div>
+        </div>
+      </div></div>
+      <ol class="notes">
+        <li>结构同桌面侧栏：仓库标题 → 主 checkout（⌂，显示分支名，「主」标）→ 各 worktree（⑂）；顺序取 <code>projects</code>，即 <code>SpaceSidebarModel</code> 的顺序。每个 checkout 下列它的 pane：agent 名或前台进程名、<code>agentTask</code> 或 tab 名、状态 / 时长。</li>
+        <li>Home 有终端时排在最上（同侧栏），只列终端，不能在 Home 新开 agent。</li>
+        <li>点 pane 行 → <code>attach</code> → 6。点 checkout 行右侧 ＋ → 13a（目标就是这个 checkout）。点仓库标题的「⑂ 新分支」→ 14a。</li>
+        <li>「新分支」置灰：<code>projects</code> 里该仓库没有 <code>branchPrefix</code>（图中 studythai-api），点按提示「这个仓库还没有分支前缀，openOwl 从仓库的 git remote 读取」；该仓库正在建 worktree（<code>creating</code>，桌面或另一台手机发起）时显示转圈、不可点。</li>
+        <li>没有终端的 checkout 显示「没有终端」，＋ 照常可用。</li>
+        <li>「其他项目」= 侧栏「+」菜单里暂未展开的仓库（<code>live:false</code>），展开后同样能新开 agent / 建新分支。没有添加文件夹、clone 仓库的入口（D14）。</li>
+        <li>空状态（Mac 上一个项目都没加）：「Mac 上还没有项目」+「在 Mac 的 openOwl 侧栏用 + 添加」。下拉刷新 = 重新 <code>projects</code>。</li>
+        <li>按钮视觉 32pt 高，点击区域扩到 44pt。</li>
+      </ol>
+      <div class="screen-note">新增画板 · 数据 <code>projects</code>（架构 §6.2）· 结构依据 <code>SpaceSidebar.swift:70-135</code> · 决策 D12、D14 · 验收 A19、A20</div>
+    </div>
+  </div>
+</section>
+
+<section id="new">
+  <h2><span class="no">3</span>新会话与新分支</h2>
+  <p>两条路都从项目页 12 出发，都只用 Mac 上已有的项目（D14）。新会话：选 checkout → 预设 → 可选提示词 → Mac 在那个 Space 开 tab（架构 §7.6）。新分支：仓库上点「新分支」→ 名字预填、可改 → 预设 → Mac 建 worktree 后在里面启动（架构 §7.7）。两条最后都经 13b 进 6，桌面不切 Space。</p>
+  <div class="screens">
+    <div class="screen" id="b13a">
+      <div class="screen-title">13a 新会话面板</div>
+      <div class="screen-scroll"><div class="phone app" style="position:relative">
+        <div class="dim" style="display:flex;flex-direction:column;gap:12px"><div class="a-head">
+          <div class="a-mac"><div class="a-macicon">⌨</div><div><div class="a-title">Studio MacBook Pro</div><div class="a-state"><span class="dot green small"></span>已连接 · Tailscale</div></div></div>
+          <div class="a-iconbtn" aria-label="设置">⚙</div>
+        </div><div class="a-seg"><span>收件箱</span><span class="on">项目</span><span>全部终端</span></div></div>
+        <div class="a-bsheet">
+          <div class="grab"></div>
+          <div class="sh-head"><b>新会话</b><span>取消</span></div>
+          <div class="a-card"><div class="a-row" style="padding:10px 14px;align-items:center"><span class="p-ico">⑂</span><div style="min-width:0"><div class="a-strong">openowl-app · sanvi/calm-vale</div><div class="a-sub" style="font-family:var(--mono);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">~/.openowl/workspace/projects/openowl-app/calm-vale</div></div></div></div>
+          <div class="a-lab">启动</div>
+          <div class="opt on"><span class="radio"></span><div style="min-width:0"><div class="a-strong">Claude Code</div><div class="code">claude --dangerously-skip-permissions</div><div class="warn-line">跳过授权确认：执行命令前不再问你</div></div></div>
+          <div class="opt"><span class="radio"></span><div style="min-width:0"><div class="a-strong">Codex</div><div class="code">codex --yolo</div><div class="warn-line">跳过授权确认与沙盒</div></div></div>
+          <div class="opt"><span class="radio"></span><div style="min-width:0"><div class="a-strong">pi</div><div class="code">pi</div></div></div>
+          <div class="a-lab">第一句提示词（可选）</div>
+          <div class="field on" style="min-height:66px">给 RemoteSession 的重连补单元测试，跑通后告诉我<span class="caret" style="display:inline-block;width:2px;height:18px;vertical-align:-3px;background:var(--a-blue);margin-left:1px"></span></div>
+          <div class="a-btn">启动 Claude Code</div>
+        </div>
+      </div></div>
+      <ol class="notes">
+        <li>从 12 某个 checkout 的 ＋ 进来，目标固定为这个 checkout，面板里不再选；要换去 12 点别的 ＋。</li>
+        <li>三个预设固定（D13），默认选上次用的；命令行只作说明，手机只发 <code>preset</code>。Claude Code、Codex 两项标出「跳过授权确认」。</li>
+        <li>提示词可空；多行照原样发。按钮文案随预设变：「启动 Claude Code / Codex / pi」。</li>
+        <li>点「启动」→ <code>new{checkout, preset, prompt, req}</code> → 面板收起进 13b。</li>
+        <li><code>no such project</code>：面板内红字「这个项目已在 Mac 上移除」，关闭后刷新 12。</li>
+      </ol>
+      <div class="screen-note">新增画板 · 架构 §6.2 <code>new</code>、§6.5 启动预设、§7.6 · 决策 D12、D13 · 验收 A17</div>
+    </div>
+
+    <div class="screen" id="b13b">
+      <div class="screen-title">13b 正在启动</div>
+      <div class="screen-scroll"><div class="phone app term">
+        <div class="tbar">
+          <div class="back" aria-label="返回">‹</div>
+          <div class="who"><div><span class="spin-ring"></span><span style="font-size:15px;font-weight:600">claude</span><span style="font-size:12px;color:var(--a-tx3)">启动中…</span></div><div class="where">openowl-app · sanvi/calm-vale</div></div>
+          <div class="back" aria-label="更多">⋯</div>
+        </div>
+        <div class="termbox off" style="display:grid;place-items:center;white-space:normal;font-family:inherit">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:0 24px">
+            <span class="spin-ring" style="width:24px;height:24px;border-radius:12px;border-width:2.5px"></span>
+            <div style="font-size:15px;font-weight:600;color:var(--a-tx)">正在 Mac 上打开终端…</div>
+            <div class="a-sub">新 tab 开在 openowl-app › sanvi/calm-vale，<br>桌面当前的 tab 不变。</div>
+          </div>
+        </div>
+        <div class="keybar dim">
+          <div class="key" aria-label="打开输入框">✎</div><div class="kdiv"></div><span class="key">Esc</span><span class="key">⌃</span><span class="key">⌥</span><span class="key">⇧Tab</span><div class="kdiv"></div><div class="keys"><span class="key">Tab</span><span class="key">⌃C</span><span class="key">↑</span><span class="key">↓</span><span class="key">←</span><span class="key">→</span><span class="key">⏎</span><span class="key">1</span><span class="key">2</span><span class="key">3</span></div>
+        </div>
+      </div></div>
+      <ol class="notes">
+        <li>等 <code>new</code>（或 <code>worktree.create</code>）回包；拿到 <code>id</code> 立即 <code>attach{stream:true}</code>，首帧到了就是 6（此时 shell 里能看到 <code>claude --dangerously-skip-permissions -- '…'</code> 这一行，随后 agent 起来）。</li>
+        <li>按键条变暗不可用；返回 = 放弃接管回 12，Mac 上的 tab 照样开着、agent 照样跑。</li>
+        <li>失败态 <code>could not create session</code>：同一页中间换成「Mac 上没能打开终端」+「重试」「回项目页」。</li>
+      </ol>
+      <div class="screen-note">新增画板 · 架构 §7.6 第 9–10 步 · 验收 A17、A18</div>
+    </div>
+
+    <div class="screen" id="b14a">
+      <div class="screen-title">14a 新分支</div>
+      <div class="screen-scroll"><div class="phone app" style="position:relative">
+        <div class="dim" style="display:flex;flex-direction:column;gap:12px"><div class="a-head">
+          <div class="a-mac"><div class="a-macicon">⌨</div><div><div class="a-title">Studio MacBook Pro</div><div class="a-state"><span class="dot green small"></span>已连接 · Tailscale</div></div></div>
+          <div class="a-iconbtn" aria-label="设置">⚙</div>
+        </div><div class="a-seg"><span>收件箱</span><span class="on">项目</span><span>全部终端</span></div></div>
+        <div class="a-bsheet">
+          <div class="grab"></div>
+          <div class="sh-head"><b>新分支</b><span>取消</span></div>
+          <div class="a-sub" style="margin-top:-6px">openowl-app · 从默认分支分出一个新 worktree</div>
+          <div class="a-lab">分支名</div>
+          <div class="field on"><span class="pre">sanvi/</span><span class="mono">calm-vale</span><span style="display:inline-block;width:2px;height:18px;vertical-align:-3px;background:var(--a-blue);margin-left:1px"></span></div>
+          <div class="a-sub" style="margin-top:-6px;font-size:12px">建在 <span style="font-family:var(--mono)">~/.openowl/workspace/projects/openowl-app/calm-vale</span></div>
+          <div class="a-lab">建好后启动</div>
+          <div class="a-seg"><span class="on">Claude Code</span><span>Codex</span><span>pi</span></div>
+          <div class="warn-line" style="margin-top:-4px">Claude Code、Codex 预设会跳过授权确认</div>
+          <div class="a-lab">第一句提示词（可选）</div>
+          <div class="field" style="min-height:66px"><span class="ph">例如：先读 docs/requirements/REQ-012，列出要改的文件</span></div>
+          <div class="a-btn">创建并启动</div>
+        </div>
+      </div></div>
+      <ol class="notes">
+        <li>从 12 仓库标题的「⑂ 新分支」进来。名字预填 <code>projects</code> 给的 <code>suggestedBranch</code>（与桌面同一个 <code>BranchNameGenerator</code>：<code>&lt;branchPrefix&gt;/&lt;形容词&gt;-&lt;名词&gt;</code>）。前缀 <code>sanvi/</code> 灰色可改，整段都能编辑（2026-11-27 用户确认：沿用 branchPrefix 自动生成，手机可改）。</li>
+        <li>路径行随名字实时更新（取名字最后一段，同 <code>GitService.addWorktree</code>）。</li>
+        <li><code>bad branch name</code>：输入框变红，下方红字「分支名不合法」，不离开面板。名字已存在的分支会被直接检出到新 worktree，不算错。</li>
+        <li>「创建并启动」→ <code>worktree.create{repository, branch, preset, prompt, req}</code> → 14b。</li>
+      </ol>
+      <div class="screen-note">新增画板 · 架构 §6.2 <code>worktree.create</code>、§7.7 · 代码 <code>openOwl/Shared/BranchNameGenerator.swift:23</code>、<code>openOwl/Services/GitService.swift:616</code> · 验收 A18</div>
+    </div>
+
+    <div class="screen" id="b14b">
+      <div class="screen-title">14b 新分支 · 创建中</div>
+      <div class="screen-scroll"><div class="phone app" style="gap:20px">
+        <div class="tbar" style="padding:0"><div class="back dim">‹</div><div style="font-size:17px;font-weight:600">新分支</div></div>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:40px;align-items:flex-start">
+          <span class="spin-ring" style="width:28px;height:28px;border-radius:14px;border-width:3px"></span>
+          <h3 class="a-h1" style="font-size:24px;line-height:30px">正在创建 <span style="font-family:var(--mono);font-size:21px">sanvi/calm-vale</span></h3>
+          <p class="a-p">Mac 上在跑 <span style="font-family:var(--mono);font-size:14px">git worktree add</span>，一般几秒。</p>
+        </div>
+        <div class="a-card steps2">
+          <div class="a-row"><span class="spin-ring"></span><div class="a-strong">建 worktree</div></div>
+          <div class="a-sep"></div>
+          <div class="a-row"><div class="a-num">2</div><div class="a-strong" style="color:var(--a-tx3)">在新 Space 打开终端</div></div>
+          <div class="a-sep"></div>
+          <div class="a-row"><div class="a-num">3</div><div class="a-strong" style="color:var(--a-tx3)">启动 Claude Code，发送提示词</div></div>
+        </div>
+        <div class="a-grow"></div>
+        <div class="a-small" style="text-align:left">切后台或断线不会取消：Mac 会建完并启动，回来后它出现在项目页。Mac 侧栏的 openowl-app 同时在转圈。</div>
+      </div></div>
+      <ol class="notes">
+        <li>只有一个回包，进度不细分：第 1 步转圈，2、3 是灰的待办，回包到了直接进 13b（若已带 <code>id</code> 很快就是 6）。</li>
+        <li>名字留空（让 Mac 生成）时标题写「正在创建新分支」。</li>
+        <li>返回键在创建期间不可用，避免以为取消了。</li>
+        <li>回包 <code>ok:true</code> 但带 <code>sessionError</code>：worktree 已建好，提示「分支建好了，终端没打开」，按钮「在这里新开会话」→ 13a。</li>
+      </ol>
+      <div class="screen-note">新增画板 · 架构 §7.7 第 4–12 步 · 桌面转圈 <code>SpaceSidebar.swift:381</code> · 验收 A18</div>
+    </div>
+
+    <div class="screen" id="b14c">
+      <div class="screen-title">14c 新分支 · 创建失败</div>
+      <div class="screen-scroll"><div class="phone app" style="gap:20px">
+        <div class="tbar" style="padding:0"><div class="back">‹</div><div style="font-size:17px;font-weight:600">新分支</div></div>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:40px">
+          <div style="width:44px;height:44px;border-radius:22px;background:#2A1719;border:1px solid #4A2629;display:grid;place-items:center;color:var(--a-red);font-size:20px;font-weight:700">!</div>
+          <h3 class="a-h1" style="font-size:24px;line-height:30px">没建成新分支</h3>
+          <p class="a-p">Mac 上的 git 报错：</p>
+          <div class="a-code" style="white-space:pre-wrap;line-height:17px;align-self:stretch">fatal: 'sanvi/calm-vale' is already used by worktree at '~/.openowl/workspace/projects/openowl-app/calm-vale'</div>
+        </div>
+        <div class="a-grow"></div>
+        <div class="a-btn">改分支名</div>
+        <div class="a-btn ghost">回项目页</div>
+      </div></div>
+      <ol class="notes">
+        <li>图中是 <code>git failed</code>，显示 <code>detail</code> 原文；「改分支名」回 14a，保留上次填的内容。</li>
+        <li><code>worktree busy</code>：标题「Mac 上正在为这个仓库建 worktree」，正文「稍后再试」，只有「回项目页」。</li>
+        <li><code>no branch prefix</code>：标题「这个仓库还没有分支前缀」，正文「openOwl 从仓库的 git remote 读取，请在 Mac 上确认远端已配置」。</li>
+        <li><code>no such project</code>：标题「这个项目已在 Mac 上移除」，回 12 并刷新。</li>
+        <li>Mac 上不弹 Alert（桌面入口的 <code>WorktreeAlert</code> 只给桌面用）。</li>
+      </ol>
+      <div class="screen-note">新增画板 · 架构 §6.4 错误表 · 代码 <code>openOwl/Features/Sidebar/ProjectStore.swift:42-51</code>、<code>:179-204</code> · 验收 A18</div>
     </div>
   </div>
 </section>
 
 <section id="take">
-  <h2><span class="no">3</span>接管</h2>
-  <p>进 6 即 <code>attach{stream:true}</code>：pty 改成手机的列 × 行，Mac 上那个 pane 同时出现青色横幅（M）。离开（返回、切后台）立即归还尺寸。</p>
+  <h2><span class="no">4</span>接管</h2>
+  <p>进 6 即 <code>attach{stream:true}</code>：pty 改成手机的列 × 行，Mac 上那个 pane 同时出现青色横幅（M）。离开（返回、切后台）立即归还尺寸。键盘以组合键为主：第一版按键条 + ⌃ / ⌥ 修饰键 + 输入框，第二步加组合键面板 15；不做 F 键面板。</p>
   <div class="screens">
     <div class="screen">
       <div class="screen-title">6 接管 · 竖屏</div>
@@ -732,14 +997,14 @@
    3. No, and tell Claude what to do
       differently (esc)</div>
         <div class="keybar">
-          <div class="key" aria-label="打开输入框">✎</div><div class="kdiv"></div><span class="key">Esc</span><span class="key">⌃</span><span class="key">⇧Tab</span><span class="key">Tab</span><div class="kdiv"></div><div class="keys"><span class="key">↑</span><span class="key">↓</span><span class="key">←</span><span class="key">→</span><span class="key">⏎</span><span class="key">⌃C</span><span class="key">⌃R</span><span class="key">1</span><span class="key">2</span><span class="key">3</span></div>
+          <div class="key" aria-label="打开输入框">✎</div><div class="kdiv"></div><span class="key">Esc</span><span class="key">⌃</span><span class="key">⌥</span><span class="key">⇧Tab</span><div class="kdiv"></div><div class="keys"><span class="key">Tab</span><span class="key">⌃C</span><span class="key">↑</span><span class="key">↓</span><span class="key">←</span><span class="key">→</span><span class="key">⏎</span><span class="key">1</span><span class="key">2</span><span class="key">3</span></div>
         </div>
       </div></div>
       <ol class="notes">
         <li>顶栏：返回（= <code>detach</code>，回 4 / 5）、agent 名与状态（随 <code>list</code> 刷新）、位置、尺寸 chip、更多（同步画面 = <code>sync</code>、在 Mac 上收回）。</li>
         <li>尺寸 chip 显示 <code>meta.size</code>：<code>remote</code> 青色「47×36」；<code>desktop</code>（被桌面 Take back）灰色「桌面尺寸」，点一下重新 <code>resize</code> 拿回；<code>pinned</code> 灰色「只看」。</li>
         <li>终端区：SwiftTerm，先喂快照再喂字节流；双指缩放只在 Pin 时可用。</li>
-        <li>按键条（按键盘调研结论重画，与 Design 画布不同）：左侧固定 Esc、⌃（修饰键，按下后高亮，作用于下一个键）、⇧Tab、Tab；中间横滑 ↑ ↓ ← →（长按连发）、⏎、⌃C、⌃R、1 / 2 / 3；✎ 打开 7。轻点终端区唤起 / 收起系统键盘。<span class="tbd">调研完成，细节待用户确认</span>：系统键盘收起时按键条是否常驻、⌃ 粘滞方式、数字键固定还是按需。</li>
+        <li>按键条（按 2026-11-26 键盘结论重画，与 Design 画布不同）：左侧固定 Esc、⌃、⌥、⇧Tab；右侧横滑 Tab、⌃C、↑ ↓ ← →（长按连发）、⏎、1 / 2 / 3；✎ 打开 7。⌃ / ⌥ 是修饰键：点一下高亮，再在系统键盘或按键条上按一个键即组合（⌃ + r = ⌃R，⌥ + ← = 按词左移）。轻点终端区唤起 / 收起系统键盘。2026-11-27 用户确认：⌃ / ⌥ 单击作用于下一个键、双击锁定（再点一下解锁）；系统键盘收起时按键条常驻底部（本图即常驻）；数字键 1 / 2 / 3 固定显示。</li>
         <li>加载态：attach 后到首个快照前，终端区显示「正在接管…」；首帧后不再闪空屏。</li>
       </ol>
       <div class="screen-note">画布 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Takeover">Takeover</a> · 架构 §7.2、§7.3 · 验收 A8、A10、A11</div>
@@ -769,7 +1034,7 @@
           <div class="foot"><span class="check"><i>✓</i>发送后回车</span><span class="send">发送</span></div>
         </div>
         <div class="keybar" style="height:52px;padding:6px 8px">
-          <div class="key on" aria-label="收起输入框">✎</div><div class="kdiv"></div><span class="key">Esc</span><span class="key">⌃</span><span class="key">⇧Tab</span><span class="key">Tab</span><div class="kdiv"></div><div class="keys"><span class="key">↑</span><span class="key">↓</span><span class="key">←</span><span class="key">→</span><span class="key">⏎</span><span class="key">⌃C</span><span class="key">⌃R</span><span class="key">1</span><span class="key">2</span><span class="key">3</span></div>
+          <div class="key on" aria-label="收起输入框">✎</div><div class="kdiv"></div><span class="key">Esc</span><span class="key">⌃</span><span class="key">⌥</span><span class="key">⇧Tab</span><div class="kdiv"></div><div class="keys"><span class="key">Tab</span><span class="key">⌃C</span><span class="key">↑</span><span class="key">↓</span><span class="key">←</span><span class="key">→</span><span class="key">⏎</span><span class="key">1</span><span class="key">2</span><span class="key">3</span></div>
         </div>
         <div class="ime">系统键盘（拼音）</div>
       </div></div>
@@ -803,7 +1068,7 @@
 <span class="r">──────────────────────────────────────────────────────────────────────────────────────────────</span>
 &gt; </div>
         <div class="keybar" style="height:52px;padding:6px 0">
-          <div class="key" aria-label="打开输入框">✎</div><div class="kdiv"></div><span class="key">Esc</span><span class="key">⌃</span><span class="key">⇧Tab</span><span class="key">Tab</span><div class="kdiv"></div><div class="keys"><span class="key">↑</span><span class="key">↓</span><span class="key">←</span><span class="key">→</span><span class="key">⏎</span><span class="key">⌃C</span><span class="key">⌃R</span><span class="key">1</span><span class="key">2</span><span class="key">3</span></div>
+          <div class="key" aria-label="打开输入框">✎</div><div class="kdiv"></div><span class="key">Esc</span><span class="key">⌃</span><span class="key">⌥</span><span class="key">⇧Tab</span><div class="kdiv"></div><div class="keys"><span class="key">Tab</span><span class="key">⌃C</span><span class="key">↑</span><span class="key">↓</span><span class="key">←</span><span class="key">→</span><span class="key">⏎</span><span class="key">1</span><span class="key">2</span><span class="key">3</span></div>
         </div>
       </div></div>
       <ol class="notes">
@@ -852,11 +1117,53 @@
       </ol>
       <div class="screen-note">画布 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-MacRemotePane">MacRemotePane</a> · 代码 <code>RemoteTakeoverBanner.swift:24-108</code> · 验收 A8、A9</div>
     </div>
+
+    <div class="screen" id="b15">
+      <div class="screen-title">15 组合键面板（第二步）</div>
+      <div class="screen-scroll"><div class="phone app term" style="padding-bottom:0">
+        <div class="tbar">
+          <div class="back" aria-label="返回">‹</div>
+          <div class="who"><div><span class="dot idle"></span><span style="font-size:15px;font-weight:600">zsh</span><span style="font-size:12px;color:var(--a-tx4)">空闲</span></div><div class="where">openowl-app · feat/zed-ui · dev</div></div>
+          <div class="chip-size"><span class="dot teal small"></span>47×12</div>
+          <div class="back" aria-label="更多">⋯</div>
+        </div>
+<div class="termbox"><span class="k">openowl-app</span> <span class="m">feat/zed-ui</span>
+<span class="g">❯</span> git log --oneline -3
+9c32e24 docs(REQ-012): let the table of
+contents scroll on its own
+a828846 docs(REQ-012): keep the architec…
+
+<span class="k">openowl-app</span> <span class="m">feat/zed-ui</span>
+<span class="g">❯</span> git checkout -b sanvi/remote-test▏</div>
+        <div class="keybar" style="height:52px;padding:6px 8px">
+          <div class="key" aria-label="打开输入框">✎</div><div class="kdiv"></div><span class="key">Esc</span><span class="key">⌃</span><span class="key">⌥</span><span class="key">⇧Tab</span><div class="kdiv"></div><div class="keys"><span class="key">Tab</span><span class="key">⌃C</span><span class="key">↑</span><span class="key">↓</span><span class="key">←</span></div><div class="kdiv"></div><span class="key on">组合</span>
+        </div>
+        <div class="combo">
+          <div class="g">停止 / 退出</div>
+          <div class="grid"><div class="ck"><b>⌃C</b><span>中断</span></div><div class="ck"><b>⌃D</b><span>退出（EOF）</span></div><div class="ck"><b>⌃Z</b><span>挂起</span></div></div>
+          <div class="g">Claude Code</div>
+          <div class="grid"><div class="ck"><b>Esc</b><span>中断</span></div><div class="ck"><b>Esc Esc</b><span>回退</span></div><div class="ck"><b>⇧Tab</b><span>切权限模式</span></div><div class="ck"><b>⌃O</b><span>展开记录</span></div><div class="ck"><b>⌃B</b><span>转后台</span></div></div>
+          <div class="g">命令行编辑</div>
+          <div class="grid"><div class="ck"><b>⌃R</b><span>搜历史</span></div><div class="ck"><b>⌃A</b><span>行首</span></div><div class="ck"><b>⌃E</b><span>行尾</span></div><div class="ck"><b>⌃U</b><span>删整行</span></div><div class="ck"><b>⌃W</b><span>删词</span></div><div class="ck"><b>⌃L</b><span>清屏</span></div><div class="ck"><b>⌥←</b><span>按词左移</span></div><div class="ck"><b>⌥→</b><span>按词右移</span></div></div>
+          <div class="g">tmux</div>
+          <div class="grid"><div class="ck"><b>⌃B</b><span>前缀</span></div></div>
+        </div>
+      </div></div>
+      <ol class="notes">
+        <li>第二步才有：按键条最右多一个「组合」键，点开面板，盖在系统键盘的位置；再点「组合」或点终端区收起。第一版没有这个键，组合靠 ⌃ / ⌥ 修饰键。</li>
+        <li>按场景分组、每个键带说明（架构 §8 表里有每个键发送的字节）。点一个键发送一次并收起面板。</li>
+        <li>⌃B 出现两次：Claude Code 里是转后台，tmux 里是前缀，字节相同，按场景找得到即可。</li>
+        <li>不放 F1–F12、Home / End / PgUp / PgDn（2026-11-26 用户确认用处不大）。</li>
+        <li>可自定义增删、排序、加自定义序列（2026-11-27 用户确认），入口在 11。</li>
+        <li>面板打开时终端区变矮，Mac 收到新的行数（<code>resize</code>），与系统键盘弹起一样。</li>
+      </ol>
+      <div class="screen-note">新增画板 · 架构 §8 组合键面板 · 决策 D6 · 验收 A21</div>
+    </div>
   </div>
 </section>
 
 <section id="alert">
-  <h2><span class="no">4</span>App 内提醒</h2>
+  <h2><span class="no">5</span>App 内提醒</h2>
   <p>App 在前台、你正在看别的 pane 时，某个 agent 新进入「等你操作」或「刚做完」，顶部弹横幅。第一版不做系统推送。</p>
   <div class="screens">
     <div class="screen">
@@ -889,7 +1196,7 @@
 <span class="m">  ⎿  Building for debugging...</span>
 <span class="k">✻ Compiling… </span><span class="m">(1m 04s · esc to interrupt)</span></div>
         <div class="keybar">
-          <div class="key" aria-label="打开输入框">✎</div><div class="kdiv"></div><span class="key">Esc</span><span class="key">⌃</span><span class="key">⇧Tab</span><span class="key">Tab</span><div class="kdiv"></div><div class="keys"><span class="key">↑</span><span class="key">↓</span><span class="key">←</span><span class="key">→</span><span class="key">⏎</span><span class="key">⌃C</span><span class="key">⌃R</span><span class="key">1</span><span class="key">2</span><span class="key">3</span></div>
+          <div class="key" aria-label="打开输入框">✎</div><div class="kdiv"></div><span class="key">Esc</span><span class="key">⌃</span><span class="key">⌥</span><span class="key">⇧Tab</span><div class="kdiv"></div><div class="keys"><span class="key">Tab</span><span class="key">⌃C</span><span class="key">↑</span><span class="key">↓</span><span class="key">←</span><span class="key">→</span><span class="key">⏎</span><span class="key">1</span><span class="key">2</span><span class="key">3</span></div>
         </div>
       </div></div>
       <ol class="notes">
@@ -904,7 +1211,7 @@
 </section>
 
 <section id="states">
-  <h2><span class="no">5</span>重连与异常</h2>
+  <h2><span class="no">6</span>重连与异常</h2>
   <p>切后台就断开（决策 D7），所以回前台总会经过 9a。连不上进 9b；pane 在 Mac 上被关掉进 9c。流程见架构文档 §7.4。</p>
   <div class="screens">
     <div class="screen">
@@ -1008,7 +1315,7 @@
 </section>
 
 <section id="settings">
-  <h2><span class="no">6</span>设置</h2>
+  <h2><span class="no">7</span>设置</h2>
   <div class="screens">
     <div class="screen">
       <div class="screen-title">11 设置</div>
@@ -1025,8 +1332,8 @@
         <div class="a-small" style="text-align:left;padding:0 4px">断开后 Mac 上的 pane 立即恢复原尺寸。重新配对会删除本机凭证，需要再扫一次码。</div>
         <div class="a-sec">按键条</div>
         <div class="a-card" style="padding:12px 14px;gap:10px">
-          <div style="display:flex;flex-wrap:wrap;gap:6px"><span class="key">Esc</span><span class="key">⌃</span><span class="key">⇧Tab</span><span class="key">Tab</span><span class="key">↑</span><span class="key">↓</span><span class="key">←</span><span class="key">→</span><span class="key">⏎</span><span class="key">⌃C</span><span class="key">⌃R</span><span class="key">1</span><span class="key">2</span><span class="key">3</span></div>
-          <div><div style="font-size:15px">自定义按键条 <span class="tbd">待定</span></div><div class="a-sub">增删、排序按键，或加自定义序列（如 ⌃R、⌃D）。</div></div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px"><span class="key">Esc</span><span class="key">⌃</span><span class="key">⌥</span><span class="key">⇧Tab</span><span class="key">Tab</span><span class="key">⌃C</span><span class="key">↑</span><span class="key">↓</span><span class="key">←</span><span class="key">→</span><span class="key">⏎</span><span class="key">1</span><span class="key">2</span><span class="key">3</span></div>
+          <div><div style="font-size:15px">自定义组合键面板（第二步）</div><div class="a-sub">增删、排序面板里的组合键，或加自定义序列。</div></div>
         </div>
         <div class="a-sec">终端</div>
         <div class="a-card">
@@ -1037,7 +1344,7 @@
         <li>「断开连接」：关闭连接（Mac 归还尺寸），停在 9b 样式的「已断开」页，点「连接」恢复。</li>
         <li>「重新配对」：删除 Keychain 里这台 Mac 的记录 → 1。Mac 上的设备记录不会自动删，需在 Mac 上 Revoke。</li>
         <li>字号改动立即生效：重算列 × 行发 <code>resize</code>，Mac 重发快照。</li>
-        <li>按键条 / 面板是否可自定义：键盘细节四点之一，待用户确认。</li>
+        <li>组合键面板可自定义增删：第二步做（2026-11-27 用户确认）。</li>
       </ol>
       <div class="screen-note">画布 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Settings">Settings</a> · 架构 §5 · 验收 A6、A12</div>
     </div>
@@ -1045,13 +1352,14 @@
 </section>
 
 <section id="open">
-  <h2><span class="no">7</span>待定项</h2>
-  <p>画布画了、但需求还没定的，以及画布与协议对不上的地方。前两条需要用户决定。</p>
+  <h2><span class="no">8</span>待定项</h2>
+  <p>画布画了、但需求还没定的，以及画布与协议对不上的地方。手动输入地址、三段是否合并、桌面是否切过去需要用户决定；键盘四点与新分支名规则 2026-11-27 已确认，移出本表。</p>
   <div class="table-wrap"><table>
     <thead><tr><th>项</th><th>画板</th><th>现状</th><th>推荐</th></tr></thead>
     <tbody>
       <tr><td>手动输入地址</td><td>1、2</td><td>决策只有扫码；手动输入要同时填地址和一次性 token</td><td>第一版去掉，只留扫码</td></tr>
-      <tr><td>键盘细节四点</td><td>6、7、8、11</td><td>调研已完成：第一版系统键盘 + 按键条 + 输入框；第二步功能键面板（F1–F12、Home / End / PgUp / PgDn、Alt、符号，无字母区）+ 长按 ⌃ 的 agent 快捷面板 + 滑动方向键；不做完整 PC 布局。待定：① 系统键盘收起时按键条是否常驻 ② ⌃ 粘滞方式 ③ 数字键固定还是按需 ④ 面板是否可自定义</td><td>等用户确认</td></tr>
+      <tr><td>项目与全部终端重叠</td><td>5、12</td><td>12 已按 checkout 列出全部 pane（含 Home）</td><td>合并成两段（收件箱 / 项目）；本稿按用户给的三段画</td></tr>
+      <tr><td>手机新开的会话 / worktree 桌面是否切过去</td><td>13b、14b</td><td>本稿按不切画</td><td>不切：桌面可能正有人在用</td></tr>
       <tr><td>收件箱第三行与分支名</td><td>4、5、10</td><td>「要批准 Bash：…」要从屏幕内容取；「用时 6m 12s」要记 turn 开始；分支名 <code>list</code> 不带</td><td>第一版只显示 <code>agentTask</code> 与 <code>agentSince</code> 时长，不显示分支</td></tr>
       <tr><td>Revoke 是否二次确认</td><td>3</td><td>画布直接 Revoke</td><td>不确认：误撤销的代价只是重新扫码</td></tr>
       <tr><td>桌面聚焦 pane 的标记</td><td>5</td><td><code>list</code> 有 <code>active</code>，画布没画</td><td>不标</td></tr>
@@ -1060,10 +1368,12 @@
 </section>
 
 <section id="log">
-  <h2><span class="no">8</span>更新记录</h2>
+  <h2><span class="no">9</span>更新记录</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>日期</th><th>变更</th></tr></thead>
     <tbody>
+      <tr><td>2026-11-27</td><td>用户确认全部建议：新分支名沿用 branchPrefix 自动生成、手机可改；⌃ / ⌥ 单击作用于下一个键、双击锁定；系统键盘收起时按键条常驻底部；数字键 1 / 2 / 3 固定显示；组合键面板可自定义增删（第二步）。从待定项移出，画板 6、11、14a、15 的说明同步</td></tr>
+      <tr><td>2026-11-26</td><td>新增项目层（D12–D14）：首页改三段（收件箱 / 项目 / 全部终端，选分段控件）；新画板 12 项目、13a 新会话、13b 正在启动、14a 新分支、14b 创建中、14c 创建失败、15 组合键面板（第二步）；流程总览与画板对照同步。键盘改为组合键为主：按键条改成 Esc / ⌃ / ⌥ / ⇧Tab 固定 + Tab、⌃C、方向键、⏎、1 / 2 / 3 横滑，去掉 F 键面板；待定项按新决策重写</td></tr>
       <tr><td>2026-11-26</td><td>用户确认首页做 agent 收件箱，移出待定项；按键条按键盘调研结论重画（左固定 Esc / ⌃ / ⇧Tab / Tab，中间横滑方向键、⏎、⌃C、⌃R、1 / 2 / 3），四点细节待确认</td></tr>
       <tr><td>2026-11-26</td><td>创建：把 Design 画布的 14 张画板按需求文档标准写成 HTML 设计稿，补流程总览、画板 ↔ 验收对照、每张画板的状态与交互说明、待定项</td></tr>
     </tbody>

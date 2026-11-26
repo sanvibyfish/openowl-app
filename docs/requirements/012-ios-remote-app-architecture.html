@@ -261,6 +261,7 @@
     <ol>
       <li><a href="#decisions">1 已定决策</a></li>
       <li><a href="#arch">2 现状与目标架构</a></li>
+      <li class="sub"><a href="#proj-now">2.1 项目与新会话的现状</a></li>
       <li><a href="#spike">3 SwiftTerm 验证结论</a></li>
       <li><a href="#changes">4 改动清单</a></li>
       <li><a href="#data">5 数据模型</a></li>
@@ -271,6 +272,8 @@
       <li class="sub"><a href="#f-size">7.3 接管与尺寸归属</a></li>
       <li class="sub"><a href="#f-bg">7.4 后台与重连</a></li>
       <li class="sub"><a href="#f-alert">7.5 App 内提醒</a></li>
+      <li class="sub"><a href="#f-new">7.6 在项目里新开 agent</a></li>
+      <li class="sub"><a href="#f-branch">7.7 新分支 + agent</a></li>
       <li><a href="#ios">8 iOS 端</a></li>
       <li><a href="#compat">9 兼容与旧版</a></li>
       <li><a href="#rollout">10 上线、回滚、删旧代码</a></li>
@@ -294,16 +297,16 @@
         <span class="chip">承接 REQ-010 路线 A</span>
         <span class="chip">依赖 REQ-005 agent 状态</span>
       </div>
-      <p class="thesis">在 iPhone 上接管 Mac 上 openOwl 正在跑的终端 pane（常跑 Claude Code / Codex）：看实时画面、打字、看 agent 状态。手机经 <strong>Tailscale 直连</strong>，扫码配对一次；Mac 先发<strong>当前屏快照作种子，再推 pty 原始字节流</strong>，手机用 SwiftTerm 渲染。</p>
+      <p class="thesis">在 iPhone 上接管 Mac 上 openOwl 正在跑的终端 pane（常跑 Claude Code / Codex）：看实时画面、打字、看 agent 状态。手机经 <strong>Tailscale 直连</strong>，扫码配对一次；Mac 先发<strong>当前屏快照作种子，再推 pty 原始字节流</strong>，手机用 SwiftTerm 渲染。手机还有<strong>项目</strong>这一层：按仓库列出主 checkout 和 worktree，可以在任一 checkout 里新开 agent，或一步建新分支并在里面启动 agent。</p>
       <div class="pair">
         <div class="goal"><div class="k">目标</div>替掉 REQ-010 路线 B（SSH + <code>openowl</code> CLI）：手机终端 App 拿 8fps 整屏快照自己重绘，2026-11-26 用户实测花屏、字宽错位，判定失败。原生 App 能接替后 CLI 下线。</div>
-        <div class="keep"><div class="k">不变的</div>桌面是唯一真相源；JSON 行控制协议和现有 op；size ownership、青色横幅与 Take back、Pin desktop size、接管记录；REQ-005 的 agent 四态。</div>
+        <div class="keep"><div class="k">不变的</div>桌面是唯一真相源；JSON 行控制协议和现有 op；size ownership、青色横幅与 Take back、Pin desktop size、接管记录；REQ-005 的 agent 四态；桌面 Create Worktree 的入口、命名规则与失败提示。</div>
       </div>
       <div class="docmeta">
         <div>设计稿：<a href="https://claude.ai/artifact/DdRgp6rx5Wb8czxSmYrVEP">REQ-012 设计稿</a>（源文件 <code>012-ios-remote-app-design.html</code>）</div>
         <div>本地摘要：<code>docs/requirements/REQ-012-ios-remote-app.md</code></div>
         <div>R2 备份：待指定 openOwl 私有桶，key <code>requirements/012-ios-remote-app-architecture.html</code></div>
-        <div>行号按 <code>feat/zed-ui</code> HEAD（9f388d8）与 ghostty fork <code>6f5e505</code> 核对。</div>
+        <div>行号按 <code>feat/zed-ui</code> HEAD（9c32e24；与 9f388d8 之间只有文档提交）与 ghostty fork <code>6f5e505</code> 核对。</div>
       </div>
     </header>
 
@@ -318,12 +321,15 @@
           <tr><td>D3</td><td>认证</td><td>照 herdrup 扫码配对一次：二维码含 Mac 的 Tailscale 地址 + 一次性 token，手机换长期设备凭证存 Keychain；Mac 列出已配对设备、可撤销；连接时不弹确认；不另做 TLS</td><td>取代 REQ-010「配对码 → device token」；WireGuard 链路已加密</td></tr>
           <tr><td>D4</td><td>渲染</td><td>SwiftTerm；快照种子 + 原始字节流，切点在解析器 ground 状态，带累计字节序号；覆写 <code>send</code> 丢掉 DA / DSR 等自动回复；锁精确版本</td><td>spike 字宽三方 0 不一致、种子 + 字节流逐格一致（§3）；1.99.x 是 2.0 预览</td></tr>
           <tr><td>D5</td><td>尺寸</td><td>沿用 REQ-010 §6.6 size ownership：接管时 pty 改手机列 × 行，桌面显示青色横幅、可 Take back；Pin desktop size 时手机只看；resize 后以 Mac 新快照为准</td><td>不依赖 SwiftTerm 本地 reflow</td></tr>
-          <tr><td>D6</td><td>输入</td><td>第一版：系统键盘 + 自制按键条（<code>inputAccessoryView</code>）+ 独立输入框，中文输完整再发。第二步加功能键面板与 agent 快捷面板。不做完整 PC 键盘布局（§8）。<span class="tbd">调研完成，细节待用户确认</span></td><td>未上屏的拼音不能进 pty；SwiftTerm 组字时不显示预编辑文字；完整 PC 布局会替换系统键盘、丢掉中文输入法</td></tr>
+          <tr><td>D6</td><td>输入</td><td>第一版：系统键盘 + 自制按键条（<code>inputAccessoryView</code>：Esc、⌃、⌥、⇧Tab、Tab、⌃C、↑ ↓ ← → 长按连发、⏎、1 / 2 / 3）+ ⌃ / ⌥ 修饰键配合系统键盘组合任意键 + 独立输入框，中文输完整再发。第二步加<strong>组合键面板</strong>（带说明、按场景分组，§8）。不做 F 键面板，不做完整 PC 键盘布局（2026-11-26 用户确认：F 键用处不大，主要是组合键）。细节（2026-11-27 用户确认）：⌃ / ⌥ 单击作用于下一个键、双击锁定（再点一下解锁）；系统键盘收起时按键条常驻底部；数字键 1 / 2 / 3 固定显示；组合键面板可自定义增删（第二步）。</td><td>未上屏的拼音不能进 pty；SwiftTerm 组字时不显示预编辑文字；完整 PC 布局会替换系统键盘、丢掉中文输入法</td></tr>
           <tr><td>D7</td><td>后台</td><td>不保活；切后台断开并归还尺寸，回前台（<code>scenePhase</code>）+ <code>NWPathMonitor</code> 重连</td><td>App Store 审核指南 2.5.4：定位 / 音频保活违规</td></tr>
           <tr><td>D8</td><td>提醒</td><td>第一版不做推送，只在 App 打开时显示 App 内横幅</td><td>推送路线未定（§14）</td></tr>
           <tr><td>D9</td><td>agent 状态</td><td>复用 REQ-005 四态：工作中 / 等你操作 / 刚做完 / 空闲（<code>openOwl/Features/Agents/AgentStatusStore.swift:29-34</code>），<code>list</code> 已带 <code>agentState</code> / <code>agentTask</code>（<code>openOwl/Remote/RemoteControlServer.swift:533-537</code>）</td><td>与桌面 Agents 区一致</td></tr>
           <tr><td>D10</td><td>分发</td><td>TestFlight / App Store，上传与审核用户自己处理</td><td>—</td></tr>
-          <tr><td>D11</td><td>首页</td><td>做 agent 收件箱：按「等你操作 → 工作中 → 刚做完」分组排序，点一行直接进入接管；另有「全部终端」视图，用分段控件切换（2026-11-26 用户确认）</td><td>手机上最常见的问题是「谁在等我」</td></tr>
+          <tr><td>D11</td><td>首页</td><td>做 agent 收件箱：按「等你操作 → 工作中 → 刚做完」分组排序，点一行直接进入接管（2026-11-26 用户确认）。首页用分段控件三段切换：收件箱 / 项目（D12）/ 全部终端；选分段而不是底部 tab，理由见设计稿 §2</td><td>手机上最常见的问题是「谁在等我」</td></tr>
+          <tr><td>D12</td><td>项目</td><td>手机端有项目这一层，三项都进第一版（2026-11-26 用户确认）：<ul><li><strong>项目页</strong>：和桌面侧栏一样按仓库分组，列主 checkout 和各 worktree，每个下面列它的终端 / agent 与状态</li><li><strong>在项目里新开 agent</strong>：选主 checkout 或 worktree → 选启动预设 → 可选第一句提示词 → Mac 在那个 Space 开新 tab 跑起来，手机直接进入接管（§7.6）</li><li><strong>新分支 + agent 一步完成</strong>：在仓库上点「新分支」→ Mac 按现有 Create Worktree 逻辑建 worktree → 在新 worktree 里启动所选预设，手机进入接管（§7.7）。分支名沿用 <code>branchPrefix</code> 自动生成（<code>&lt;branchPrefix&gt;/&lt;形容词&gt;-&lt;名词&gt;</code>，与桌面同一个 <code>BranchNameGenerator</code>），手机上可改（2026-11-27 用户确认）</li></ul></td><td>手机上除了「谁在等我」，常见的事是「在某个项目里再开一个 agent」；开 tab、建 worktree、按仓库分组桌面都有现成代码（§2.1）</td></tr>
+          <tr><td>D13</td><td>启动预设</td><td>固定三个：<code>claude --dangerously-skip-permissions</code>、<code>codex --yolo</code>、<code>pi</code>。预设名到命令行的映射只在 Mac 端（§6.5），手机只发预设名（2026-11-26 用户确认）</td><td>用户常用的三种 agent；命令行只在 Mac 一处维护，手机不拼命令</td></tr>
+          <tr><td>D14</td><td>范围</td><td>手机只能用 Mac 上已经加过的项目（包括侧栏「+」菜单里暂未展开的仓库），不能在手机上添加文件夹或 clone 仓库（2026-11-26 用户确认）</td><td>添加项目要在 Mac 上选目录、存安全书签（<code>openOwl/Features/Sidebar/ProjectStore.swift:245</code> <code>openProjectPicker</code>）</td></tr>
         </tbody>
       </table></div>
     </section>
@@ -452,6 +458,23 @@
           <tr><td><code>SettingsView.swift:228</code></td><td>页面改成「Tailscale 状态 + 配对二维码 + 已配对设备」，Pin 与接管记录保留</td><td>设计稿 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-MacPairing">MacPairing</a></td></tr>
         </tbody>
       </table></div>
+
+      <h3 id="proj-now">2.1 项目与新会话的现状</h3>
+      <p>结论：开 tab、建 worktree、按仓库分组三样桌面都有现成代码，缺的是协议入口和三处行为：<code>new</code> 不能指定 Space 且会抢桌面的当前 tab；<code>list</code> 没有仓库 / checkout 结构；Create Worktree 只能自动生成名字、会把桌面切过去、部分失败静默返回。</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>位置</th><th>现状</th><th>对手机的影响</th></tr></thead>
+        <tbody>
+          <tr><td><code>openOwl/Remote/RemoteControlServer.swift:362</code>、<code>:597-613</code> <code>createSession</code></td><td><code>new</code> 读 <code>cwd</code>、<code>command</code>，调 <code>workspace.newTab(makeActive: true, configuration:)</code>（:606），不传 namespace：tab 落在桌面当前选中的 Space，并变成桌面的当前 tab</td><td>要补目标 checkout；手机开的 tab 不能抢桌面焦点</td></tr>
+          <tr><td><code>openOwl/Features/Terminal/TerminalWorkspaceStore.swift:626-658</code> <code>newTab(makeActive:for:configuration:)</code></td><td>已支持指定 namespace（<code>owner = namespace ?? activeNamespace</code> :633）；<code>makeActive</code> 为真时直接改 <code>activeTabID</code>（:652），不管这个 tab 是不是当前 Space 的</td><td>不用改；调用方传 <code>for: .project(id)</code>、<code>makeActive: false</code></td></tr>
+          <tr><td><code>openOwl/Features/Terminal/TerminalWorkspaceView.swift:24-35</code>、<code>:86-95</code>；<code>TerminalPanel.swift:17-20</code></td><td>所有 namespace 的 tab 都挂载，只切 opacity，所以后台 Space 的 surface 也会建出来；没给 <code>workingDirectory</code> 时用的是<strong>当前选中</strong> Space 的路径（<code>cwdForActiveKind()</code> :30）</td><td>新 tab 必须显式带 checkout 路径作 cwd</td></tr>
+          <tr><td><code>RemoteControlServer.swift:323</code>、<code>:507-541</code> <code>sessions</code></td><td><code>list</code> 只回 pane 的扁平列表；<code>project</code> 是 Space 显示名（<code>spaceName</code> :545-554），没有仓库 / checkout 的 id、路径、分支</td><td>新增 <code>projects</code>；<code>list</code> 条目加 <code>checkout</code></td></tr>
+          <tr><td><code>openOwl/Features/Sidebar/SpaceSidebar.swift:6-56</code> <code>SpaceRow</code>、<code>:70-135</code> <code>SpaceSidebarModel</code></td><td>侧栏结构：Home，然后是有活跃 checkout 的仓库（有 tab 或被选中，<code>isLive</code> :105-107），仓库下主 checkout 在前、worktree 在后（<code>orderedProjectTabs</code>，<code>ProjectStore.swift:132-139</code>）；其余仓库收在「+」菜单（<code>inactiveRepositories</code>）。主 checkout 显示分支名（<code>sidebarTitle</code> :25-27）。行上不列终端，agent 在单独的 Agents 区（<code>openOwl/Features/Agents/AgentsSection.swift:105-121</code>）</td><td><code>projects</code> 直接用 <code>SpaceSidebarModel.current</code>（:124）生成，顺序与侧栏一致；手机在每个 checkout 下多列它的 pane</td></tr>
+          <tr><td><code>ProjectStore.swift:5-32</code> <code>ProjectItem</code></td><td>主 checkout 与 worktree 同一结构：<code>worktreeOf</code>（父仓库 id）、<code>worktreeBranch</code>、<code>lastBranch</code>、<code>branchPrefix</code>（只在根仓库上，<code>detectBranchPrefix</code> :347 从 git remote 推出）。项目列表存在 <code>~/.openowl/openowl.json</code>（:102-105）</td><td><code>projects</code> 的字段来源；手机不存项目</td></tr>
+          <tr><td><code>ProjectStore.swift:179-204</code> <code>createWorktree(for:)</code></td><td>无 <code>branchPrefix</code> 抛 <code>missingBranchPrefix</code>（:182-184）；同仓库正在建时静默 return（:185）；<code>permitsActiveContextChange()</code> 不通过也静默 return（:186，编辑器先存盘，<code>EditorStore.swift:460-467</code>）；名字由 <code>BranchNameGenerator.generate</code>（<code>openOwl/Shared/BranchNameGenerator.swift:23</code>，<code>&lt;prefix&gt;/&lt;形容词&gt;-&lt;名词&gt;</code>）生成，没有参数；<code>GitService.addWorktree</code>（<code>openOwl/Services/GitService.swift:616</code>）建到 <code>~/.openowl/workspace/projects/&lt;仓库&gt;/&lt;名&gt;</code>，分支已存在就直接检出（:634-636）；<code>insertWorktreeProject</code>（:412）入库；最后 <code>activateProject</code> 把桌面切到新 worktree（:203）</td><td>手机要：能传分支名、不切桌面、失败一律回错误</td></tr>
+          <tr><td><code>openOwl/Features/Sidebar/WorktreeActions.swift:125-139</code> <code>createWorktreeReportingFailure</code></td><td>桌面入口都走它：侧栏仓库标题与右键菜单（<code>SpaceSidebar.swift:284-286</code>）、命令面板（<code>openOwl/App/AppCommand.swift:252</code>）；失败弹 NSAlert</td><td>手机路径不能弹 Mac 的 Alert，错误回给手机</td></tr>
+          <tr><td><code>openOwl/Features/Agents/AgentStatusStore.swift:17-20</code> <code>AgentKind</code></td><td>只识别 <code>claude</code>、<code>codex</code></td><td><code>pi</code> 启动后没有四态，按普通终端显示（§13）</td></tr>
+        </tbody>
+      </table></div>
     </section>
 
     <section id="spike">
@@ -505,6 +528,18 @@
           <tr><td><code>openOwl/Features/Terminal/RemoteTakeoverBanner.swift</code></td><td><span class="tag transit">修改</span></td><td>横幅副标题 <code>"openowl attach · 47×22 · 18 min"</code> 的前缀换成设备名（iPhone 16 Pro）</td><td><code>:104-108</code>；设计稿 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-MacRemotePane">MacRemotePane</a></td></tr>
           <tr><td><code>openOwl/Remote/RemoteAccessReadiness.swift</code></td><td><span class="tag transit">修改</span></td><td>保留 <code>tailscaleStatus()</code>（:97）作为监听地址来源；<code>cliStatus</code>（:65）、Remote Login 检测（:78）、<code>connectCommands</code>（:136）随 CLI 删除</td><td>文件头注释 :4-5 写的就是 SSH 检测</td></tr>
           <tr><td><code>openOwl/App/SettingsView.swift</code></td><td><span class="tag transit">修改</span></td><td>页头文案（:243「openOwl itself never opens a port」不再成立）改写；<code>readinessCard</code>（:307-346）改成 Tailscale 状态 + Pair an iPhone 二维码 + New code；新增 Paired devices 列表（名称、Connected now / Last connected、Revoke）；删「Connect from your phone」（:250-260）；Pin desktop size（:262-274）与 Recent takeovers（:277-291）保留</td><td>设计稿 MacPairing</td></tr>
+          <tr><td><code>openOwl/Remote/RemoteControlServer.swift</code>（项目与新会话）</td><td><span class="tag transit">修改</span></td><td>
+            <ul>
+              <li>新增 <code>projects</code>：用 <code>SpaceSidebarModel.current</code>（<code>SpaceSidebar.swift:124</code>）取仓库 / checkout 与顺序，<code>live</code> 为假的仓库也带上；把 <code>sessions()</code>（:507）的条目按 <code>workspace.location(of:)</code>（<code>TerminalWorkspaceStore.swift:1065</code>）归到各 checkout；每个有 <code>branchPrefix</code> 的仓库附一个 <code>suggestedBranch</code>（<code>BranchNameGenerator.generate</code>）</li>
+              <li><code>new</code>（:362，<code>createSession</code> :597）：读 <code>checkout</code> / <code>preset</code> / <code>prompt</code>；有 <code>checkout</code> 时 <code>newTab(makeActive: false, for: .project(id), configuration:)</code>，<code>workingDirectory</code> 取该 checkout 的 <code>path</code>，preset 编成 <code>initialInput</code>（§6.5）；等 <code>ghostty.surface(for:)</code> 有值再回 <code>id</code>，<span class="tbd">超时实现时定</span></li>
+              <li>新增 <code>worktree.create</code>：<code>Task</code> 里 await ProjectStore 新入口，成功后按 <code>preset</code> 走与 <code>new</code> 同一段开 tab 代码</li>
+              <li><code>sessions()</code> 条目加 <code>checkout</code>（项目 id；Home 为 <code>"home"</code>）</li>
+              <li>请求可带 <code>req</code>，响应原样带回（§6.2）</li>
+              <li><code>projects</code>（:52）已注入，初始化不用改</li>
+            </ul></td><td><code>:323</code>、<code>:362</code>、<code>:507-554</code>、<code>:597-613</code></td></tr>
+          <tr><td><code>openOwl/Features/Sidebar/ProjectStore.swift</code></td><td><span class="tag transit">修改</span></td><td><code>createWorktree(for:)</code>（:179）改成调新入口 <code>createWorktree(for:branch:activate:) async throws -&gt; ProjectItem</code>：<code>branch</code> 为 nil 时照旧 <code>BranchNameGenerator</code>；<code>activate: false</code> 时不走 <code>permitsActiveContextChange()</code>、不 <code>activateProject</code>；同仓库正在建抛 <code>.busy</code>；手机传的名字先过 <code>git check-ref-format --branch</code>，不过抛 <code>.invalidBranchName</code>。旧入口传 <code>branch: nil, activate: true</code> 并吞掉 <code>.busy</code>，桌面行为不变。<code>WorktreeCreationError</code>（:42-51）加这两个 case</td><td>:179-204、:42-51；§2.1</td></tr>
+          <tr><td><code>openOwl/Services/GitService.swift</code></td><td><span class="tag retire">不改</span></td><td><code>addWorktree(branch:dirName:)</code>（:616）照用。手机传了已存在的分支名时就是检出它（:634-636）；它已被别的 worktree 检出时 git 报错，原文回给手机</td><td>§6.4 <code>git failed</code></td></tr>
+          <tr><td><code>TerminalWorkspaceStore.swift</code>、<code>WorktreeActions.swift</code>、<code>SpaceSidebar.swift</code>、<code>AppCommand.swift</code></td><td><span class="tag retire">不改</span></td><td><code>newTab(makeActive:for:configuration:)</code> 已够用；桌面 Create Worktree 入口照旧；手机建 worktree 时侧栏仓库标题照样转圈（<code>isCreatingWorktree</code>，<code>SpaceSidebar.swift:251</code>、<code>:381</code>）</td><td>§2.1</td></tr>
         </tbody>
       </table></div>
 
@@ -515,9 +550,10 @@
           <tr><td>工程</td><td><span class="tag long">新增</span></td><td><code>project.yml</code> 加 iOS App target（现在只有 macOS 的 <code>openOwl</code> :27 和 <code>openOwlTests</code> :105）；SPM 锁 SwiftTerm 精确版本；相机权限文案。target 名 <span class="tbd">实现时定</span></td><td>spike <code>Package.swift:18</code></td></tr>
           <tr><td>连接</td><td><span class="tag long">新增</span></td><td><code>NWConnection</code>（TCP）+ JSON 行编解码；协议模型写成 <code>Codable</code>（只在 iOS 端；Mac 端沿用字典写法，只两处用，不建共享包）</td><td>§6</td></tr>
           <tr><td>配对</td><td><span class="tag long">新增</span></td><td>扫码 → 解析 <code>openowl://pair</code> → 连地址 → <code>pair</code> → 凭证写 Keychain</td><td>Main、Scan</td></tr>
-          <tr><td>首页</td><td><span class="tag long">新增</span></td><td>收件箱 / 全部终端两段（D11），数据来自 <code>list</code></td><td>Inbox、AllTerminals</td></tr>
+          <tr><td>首页</td><td><span class="tag long">新增</span></td><td>收件箱 / 项目 / 全部终端三段（D11、D12），数据来自 <code>list</code> 与 <code>projects</code></td><td>设计稿 4、12、5</td></tr>
+          <tr><td>新会话 / 新分支</td><td><span class="tag long">新增</span></td><td>新会话面板（三个预设 + 可选提示词）→ <code>new</code>；新分支面板（分支名预填 <code>suggestedBranch</code>、可改，预设，提示词）→ <code>worktree.create</code>；创建中、失败、启动中三态；成功后直接 <code>attach</code></td><td>设计稿 13a、13b、14a–14c；§7.6、§7.7</td></tr>
           <tr><td>接管页</td><td><span class="tag long">新增</span></td><td>SwiftTerm <code>TerminalView</code> 子类：覆写 <code>send</code> 丢查询回复；快照种子 + 字节流喂入；Pin 时固定网格放进可缩放容器</td><td>Takeover、Landscape</td></tr>
-          <tr><td>输入</td><td><span class="tag long">新增</span></td><td>系统键盘 + 按键条 <code>inputAccessoryView</code> + 独立输入框（§8）。<span class="tbd">调研完成，细节待用户确认</span></td><td>Takeover、Compose</td></tr>
+          <tr><td>输入</td><td><span class="tag long">新增</span></td><td>第一版：系统键盘 + 按键条 <code>inputAccessoryView</code>（含 ⌃ / ⌥ 修饰键）+ 独立输入框；第二步：组合键面板，可自定义增删（§8）</td><td>设计稿 6、7、15</td></tr>
           <tr><td>生命周期与提醒</td><td><span class="tag long">新增</span></td><td><code>scenePhase</code> + <code>NWPathMonitor</code> 断开 / 重连；App 内横幅</td><td>Reconnecting、Unreachable、SessionEnded、InAppBanner</td></tr>
           <tr><td>设置</td><td><span class="tag long">新增</span></td><td>已连接的 Mac、断开连接、重新配对、字号</td><td>Settings</td></tr>
         </tbody>
@@ -538,7 +574,7 @@
 
     <section id="data">
       <h2><span class="no">5</span>数据模型</h2>
-      <p>没有数据库。Mac 端新增三类本地记录，iPhone 一类；协议新增字段见 §6。</p>
+      <p>没有数据库。Mac 端新增三类本地记录，iPhone 一类；协议新增字段见 §6。项目与 worktree 沿用 <code>ProjectStore</code> 现有存储（<code>~/.openowl/openowl.json</code>，<code>ProjectStore.swift:102-105</code>），手机每次用 <code>projects</code> 现取，不落本地。</p>
       <div class="table-wrap"><table>
         <thead><tr><th>记录</th><th>存哪</th><th>字段</th><th>一条代表什么</th></tr></thead>
         <tbody>
@@ -572,14 +608,17 @@
         <tbody>
           <tr><td><code>pair</code> <span class="tag long">新增</span></td><td>c→s</td><td>无（只限 TCP）</td><td><code>{op:"pair", token, deviceId, deviceName}</code></td><td><code>{ok:true, credential, macId, macName}</code></td><td><code>bad token</code>（不存在 / 已用 / 已作废）后断开</td></tr>
           <tr><td><code>hello</code> <span class="tag transit">变更</span></td><td>c→s</td><td>TCP 上即认证</td><td><code>{op:"hello", proto:2, deviceId, credential, client:"ios/&lt;版本&gt;"}</code>；unix 上照旧不带凭证</td><td>现有 <code>{ok, proto, app, host, pid}</code>（:314-320）+ <code>macId</code>、<code>macName</code></td><td><code>unpaired</code>；客户端 proto 不支持 → <code>{ok:false, error:"proto", proto:&lt;Mac 版本&gt;}</code></td></tr>
-          <tr><td><code>list</code> <span class="tag transit">变更</span></td><td>c→s</td><td>已认证</td><td><code>{op:"list"}</code></td><td><code>{ok, sessions:[{id, project, tab, tabIndex, cols, rows, active, title?, cwd?, foreground?, agent?, status, agentState?, agentTask?, agentSince?}]}</code>；<code>agentSince</code> 为新增（ISO 8601，取 <code>AgentPaneStatus.since</code>，<code>AgentStatusStore.swift:42</code>）</td><td>—</td></tr>
+          <tr><td><code>list</code> <span class="tag transit">变更</span></td><td>c→s</td><td>已认证</td><td><code>{op:"list"}</code></td><td><code>{ok, sessions:[{id, project, checkout, tab, tabIndex, cols, rows, active, title?, cwd?, foreground?, agent?, status, agentState?, agentTask?, agentSince?}]}</code>；新增 <code>agentSince</code>（ISO 8601，取 <code>AgentPaneStatus.since</code>，<code>AgentStatusStore.swift:42</code>）和 <code>checkout</code>（所在项目 id，Home 为 <code>"home"</code>）</td><td>—</td></tr>
           <tr><td><code>attach</code> <span class="tag transit">变更</span></td><td>c→s</td><td>已认证</td><td><code>{op:"attach", id, cols, rows, resize?, stream?}</code>；<code>stream:true</code> 为新增</td><td><code>{ok, proto}</code>，随后 <code>meta</code> 与 <code>snapshot</code>（:430-441）</td><td><code>no such session</code>（:399）</td></tr>
           <tr><td><code>snapshot</code> <span class="tag transit">变更</span></td><td>s→c</td><td>—</td><td>—</td><td>stream 模式：<code>{t:"snapshot", byteSeq, cols, rows, vt}</code>，只在 ground 取；旧模式不变 <code>{t, seq, cols, rows, vt}</code>（:479-485）</td><td>—</td></tr>
           <tr><td><code>stream</code> <span class="tag long">新增</span></td><td>s→c</td><td>—</td><td>—</td><td><code>{t:"stream", byteSeq, data}</code>：<code>data</code> base64，<code>byteSeq</code> 是 <code>data</code> 第一个字节的序号</td><td>—</td></tr>
           <tr><td><code>meta</code> <span class="tag transit">变更</span></td><td>s→c</td><td>—</td><td>—</td><td>现有 <code>{t:"meta", id, title, cwd, tab, foreground, status}</code>（:489-504）+ <code>size</code>：<code>remote</code> / <code>desktop</code> / <code>pinned</code></td><td>—</td></tr>
           <tr><td><code>sync</code></td><td>c→s</td><td>已认证</td><td><code>{op:"sync"}</code></td><td>重发快照 + meta（:380-386）；stream 模式下快照带 <code>byteSeq</code></td><td><code>not attached</code></td></tr>
           <tr><td><code>input</code> / <code>paste</code> / <code>resize</code> / <code>detach</code></td><td>c→s</td><td>已认证</td><td>不变（:329-349）：<code>input{data:base64}</code>、<code>paste{text}</code>、<code>resize{cols, rows}</code>（只在 <code>ownsSize</code> 时生效）</td><td>不变</td><td><code>input needs base64 data</code></td></tr>
-          <tr><td><code>preview</code> / <code>status</code> / <code>send</code> / <code>new</code></td><td>c→s</td><td>已认证</td><td>不变（:351-390）；App 不暴露 <code>new</code></td><td>不变</td><td>不变</td></tr>
+          <tr><td><code>preview</code> / <code>status</code> / <code>send</code></td><td>c→s</td><td>已认证</td><td>不变（:351-390）</td><td>不变</td><td>不变</td></tr>
+          <tr><td><code>projects</code> <span class="tag long">新增</span></td><td>c→s</td><td>已认证</td><td><code>{op:"projects"}</code></td><td><code>{ok, home:{panes:[…]}, repositories:[{id, name, path, live, creating, branchPrefix?, suggestedBranch?, checkouts:[{id, kind:"main"|"worktree", name, path, branch?, panes:[…]}]}]}</code>。顺序同桌面侧栏；<code>live:false</code> 是侧栏「+」菜单里的仓库；<code>creating</code> 取 <code>isCreatingWorktree</code>；<code>panes</code> 每项与 <code>list.sessions</code> 同结构</td><td>—</td></tr>
+          <tr><td><code>new</code> <span class="tag transit">变更</span></td><td>c→s</td><td>已认证</td><td><code>{op:"new", checkout?, preset?, prompt?, cwd?, command?, req?}</code>。<code>checkout</code> 是 <code>projects</code> 里的 checkout id；<code>preset</code> 为 <code>claude</code> / <code>codex</code> / <code>pi</code>（§6.5）；<code>prompt</code> 只在有 <code>preset</code> 时用。App 不发 <code>cwd</code> / <code>command</code>。不带新字段时与现在相同（当前 Space、<code>makeActive: true</code>，:597-613）</td><td><code>{ok, id, checkout, req?}</code>，<code>id</code> 为新 pane，surface 建好后才回</td><td><code>no such project</code>、<code>bad preset</code>、<code>could not create session</code>（:609）</td></tr>
+          <tr><td><code>worktree.create</code> <span class="tag long">新增</span></td><td>c→s</td><td>已认证</td><td><code>{op:"worktree.create", repository, branch?, preset?, prompt?, req}</code>。<code>repository</code> 是根仓库 id；<code>branch</code> 省略时 Mac 按 <code>BranchNameGenerator</code> 生成</td><td><code>{ok, checkout:{id, kind:"worktree", name, path, branch}, id?, req}</code>；带 <code>preset</code> 时 <code>id</code> 为新 pane。worktree 建成但开 tab 失败时仍 <code>ok:true</code>，带 <code>checkout</code> 与 <code>sessionError</code></td><td><code>no such project</code>、<code>no branch prefix</code>、<code>worktree busy</code>、<code>bad branch name</code>、<code>git failed</code>（带 <code>detail</code>）、<code>bad preset</code></td></tr>
         </tbody>
       </table></div>
 
@@ -590,6 +629,39 @@
         <li>尺寸变化后 Mac 主动发新快照，客户端以它为准，不用 SwiftTerm 本地 reflow。</li>
         <li>SwiftTerm 对 DA / DSR 等查询生成的回复一律丢弃；只有按键条、输入框、硬件键盘走 <code>input</code> / <code>paste</code>。</li>
         <li>Mac 端积压超上限时清空、重发快照，客户端按第一条重置（herdr-core「落后整屏重绘」同类做法）。</li>
+        <li>请求可带 <code>req</code>（字符串），响应原样带回。<code>worktree.create</code> 要跑 git、<code>new</code> 要等 surface，回得晚，期间同一连接上的其他请求可能先回；iOS 端按 <code>req</code> 配对。不带 <code>req</code> 的旧客户端照旧按顺序读。</li>
+        <li><code>projects</code> 在进项目页、下拉刷新、<code>new</code> / <code>worktree.create</code> 成功后各拉一次；pane 状态的刷新与收件箱同一机制（§7.5）。</li>
+      </ul>
+
+      <h3>6.4 新增 op 的错误</h3>
+      <p>格式与现有错误一致：<code>{"ok":false,"error":"…"}</code>，错误串定义在 <code>RemoteControlServer.swift</code>（与 <code>no such session</code> 同处），手机文案在 iOS 端。</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>error</th><th>什么时候</th><th>手机怎么显示</th></tr></thead>
+        <tbody>
+          <tr><td><code>no such project</code></td><td><code>checkout</code> / <code>repository</code> 不在 <code>ProjectStore.projects</code> 里（Mac 上刚移除）</td><td>提示「这个项目已在 Mac 上移除」，刷新 <code>projects</code>（画板 14c 同样式）</td></tr>
+          <tr><td><code>no branch prefix</code></td><td>根仓库 <code>branchPrefix</code> 为 nil（<code>WorktreeCreationError.missingBranchPrefix</code>，<code>ProjectStore.swift:42-51</code>）</td><td><code>projects</code> 里没有 <code>branchPrefix</code> 时「新分支」先置灰；仍收到时进 14c</td></tr>
+          <tr><td><code>worktree busy</code></td><td>同仓库正在建（<code>creatingWorktreeRootIDs</code>，:66、:185），桌面或另一台手机发起的都算</td><td>14c：「Mac 上正在为这个仓库建 worktree，稍后再试」</td></tr>
+          <tr><td><code>bad branch name</code></td><td>手机传的名字过不了 <code>git check-ref-format --branch</code></td><td>14a 输入框下红字，不离开面板</td></tr>
+          <tr><td><code>git failed</code> + <code>detail</code></td><td><code>git worktree add</code> 失败：分支已被别的 worktree 检出、目录已存在、找不到默认分支（<code>detectMainBranch</code>）</td><td>14c 显示 <code>detail</code> 原文，可回 14a 改名</td></tr>
+          <tr><td><code>bad preset</code></td><td><code>preset</code> 不是三者之一</td><td>只会在 App 与 Mac 版本不一致时出现：提示更新</td></tr>
+          <tr><td><code>could not create session</code></td><td>开 tab 后等不到 surface（现有文案，:609）</td><td>13b 失败态：「Mac 上没能打开终端」+ 重试</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>6.5 启动预设</h3>
+      <p>结论：预设在 Mac 上拼成一行命令，作为 <code>initialInput</code> 敲进新 tab 的登录 shell；提示词作为 agent 的位置参数。三个 CLI 都支持「交互模式 + 初始提示词」（本机 <code>--help</code> 核对）。</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>preset</th><th>命令行</th><th>带提示词</th><th>agent 状态</th></tr></thead>
+        <tbody>
+          <tr><td><code>claude</code></td><td><code>claude --dangerously-skip-permissions</code></td><td><code>claude --dangerously-skip-permissions -- '&lt;prompt&gt;'</code>；Claude Code 2.1.332 <code>Usage: claude [options] [command] [prompt]</code></td><td>四态（<code>AgentKind.claude</code>）</td></tr>
+          <tr><td><code>codex</code></td><td><code>codex --yolo</code>（<code>--dangerously-bypass-approvals-and-sandbox</code> 的别名，codex-cli 0.164.0 接受）</td><td><code>codex --yolo -- '&lt;prompt&gt;'</code>；<code>Usage: codex [OPTIONS] [PROMPT]</code></td><td>四态（<code>AgentKind.codex</code>）</td></tr>
+          <tr><td><code>pi</code></td><td><code>pi</code></td><td><code>pi -- '&lt;prompt&gt;'</code>；pi 1.4.0 <code>pi [options] [--] [@files...] [messages...]</code>，不加 <code>--</code> 时 <code>@</code> 开头的提示词会被当成文件</td><td>无：<code>AgentKind</code> 不含 pi（§13）</td></tr>
+        </tbody>
+      </table></div>
+      <ul>
+        <li>走 <code>TerminalSurfaceConfiguration.initialInput</code>（<code>TerminalWorkspaceStore.swift:58</code> → <code>openOwl/Ghostty/GhosttyTerminal.swift:337</code> → fork <code>src/apprt/embedded.zig:591</code>）：Ghostty 在 shell 起来时把这串写进 pty，等于用户在自己的 shell 里敲命令，末尾补 <code>\r</code>。</li>
+        <li>不用 <code>configuration.command</code>：带参数的 command 走 <code>/bin/sh -c</code>（fork <code>src/config/Config.zig:1139</code>），不读用户 zshrc 里的 PATH（本机 <code>claude</code> 在 <code>~/.local/bin</code>、<code>codex</code> 在 <code>~/.bun/bin</code>），而且 agent 一退出 pane 就关了。走 <code>initialInput</code> 时 agent 退出回到 shell，和用户手动开的一样。</li>
+        <li>提示词用单引号包起来，内部的 <code>'</code> 换成 <code>'\''</code>。<code>--</code> 分隔三个 CLI 的 help 都写了，<span class="tbd">实现时各实测一次</span>。</li>
       </ul>
     </section>
 
@@ -790,6 +862,98 @@
           <tr><td>送达方式</td><td>轮询 <code>list</code>（零协议改动）或 server 在状态变化时推 <code>{t:"agents", sessions}</code>；<span class="tbd">实现时定</span></td><td>二者都不影响其他流程</td></tr>
         </tbody>
       </table></div>
+
+      <h3 id="f-new">7.6 在项目里新开 agent</h3>
+      <p>手机只发 checkout id 和预设名，路径、命令行都在 Mac 上解析；新 tab 开在那个 checkout 的 Space 里，不抢桌面当前 tab。界面见设计稿 <a href="https://claude.ai/artifact/DdRgp6rx5Wb8czxSmYrVEP#b12">12 项目页</a>、<a href="https://claude.ai/artifact/DdRgp6rx5Wb8czxSmYrVEP#b13a">13a 新会话</a>、<a href="https://claude.ai/artifact/DdRgp6rx5Wb8czxSmYrVEP#b13b">13b 正在启动</a>。</p>
+      <figure><div class="diagram-box">
+<svg class="dg wide" viewBox="0 0 880 640" width="100%" role="img" aria-label="新开 agent 时序：手机取项目列表，选 checkout 与预设后发 new，Mac 在该 Space 开 tab 并在 shell 里启动 agent，手机随后接管">
+<defs><marker id="a8" viewBox="0 0 10 10" refX="0.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="actor" x="15" y="16" width="150" height="38" rx="8"/><text class="label" x="90" y="40" text-anchor="middle">iPhone App</text>
+<rect class="actor" x="245" y="16" width="170" height="38" rx="8"/><text class="label code" x="330" y="40" text-anchor="middle">RemoteControlServer</text>
+<rect class="actor" x="475" y="16" width="190" height="38" rx="8"/><text class="label code" x="570" y="40" text-anchor="middle">TerminalWorkspaceStore</text>
+<rect class="actor" x="715" y="16" width="150" height="38" rx="8"/><text class="label" x="790" y="40" text-anchor="middle">新 pane（shell）</text>
+<path class="lifeline" d="M90,54 L90,580"/><path class="lifeline" d="M330,54 L330,580"/><path class="lifeline" d="M570,54 L570,580"/><path class="lifeline" d="M790,54 L790,580"/>
+<circle class="step" cx="104" cy="100" r="9"/><text class="step-num" x="104" y="104" text-anchor="middle">1</text>
+<path class="edge" d="M116,100 L321,100" marker-end="url(#a8)"/><text class="msg" x="218" y="92" text-anchor="middle">projects</text>
+<circle class="step" cx="316" cy="140" r="9"/><text class="step-num" x="316" y="144" text-anchor="middle">2</text>
+<path class="edge edge-dashed" d="M304,140 L99,140" marker-end="url(#a8)"/><text class="msg" x="200" y="132" text-anchor="middle">仓库 → checkout → pane</text>
+<circle class="step" cx="76" cy="172" r="9"/><text class="step-num" x="76" y="176" text-anchor="middle">3</text>
+<path class="edge" d="M90,182 L125,182 L125,200 L99,200" marker-end="url(#a8)"/><text class="msg" x="132" y="195" text-anchor="start">13a 选预设、写提示词</text>
+<circle class="step" cx="104" cy="250" r="9"/><text class="step-num" x="104" y="254" text-anchor="middle">4</text>
+<path class="edge" d="M116,250 L321,250" marker-end="url(#a8)"/><text class="msg" x="218" y="242" text-anchor="middle">new{checkout, preset, prompt}</text>
+<circle class="step" cx="316" cy="282" r="9"/><text class="step-num" x="316" y="286" text-anchor="middle">5</text>
+<path class="edge" d="M330,292 L365,292 L365,310 L339,310" marker-end="url(#a8)"/><text class="msg" x="372" y="305" text-anchor="start">checkout → path；preset → initialInput</text>
+<circle class="step" cx="344" cy="360" r="9"/><text class="step-num" x="344" y="364" text-anchor="middle">6</text>
+<path class="edge" d="M356,360 L561,360" marker-end="url(#a8)"/><text class="msg" x="458" y="352" text-anchor="middle">newTab(for: .project(id))</text><text class="msg" x="458" y="378" text-anchor="middle">makeActive: false · cwd = path</text>
+<circle class="step" cx="584" cy="420" r="9"/><text class="step-num" x="584" y="424" text-anchor="middle">7</text>
+<path class="edge" d="M596,420 L781,420" marker-end="url(#a8)"/><text class="msg" x="688" y="412" text-anchor="middle">挂载 → surface 建好</text>
+<circle class="step" cx="804" cy="452" r="9"/><text class="step-num" x="804" y="456" text-anchor="middle">8</text>
+<path class="edge" d="M790,462 L755,462 L755,480 L781,480" marker-end="url(#a8)"/><text class="msg" x="748" y="475" text-anchor="end">shell 读到 initialInput → agent 启动</text>
+<circle class="step" cx="316" cy="520" r="9"/><text class="step-num" x="316" y="524" text-anchor="middle">9</text>
+<path class="edge edge-dashed" d="M304,520 L99,520" marker-end="url(#a8)"/><text class="msg" x="200" y="512" text-anchor="middle">surface 就绪后 {ok, id, req}</text>
+<circle class="step" cx="104" cy="560" r="9"/><text class="step-num" x="104" y="564" text-anchor="middle">10</text>
+<path class="edge" d="M116,560 L321,560" marker-end="url(#a8)"/><text class="msg" x="218" y="552" text-anchor="middle">attach{id, stream} → §7.2</text>
+<rect class="note" x="20" y="592" width="840" height="34" rx="6"/><text class="note-text" x="440" y="614" text-anchor="middle">桌面：该 Space 的 TabStrip 多一个 tab，当前 Space 与当前 tab 不变；侧栏该行出现 iPhone 标记（SpaceSidebar.swift:418-423）</text>
+</svg>
+      </div><figcaption>手机在 13b 等第 9 步的回包，attach 拿到首帧后切成 6。</figcaption></figure>
+      <div class="table-wrap"><table>
+        <thead><tr><th>位置</th><th>改动</th><th>原因</th></tr></thead>
+        <tbody>
+          <tr><td><code>RemoteControlServer.swift:597</code> <code>createSession</code></td><td>有 <code>checkout</code>：查 <code>ProjectStore.projects</code> 取 <code>path</code>；<code>newTab(makeActive: false, for: .project(id), configuration:)</code>，configuration 带 <code>workingDirectory</code> 与 <code>initialInput</code>；pump 周期里等 <code>ghostty.surface(for:)</code> 有值再回</td><td>步骤 5–9；不等的话手机马上 <code>attach</code> 会撞 <code>no such session</code>（:397-400）</td></tr>
+          <tr><td><code>TerminalWorkspaceStore.swift:626</code> <code>newTab</code></td><td>不改</td><td>步骤 6；<code>makeActive: false</code> 不动 <code>activeTabID</code>（:652）</td></tr>
+          <tr><td><code>RemoteControlServer.swift:507</code> <code>sessions</code></td><td>条目加 <code>checkout</code></td><td>项目页、收件箱共用一份 pane 数据</td></tr>
+          <tr><td>iOS 项目页、新会话面板</td><td><code>projects</code> 拉列表；<code>new</code> 带 <code>req</code>；回包后直接 <code>attach</code></td><td>步骤 1–4、10</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3 id="f-branch">7.7 新分支 + agent</h3>
+      <p>Mac 复用 Create Worktree 的建分支逻辑，但走不切桌面、失败必回错误的新入口；建好后与 7.6 第 5–9 步相同。界面见设计稿 <a href="https://claude.ai/artifact/DdRgp6rx5Wb8czxSmYrVEP#b14a">14a 新分支</a>、<a href="https://claude.ai/artifact/DdRgp6rx5Wb8czxSmYrVEP#b14b">14b 创建中</a>、<a href="https://claude.ai/artifact/DdRgp6rx5Wb8czxSmYrVEP#b14c">14c 创建失败</a>。</p>
+      <figure><div class="diagram-box">
+<svg class="dg wide" viewBox="0 0 880 760" width="100%" role="img" aria-label="新分支加 agent 时序：手机发 worktree.create，ProjectStore 校验后调 git worktree add，入库后开 tab 启动预设，手机接管">
+<defs><marker id="a9" viewBox="0 0 10 10" refX="0.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="actor" x="15" y="16" width="150" height="38" rx="8"/><text class="label" x="90" y="40" text-anchor="middle">iPhone App</text>
+<rect class="actor" x="245" y="16" width="170" height="38" rx="8"/><text class="label code" x="330" y="40" text-anchor="middle">RemoteControlServer</text>
+<rect class="actor" x="485" y="16" width="170" height="38" rx="8"/><text class="label code" x="570" y="40" text-anchor="middle">ProjectStore</text>
+<rect class="actor" x="715" y="16" width="150" height="38" rx="8"/><text class="label" x="790" y="40" text-anchor="middle">GitService · git</text>
+<path class="lifeline" d="M90,54 L90,700"/><path class="lifeline" d="M330,54 L330,700"/><path class="lifeline" d="M570,54 L570,700"/><path class="lifeline" d="M790,54 L790,700"/>
+<circle class="step" cx="104" cy="100" r="9"/><text class="step-num" x="104" y="104" text-anchor="middle">1</text>
+<path class="edge" d="M116,100 L321,100" marker-end="url(#a9)"/><text class="msg" x="218" y="92" text-anchor="middle">projects</text>
+<circle class="step" cx="316" cy="140" r="9"/><text class="step-num" x="316" y="144" text-anchor="middle">2</text>
+<path class="edge edge-dashed" d="M304,140 L99,140" marker-end="url(#a9)"/><text class="msg" x="200" y="132" text-anchor="middle">branchPrefix, suggestedBranch</text>
+<circle class="step" cx="76" cy="172" r="9"/><text class="step-num" x="76" y="176" text-anchor="middle">3</text>
+<path class="edge" d="M90,182 L125,182 L125,200 L99,200" marker-end="url(#a9)"/><text class="msg" x="132" y="195" text-anchor="start">14a 预填名字，可改</text>
+<circle class="step" cx="104" cy="250" r="9"/><text class="step-num" x="104" y="254" text-anchor="middle">4</text>
+<path class="edge" d="M116,250 L321,250" marker-end="url(#a9)"/><text class="msg" x="218" y="242" text-anchor="middle">worktree.create{repository, branch, …}</text>
+<circle class="step" cx="344" cy="300" r="9"/><text class="step-num" x="344" y="304" text-anchor="middle">5</text>
+<path class="edge" d="M356,300 L561,300" marker-end="url(#a9)"/><text class="msg" x="458" y="292" text-anchor="middle">createWorktree(for:branch:)</text><text class="msg" x="458" y="318" text-anchor="middle">activate: false</text>
+<circle class="step" cx="556" cy="342" r="9"/><text class="step-num" x="556" y="346" text-anchor="middle">6</text>
+<path class="edge" d="M570,352 L535,352 L535,370 L561,370" marker-end="url(#a9)"/><text class="msg" x="528" y="365" text-anchor="end">无 prefix / 正在建 / 名字不合法 → 抛错</text>
+<circle class="step" cx="584" cy="420" r="9"/><text class="step-num" x="584" y="424" text-anchor="middle">7</text>
+<path class="edge" d="M596,420 L781,420" marker-end="url(#a9)"/><text class="msg" x="688" y="412" text-anchor="middle">addWorktree(branch, dirName)</text>
+<circle class="step" cx="776" cy="460" r="9"/><text class="step-num" x="776" y="464" text-anchor="middle">8</text>
+<path class="edge edge-dashed" d="M764,460 L579,460" marker-end="url(#a9)"/><text class="msg" x="672" y="452" text-anchor="middle">worktree 路径 / git stderr</text>
+<circle class="step" cx="556" cy="492" r="9"/><text class="step-num" x="556" y="496" text-anchor="middle">9</text>
+<path class="edge" d="M570,502 L535,502 L535,520 L561,520" marker-end="url(#a9)"/><text class="msg" x="528" y="515" text-anchor="end">insertWorktreeProject，不切桌面</text>
+<circle class="step" cx="556" cy="560" r="9"/><text class="step-num" x="556" y="564" text-anchor="middle">10</text>
+<path class="edge edge-dashed" d="M544,560 L339,560" marker-end="url(#a9)"/><text class="msg" x="442" y="552" text-anchor="middle">ProjectItem（新 worktree）</text>
+<circle class="step" cx="316" cy="592" r="9"/><text class="step-num" x="316" y="596" text-anchor="middle">11</text>
+<path class="edge" d="M330,602 L365,602 L365,620 L339,620" marker-end="url(#a9)"/><text class="msg" x="372" y="615" text-anchor="start">有 preset：同 7.6 第 5–9 步</text>
+<circle class="step" cx="316" cy="660" r="9"/><text class="step-num" x="316" y="664" text-anchor="middle">12</text>
+<path class="edge edge-dashed" d="M304,660 L99,660" marker-end="url(#a9)"/><text class="msg" x="200" y="652" text-anchor="middle">{ok, checkout, id, req}</text>
+<circle class="step" cx="104" cy="692" r="9"/><text class="step-num" x="104" y="696" text-anchor="middle">13</text>
+<path class="edge" d="M116,692 L321,692" marker-end="url(#a9)"/><text class="msg" x="218" y="684" text-anchor="middle">attach{id, stream}</text>
+<rect class="note" x="20" y="712" width="840" height="34" rx="6"/><text class="note-text" x="440" y="734" text-anchor="middle">6 或 8 失败 → 回 {ok:false, error}，手机进 14c，Mac 不弹 Alert；建的过程中桌面侧栏仓库标题转圈（SpaceSidebar.swift:381）</text>
+</svg>
+      </div><figcaption>手机从发出第 4 步到收到第 12 步一直停在 14b；收到后进 13b，首帧到了切成 6。</figcaption></figure>
+      <div class="table-wrap"><table>
+        <thead><tr><th>位置</th><th>改动</th><th>原因</th></tr></thead>
+        <tbody>
+          <tr><td><code>ProjectStore.swift:179</code></td><td>新入口 <code>createWorktree(for:branch:activate:)</code> 返回 <code>ProjectItem</code>；<code>activate: false</code> 不走 <code>permitsActiveContextChange()</code>（:186）、不 <code>activateProject</code>（:203）；正在建抛 <code>.busy</code>；旧入口包一层</td><td>步骤 5、6、9、10；静默 return 会让手机永远等在 14b</td></tr>
+          <tr><td><code>RemoteControlServer.swift:306</code> <code>handle</code></td><td>新 case <code>worktree.create</code>：<code>Task { @MainActor in … }</code> 里 await，完成后回包带 <code>req</code>；错误映射见 §6.4</td><td>步骤 4、11、12；git 要跑几秒，不能堵住同一连接的其他请求</td></tr>
+          <tr><td><code>GitService.swift:616</code> <code>addWorktree</code></td><td>不改</td><td>步骤 7–8</td></tr>
+          <tr><td>iOS 14a–14c</td><td>名字预填 <code>suggestedBranch</code>；<code>bad branch name</code> 留在 14a；其余错误进 14c</td><td>步骤 2–3、12</td></tr>
+        </tbody>
+      </table></div>
     </section>
 
     <section id="ios">
@@ -800,27 +964,52 @@
         <tbody>
           <tr><td>首次连接</td><td>1 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Main">Main</a></td><td>两步说明（Mac 登录官方 Tailscale；手机用官方 App 或 Surge + <code>IP-CIDR,100.64.0.0/10,Tailscale</code>）→ 扫描配对二维码</td></tr>
           <tr><td>扫码</td><td>2 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Scan">Scan</a></td><td>相机取景框；扫到即 <code>pair</code>，不用在 Mac 上确认</td></tr>
-          <tr><td>首页</td><td>4 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Inbox">Inbox</a> / 5 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-AllTerminals">AllTerminals</a></td><td>收件箱（等你操作 → 工作中 → 刚做完）与全部终端（按 Space / tab 分组）两段，分段控件切换（D11）</td></tr>
+          <tr><td>首页</td><td>4 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Inbox">Inbox</a> / <a href="https://claude.ai/artifact/DdRgp6rx5Wb8czxSmYrVEP#b12">12 项目</a> / 5 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-AllTerminals">AllTerminals</a></td><td>收件箱（等你操作 → 工作中 → 刚做完）、项目（仓库 → checkout → 终端 / agent）、全部终端（按 Space / tab 分组）三段，分段控件切换（D11、D12）</td></tr>
+          <tr><td>新会话</td><td><a href="https://claude.ai/artifact/DdRgp6rx5Wb8czxSmYrVEP#b13a">13a</a>、<a href="https://claude.ai/artifact/DdRgp6rx5Wb8czxSmYrVEP#b13b">13b</a></td><td>目标 checkout、三个预设、可选提示词；启动中 → 接管</td></tr>
+          <tr><td>新分支</td><td><a href="https://claude.ai/artifact/DdRgp6rx5Wb8czxSmYrVEP#b14a">14a</a>、<a href="https://claude.ai/artifact/DdRgp6rx5Wb8czxSmYrVEP#b14b">14b</a>、<a href="https://claude.ai/artifact/DdRgp6rx5Wb8czxSmYrVEP#b14c">14c</a></td><td>分支名（预填，可改）、预设、提示词；创建中；失败</td></tr>
+          <tr><td>组合键面板</td><td><a href="https://claude.ai/artifact/DdRgp6rx5Wb8czxSmYrVEP#b15">15</a>（第二步）</td><td>按场景分组、带说明的组合键</td></tr>
           <tr><td>接管页</td><td>6 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Takeover">Takeover</a> / 7 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Compose">Compose</a> / 8 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Landscape">Landscape</a></td><td>顶栏（pane、状态、尺寸 chip）、SwiftTerm、按键条、输入框</td></tr>
           <tr><td>状态页</td><td>9a / 9b / 9c、10</td><td>重连中、不可达、会话已结束、App 内横幅</td></tr>
           <tr><td>设置</td><td>11 <a href="https://claude.ai/artifact/AwYZYw6dYDL8cCPS7wiRNC#artboard-Settings">Settings</a></td><td>已连接的 Mac、断开连接、重新配对、按键条、字号</td></tr>
         </tbody>
       </table></div>
       <h3>输入</h3>
-      <div class="callout"><strong>键盘调研完成，细节待用户确认。</strong>方向已定：用系统键盘，不做完整 PC 键盘布局（自定义键盘会替换系统键盘，丢掉中文输入法）。下面四点待定：按键条在系统键盘收起时是否常驻；⌃ 的粘滞方式；数字键 1 / 2 / 3 固定还是按需出现；面板是否可自定义。</div>
+      <div class="callout"><strong>键盘方向已定（2026-11-26 用户确认）：</strong>主要是组合键。用系统键盘，不做 F 键面板，不做完整 PC 键盘布局（自定义键盘会替换系统键盘，丢掉中文输入法）。细节 2026-11-27 用户确认：⌃ / ⌥ 单击作用于下一个键、双击锁定（再点一下解锁）；系统键盘收起时按键条常驻底部；数字键 1 / 2 / 3 固定显示；组合键面板可自定义增删（第二步）。</div>
       <div class="table-wrap"><table>
         <thead><tr><th>阶段</th><th>内容</th></tr></thead>
         <tbody>
-          <tr><td>第一版</td><td>系统键盘 + 自制按键条：左侧固定 <code>Esc</code> <code>⌃</code> <code>⇧Tab</code> <code>Tab</code>；中间可横滑 <code>↑ ↓ ← →</code>（长按连发）、<code>⏎</code>、<code>⌃C</code>、<code>⌃R</code>、<code>1</code> <code>2</code> <code>3</code>（回答 agent 的编号选项）+ 独立输入框</td></tr>
-          <tr><td>第二步</td><td>功能键面板（F1–F12、Home / End / PgUp / PgDn、Alt、常用符号，无字母区）；长按 <code>⌃</code> 弹 agent 快捷面板；滑动方向键</td></tr>
-          <tr><td>不做</td><td>完整 PC 键盘布局</td></tr>
+          <tr><td>第一版</td><td>系统键盘 + 自制按键条：左侧固定 <code>Esc</code> <code>⌃</code> <code>⌥</code> <code>⇧Tab</code>；右侧横滑 <code>Tab</code>、<code>⌃C</code>、<code>↑ ↓ ← →</code>（长按连发）、<code>⏎</code>、<code>1</code> <code>2</code> <code>3</code>（回答 agent 的编号选项）。<code>⌃</code> / <code>⌥</code> 是修饰键：点一下高亮，再在系统键盘或按键条上按任意键即组合（⌃ + r = ⌃R，⌥ + ← = 按词左移）；双击锁定，再点一下解锁。系统键盘收起时按键条常驻底部；数字键固定显示。另有独立输入框</td></tr>
+          <tr><td>第二步</td><td>组合键面板（下表），从按键条最右的「组合」键打开，盖在系统键盘的位置；可自定义增删、排序（入口在设置）</td></tr>
+          <tr><td>不做</td><td>F 键面板（F1–F12、Home / End / PgUp / PgDn）；完整 PC 键盘布局</td></tr>
         </tbody>
       </table></div>
       <ul>
-        <li>按键条：作为 <code>inputAccessoryView</code>，按键直接编码成字节走 <code>input</code>（<code>⇧Tab</code> = <code>ESC [ Z</code>，<code>⏎</code> = <code>\r</code>）。</li>
+        <li>按键条：作为 <code>inputAccessoryView</code>，按键直接编码成字节走 <code>input</code>（<code>⇧Tab</code> = <code>ESC [ Z</code>，<code>⏎</code> = <code>\r</code>）。修饰键：⌃ + 字母 = 字母 &amp; 0x1F；⌥ + 键 = 前缀 <code>ESC</code>（⌥← = <code>ESC b</code>，⌥→ = <code>ESC f</code>）。</li>
         <li>输入框：系统输入法完整输入，「发送」走 <code>paste</code>，勾「发送后回车」时再补 <code>\r</code>；拼音组字期间不发任何字节。</li>
         <li>硬件键盘：直接进 SwiftTerm 的按键处理，生成的字节走 <code>input</code>。</li>
       </ul>
+      <h3>组合键面板（第二步）</h3>
+      <p>点一个键发一次字节并收起面板；同一组合在不同场景含义不同时分开列（⌃B 在 Claude Code 里是转后台，在 tmux 里是前缀，字节相同）。界面见设计稿 <a href="https://claude.ai/artifact/DdRgp6rx5Wb8czxSmYrVEP#b15">15</a>。</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>分组</th><th>键</th><th>说明</th><th>发送</th></tr></thead>
+        <tbody>
+          <tr><td>停止 / 退出</td><td>⌃C</td><td>中断</td><td><code>0x03</code></td></tr>
+          <tr><td></td><td>⌃D</td><td>退出（EOF）</td><td><code>0x04</code></td></tr>
+          <tr><td></td><td>⌃Z</td><td>挂起</td><td><code>0x1A</code></td></tr>
+          <tr><td>Claude Code</td><td>Esc</td><td>中断当前回合</td><td><code>0x1B</code></td></tr>
+          <tr><td></td><td>Esc Esc</td><td>回退到之前的消息</td><td><code>0x1B 0x1B</code></td></tr>
+          <tr><td></td><td>⇧Tab</td><td>切权限模式</td><td><code>ESC [ Z</code></td></tr>
+          <tr><td></td><td>⌃O</td><td>展开记录</td><td><code>0x0F</code></td></tr>
+          <tr><td></td><td>⌃B</td><td>转后台</td><td><code>0x02</code></td></tr>
+          <tr><td>命令行编辑</td><td>⌃R</td><td>搜历史</td><td><code>0x12</code></td></tr>
+          <tr><td></td><td>⌃A / ⌃E</td><td>行首 / 行尾</td><td><code>0x01</code> / <code>0x05</code></td></tr>
+          <tr><td></td><td>⌃U</td><td>删整行</td><td><code>0x15</code></td></tr>
+          <tr><td></td><td>⌃W</td><td>删前一个词</td><td><code>0x17</code></td></tr>
+          <tr><td></td><td>⌃L</td><td>清屏</td><td><code>0x0C</code></td></tr>
+          <tr><td></td><td>⌥← / ⌥→</td><td>按词移动</td><td><code>ESC b</code> / <code>ESC f</code></td></tr>
+          <tr><td>tmux</td><td>⌃B</td><td>前缀</td><td><code>0x02</code></td></tr>
+        </tbody>
+      </table></div>
     </section>
 
     <section id="compat">
@@ -833,6 +1022,8 @@
           <tr><td>iOS App 连旧版 Mac（proto 1）</td><td>连不上 TCP（旧版没有监听）；扫码失败</td><td>不可达页提示「请更新 Mac 上的 openOwl」；hello 里 <code>proto</code> &lt; 2 同样提示</td></tr>
           <tr><td>新版 Mac 收到旧版 App（将来 proto 3）</td><td><code>{ok:false, error:"proto", proto:2}</code></td><td>App 提示更新</td></tr>
           <tr><td>Settings 的 Pin desktop size（<code>openowl.remote.pinDesktopSize</code>，<code>RemoteControlServer.swift:48</code>）与接管记录</td><td>对 iOS App 同样生效</td><td>走同一个 <code>attach</code></td></tr>
+          <tr><td><code>openowl</code> CLI 的 <code>new</code>（<code>Tools/openowl/Sources/openowl/main.swift:120-138</code>、<code>ManagerTUI.swift:320</code>）</td><td>不变：不带 <code>checkout</code> / <code>preset</code> 时仍开在当前 Space、<code>makeActive: true</code>，<code>cwd</code> / <code>command</code> 照旧</td><td>新字段全是可选；不带 <code>req</code> 就不回 <code>req</code>；<code>list</code> 只多一个 <code>checkout</code> 字段</td></tr>
+          <tr><td>桌面 Create Worktree（侧栏、命令面板）</td><td>不变：自动起名、切到新 worktree、失败弹 Alert，正在建时点击无反应</td><td>旧入口 = 新入口传 <code>branch: nil, activate: true</code> 并吞掉 <code>.busy</code>（§4.2）</td></tr>
           <tr><td>桌面接管可见化（REQ-011 R1：青色边框、横幅、状态栏 <code>Remote · N attached</code>，<code>StatusBarView.swift:31</code>）</td><td>只多显示设备名</td><td>读同一个 <code>remoteOwners</code></td></tr>
         </tbody>
       </table></div>
@@ -863,11 +1054,14 @@
           <tr><td>T3</td><td>Mac <code>stream</code>：tap 分发、attach 分支、尺寸变化重发快照、积压丢弃、<code>meta.size</code>、<code>agentSince</code></td><td>T1、T2</td><td>1–2 天</td><td>A1、A3、A8</td></tr>
           <tr><td>T4</td><td>Mac TCP 监听：只绑 Tailscale IPv4、地址变化重绑、认证门</td><td>—</td><td>1 天</td><td>A4、A5</td></tr>
           <tr><td>T5</td><td>配对：<code>RemotePairing</code>、<code>pair</code> / <code>hello</code>、Revoke、Settings 页改版、横幅显示设备名</td><td>T4</td><td>1–2 天</td><td>A6</td></tr>
-          <tr><td>T6</td><td>iOS 骨架：target、连接层、首次连接 / 扫码 / Keychain、首页两段</td><td>T4、T5</td><td>2–3 天</td><td>A6、A7</td></tr>
-          <tr><td>T7</td><td>iOS 接管页：SwiftTerm 子类、种子 + 流、按键条、输入框、横竖屏、Pin 可缩放</td><td>T3、T6</td><td>3–5 天</td><td>A8–A11、A14</td></tr>
+          <tr><td>T6</td><td>iOS 骨架：target、连接层、首次连接 / 扫码 / Keychain、首页收件箱与全部终端</td><td>T4、T5</td><td>2–3 天</td><td>A6、A7</td></tr>
+          <tr><td>T7</td><td>iOS 接管页：SwiftTerm 子类、种子 + 流、按键条（含 ⌃ / ⌥ 修饰键）、输入框、横竖屏、Pin 可缩放</td><td>T3、T6</td><td>3–5 天</td><td>A8–A11、A14</td></tr>
           <tr><td>T8</td><td>iOS 生命周期与状态：后台断开 / 前台重连、9a / 9b / 9c、App 内横幅、设置页</td><td>T7</td><td>2–4 天</td><td>A12、A13、A15</td></tr>
-          <tr><td>T9</td><td>TestFlight：构建配置、权限文案、图标；上传与审核用户处理</td><td>T8</td><td>1–2 天</td><td>—</td></tr>
+          <tr><td>T9</td><td>TestFlight：构建配置、权限文案、图标；上传与审核用户处理</td><td>T8、T12</td><td>1–2 天</td><td>—</td></tr>
           <tr><td>T10</td><td>CLI 下线：§4.4 清单 + 文档</td><td>用户确认 App 可接替</td><td>0.5–1 天</td><td>A16</td></tr>
+          <tr><td>T11</td><td>Mac 项目与新会话：<code>projects</code>、<code>new</code> 带 checkout / preset / prompt、<code>worktree.create</code>、<code>createWorktree(for:branch:activate:)</code>、<code>req</code> 回带、<code>list.checkout</code></td><td>T4、T5</td><td>2–3 天</td><td>A17、A18、A19</td></tr>
+          <tr><td>T12</td><td>iOS 项目页、新会话面板、新分支流程（画板 12、13a、13b、14a–14c）</td><td>T6、T7、T11</td><td>2–3 天</td><td>A17–A20</td></tr>
+          <tr><td>T13</td><td>组合键面板（第二步，画板 15）</td><td>T7</td><td>1 天</td><td>A21</td></tr>
         </tbody>
       </table></div>
     </section>
@@ -897,7 +1091,7 @@
         <li><strong>A9 Pin desktop size</strong>
           <div class="see">Settings 打开 Pin 后接管 → pty 尺寸不变，横幅是 Viewed remotely；手机可双指缩放查看。</div></li>
         <li><strong>A10 输入</strong>
-          <div class="see">输入框用拼音输入「继续」发送 → pty 只收到「继续」，没有拼音字母；按键条 Esc、⌃C、⇧Tab、方向键（长按连发）、1 / 2 / 3 在 Claude Code 和 shell 里生效。</div></li>
+          <div class="see">输入框用拼音输入「继续」发送 → pty 只收到「继续」，没有拼音字母；按键条 Esc、⌃C、⇧Tab、Tab、方向键（长按连发）、1 / 2 / 3 在 Claude Code 和 shell 里生效；在 shell 里点 ⌃ 再在系统键盘按 r → 进入历史搜索；点 ⌥ 再点 ← → 光标按词移动。</div></li>
         <li><strong>A11 查询回复不重复</strong>
           <div class="see">pane 里 <code>printf '\e[c'</code>（DA）和 <code>printf '\e[6n'</code>（DSR）→ 只有一份回复（来自 Mac 上的 Ghostty），不出现多余字符。</div></li>
         <li><strong>A12 后台</strong>
@@ -912,6 +1106,19 @@
           <pre>which openowl; ls ~/Library/Application\ Support/com.openowl.app/control*.sock
 grep -rn "control.sock\|OPENOWL_CONTROL_SOCKET\|install-cli" openOwl scripts Tools</pre>
           <div class="see">CLI 不存在、没有 socket 文件、grep 无结果；Settings › Remote access 无 SSH / CLI 内容。</div></li>
+        <li><strong>A17 在 worktree 里启动 codex</strong>
+          <div class="see">桌面停在别的 Space。手机项目页选某仓库的一个 worktree → 新会话 → Codex，提示词填「列出最近 3 个提交」→ 手机直接进入接管，画面里是 <code>codex --yolo</code> 在该 worktree 路径下运行并已收到提示词；桌面该 worktree 的 Space 多一个 tab，桌面当前 Space 与当前 tab 都没变；agent 退出后 pane 回到 shell，<code>pwd</code> 是 worktree 路径。</div></li>
+        <li><strong>A18 新分支 + claude</strong>
+          <div class="see">仓库上点「新分支」→ 名字预填 <code>&lt;branchPrefix&gt;/&lt;形容词&gt;-&lt;名词&gt;</code>，改成 <code>&lt;branchPrefix&gt;/remote-test</code>，选 Claude Code，提示词含 <code>'</code>、<code>$HOME</code> 和换行 → 创建 → 14b → 进入接管，claude 在新 worktree 里、提示词原样到达；桌面侧栏创建期间仓库标题转圈，建好后多出这一行 worktree，桌面不切过去。再用同一个名字建一次 → 14c 显示 git 原文；名字填 <code>a..b</code> → 14a 红字；对没有 branchPrefix 的仓库「新分支」置灰。</div>
+          <pre>git -C ~/.openowl/workspace/projects/&lt;仓库&gt;/remote-test branch --show-current
+git -C &lt;仓库路径&gt; worktree list</pre></li>
+        <li><strong>A19 项目页与桌面侧栏一致</strong>
+          <div class="see">对比手机项目页和桌面侧栏 → 仓库顺序、每个仓库下 checkout 的顺序与名字（主 checkout 显示分支名）一致；侧栏「+」菜单里的仓库出现在「其他项目」；每个 checkout 下的终端数与桌面各 Space 的 tab 内 pane 一致，agent 状态与桌面 Agents 区一致。</div></li>
+        <li><strong>A20 不能添加新项目</strong>
+          <div class="see">App 里没有添加文件夹 / clone 仓库的入口；协议里能新增项目条目的只有 <code>worktree.create</code>（加的是已有仓库的 worktree）。</div>
+          <pre>grep -n 'case "' openOwl/Remote/RemoteControlServer.swift</pre></li>
+        <li><strong>A21 组合键面板（T13 后）</strong>
+          <div class="see">打开面板 → 四组都在、每个键有说明；shell 里 ⌃A / ⌃E / ⌃U / ⌃W / ⌃L / ⌥← / ⌥→ 行为正确，⌃D 在空行退出 shell；Claude Code 里 Esc Esc 进入回退、⇧Tab 切权限模式、⌃O 展开记录；tmux 里 ⌃B 后按 c 新建窗口。</div></li>
       </ol>
     </section>
 
@@ -928,6 +1135,11 @@ grep -rn "control.sock\|OPENOWL_CONTROL_SOCKET\|install-cli" openOwl scripts Too
           <tr><td>Surge 用户缺规则</td><td>验收两种手机网络都测</td><td>连不上 100.x；首次连接页与不可达页写清规则</td></tr>
           <tr><td>Tailscale IP 变化</td><td>A5</td><td>监听失效或二维码地址过期；跟随重绑，地址真变了要重新扫码</td></tr>
           <tr><td>前台链路假死</td><td>实测地铁 / 电梯切网</td><td>画面不动但显示已连接；需要时加心跳</td></tr>
+          <tr><td>预设跳过授权</td><td>—</td><td><code>--dangerously-skip-permissions</code> 与 <code>--yolo</code> 让 agent 不再停下来问授权，执行命令不经过人确认，「等你操作」状态会少很多，收件箱多数时候只有「工作中 / 刚做完」。这是用户的选择（D13），新会话面板上标出（画板 13a）</td></tr>
+          <tr><td>pi 没有 agent 状态</td><td>启动 pi 后看收件箱</td><td><code>AgentKind</code> 只有 claude / codex（<code>AgentStatusStore.swift:17-20</code>）：pi pane 不进收件箱，项目页按普通终端显示「运行中」。要四态得另测 pi 的终端信号（REQ-005 范围）</td></tr>
+          <tr><td>在 shell 里敲启动命令</td><td>A17、A18</td><td>依赖用户 shell 的 PATH 找得到三个命令，找不到时 pane 里是 shell 报错，手机照常接管能看到。提示词转义写错会变成 shell 命令：只用单引号包、替换内部单引号，A18 用带 <code>'</code>、<code>$</code>、换行的提示词测</td></tr>
+          <tr><td>新 pane 的 surface 还没建好</td><td>A17</td><td>手机立即 attach 会撞 <code>no such session</code>；<code>new</code> 等 surface 就绪再回（§7.6）</td></tr>
+          <tr><td>同一连接上回包乱序</td><td>单测</td><td><code>new</code> / <code>worktree.create</code> 回得晚；带 <code>req</code> 配对。旧客户端不带 <code>req</code>，它们发 <code>new</code> 后本来就等回包</td></tr>
         </tbody>
       </table></div>
     </section>
@@ -938,10 +1150,11 @@ grep -rn "control.sock\|OPENOWL_CONTROL_SOCKET\|install-cli" openOwl scripts Too
         <li><strong>推送路线</strong>：① CloudKit 订阅，不用自建服务，但没有先例要实测；② Cloudflare Worker 无状态中转 APNs（herdrup PushRelay、Happy 的做法），APNs <code>.p8</code> 不能放进分发给用户的 Mac App。第一版不做。</li>
         <li><strong>滚动历史</strong>：以后按需向 Mac 拉。第一版不做。</li>
         <li><strong>设计稿里的「手动输入地址」</strong>（画板 1、2）：决策里没有。手动输入要同时填地址和一次性 token。推荐第一版不做，只留扫码。</li>
-        <li><strong>收件箱行的附加信息</strong>（画板 4）：分支名 <code>list</code> 不带；「要批准 Bash：…」这类第三行要从屏幕内容取（<code>preview</code> :365）；「用时 6m 12s」要记 turn 开始时间。推荐第一版只显示 <code>agentTask</code> 与 <code>agentSince</code> 时长。</li>
-        <li><strong>键盘细节四点</strong>（画板 6、7、8、11，§8）：按键条在系统键盘收起时是否常驻；⌃ 粘滞方式；数字键固定还是按需；面板是否可自定义。</li>
+        <li><strong>收件箱行的附加信息</strong>（画板 4）：分支名可用本次新增的 <code>list.checkout</code> 对到 <code>projects</code> 里的分支；「要批准 Bash：…」这类第三行要从屏幕内容取（<code>preview</code> :365）；「用时 6m 12s」要记 turn 开始时间。推荐第一版只显示 <code>agentTask</code> 与 <code>agentSince</code> 时长。</li>
+        <li><strong>项目段与全部终端重叠</strong>（画板 5、12）：项目页已按 checkout 列出全部终端（含 Home），「全部终端」能看到的它都有。建议合并成两段（收件箱 / 项目）；本稿按三段画。</li>
+        <li><strong>手机新开的会话 / worktree，桌面要不要切过去</strong>（§7.6、§7.7）：建议不切，桌面可能正有人在用，新 tab / 新 worktree 只出现在 TabStrip 和侧栏；本稿按不切写。</li>
       </ul>
-      <p>实现时定（不需要用户决定）：TCP 端口、已配对设备存储位置、积压上限、提醒的轮询 / 推送、心跳、iOS target 名、TCP 监听用 fd 还是 <code>NWListener</code>。</p>
+      <p>实现时定（不需要用户决定）：TCP 端口、已配对设备存储位置、积压上限、提醒的轮询 / 推送、心跳、iOS target 名、TCP 监听用 fd 还是 <code>NWListener</code>、<code>new</code> 等 surface 的超时。</p>
     </section>
 
     <section id="nope">
@@ -951,7 +1164,10 @@ grep -rn "control.sock\|OPENOWL_CONTROL_SOCKET\|install-cli" openOwl scripts Too
         <li>不保活，不申请后台模式。</li>
         <li>第一版不做推送、不做滚动历史。</li>
         <li>不做编辑器、Git、文件浏览、Chat UI（REQ-010 决策 5 的产品边界）。</li>
-        <li>不从手机新建 Space / tab（<code>new</code> op 保留但 App 不暴露）。</li>
+        <li>不能在手机上添加文件夹或 clone 仓库，只能用 Mac 上已加过的项目（D14）；手机能新建的只有 checkout 里的 tab 和已有仓库的新 worktree。</li>
+        <li>启动预设只有三个，手机不能输入任意命令（App 不用 <code>new</code> 的 <code>cwd</code> / <code>command</code>）。</li>
+        <li>不在手机上删除 / 归档 worktree、改分支名、关 tab。</li>
+        <li>不做 F 键面板（F1–F12、Home / End / PgUp / PgDn）。</li>
         <li>不做多客户端同时接管同一 pane（REQ-010 决策 9）。</li>
         <li>不再给 <code>openowl</code> CLI 加功能。</li>
       </ul>
@@ -973,6 +1189,8 @@ grep -rn "control.sock\|OPENOWL_CONTROL_SOCKET\|install-cli" openOwl scripts Too
       <div class="table-wrap"><table>
         <thead><tr><th>日期</th><th>变更</th></tr></thead>
         <tbody>
+          <tr><td>2026-11-27</td><td>用户确认全部建议，移入已定决策：新分支名沿用 <code>branchPrefix</code> 自动生成、手机可改（D12）；⌃ / ⌥ 单击作用于下一个键、双击锁定，系统键盘收起时按键条常驻底部，数字键 1 / 2 / 3 固定显示，组合键面板可自定义增删（第二步）（D6、§8）。§14 只剩推送、滚动历史、手动输入地址、收件箱附加信息、三段是否合并、桌面是否切过去</td></tr>
+          <tr><td>2026-11-26</td><td>用户确认：手机端有项目这一层，项目页、在项目里新开 agent、新分支 + agent 都进第一版（D12）；启动预设固定 <code>claude --dangerously-skip-permissions</code> / <code>codex --yolo</code> / <code>pi</code>（D13）；只能用 Mac 上已加过的项目（D14）；键盘改为组合键为主，F 键面板删掉，第二步做组合键面板（D6、§8）。补 §2.1 现状、§4.2 / §4.3 改动、<code>projects</code> / <code>new</code> / <code>worktree.create</code> 契约与错误（§6.2、§6.4）、启动预设（§6.5）、流程 §7.6 / §7.7、任务 T11–T13、验收 A17–A21、风险五条；未拍板加键盘四点、新分支名规则、三段是否合并、桌面是否切过去</td></tr>
           <tr><td>2026-11-26</td><td>用户确认：首页做 agent 收件箱（D11，移出未拍板）；键盘调研结论写入 D6 与 §8（第一版系统键盘 + 按键条 + 输入框，第二步功能键面板与 agent 快捷面板，不做完整 PC 布局），四点细节待确认</td></tr>
           <tr><td>2026-11-26</td><td>按需求文档标准重写：拆成架构实现文档 + 设计稿两份；现状 / 改动点按代码核对 <code>file:line</code>；补接口契约（鉴权、错误）、五条关键流程图、任务拆分与验收 A1–A16；新增 <code>meta.size</code>、<code>list.agentSince</code>、尺寸变化重发快照；设计稿与决策不一致处列入 §14</td></tr>
           <tr><td>2026-11-26</td><td>初稿：承接 REQ-010 路线 A；已定决策、SwiftTerm spike（<code>ba59dff</code>）结论、Mac / iOS 改动评估、协议增量、里程碑</td></tr>

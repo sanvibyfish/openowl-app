@@ -41,7 +41,7 @@
 - [REQ-006-claude-status-sidebar.md](REQ-006-claude-status-sidebar.md) — Claude 状态展示
 - [REQ-007-right-dock.md](REQ-007-right-dock.md) — Terminal 主工作区与 Right Dock
 - [REQ-010-remote-session.md](REQ-010-remote-session.md) — 远程接管协议与 size ownership；路线 B（SSH + CLI）2026-11-26 判定失败，路线 A 由 REQ-012 承接
-- [REQ-012-ios-remote-app.md](REQ-012-ios-remote-app.md) — 原生 iOS App：Tailscale 直连、扫码配对、SwiftTerm 快照种子 + 字节流；首页 agent 收件箱（正文为架构文档 + HTML 设计稿两个 Artifact）
+- [REQ-012-ios-remote-app.md](REQ-012-ios-remote-app.md) — 原生 iOS App：Tailscale 直连、扫码配对、SwiftTerm 快照种子 + 字节流；首页 agent 收件箱；项目页、手机新开 agent、新分支 + agent；组合键面板（正文为架构文档 + HTML 设计稿两个 Artifact）
 - [REQ-011-zed-ui-redesign.md](REQ-011-zed-ui-redesign.md) — 宽侧栏 + 统一 tab 行 + 卡片布局，替代 Rail / Right Dock
 
 ### Git 与文件
@@ -62,6 +62,8 @@ REQ-012-ios-remote-app   -> REQ-010-remote-session
 
 | 日期 | 说明 |
 |------|------|
+| 2026-11-27 | REQ-012 用户确认全部建议（新分支名自动生成可改、⌃/⌥ 单击一次双击锁定、按键条常驻、数字键固定、组合键面板可自定义），移入已定决策 |
+| 2026-11-26 | REQ-012 加项目层（项目页、新开 agent、新分支 + agent，预设 claude / codex / pi，只用 Mac 已有项目）；键盘改为组合键面板，删 F 键面板 |
 | 2026-11-26 | REQ-012 按需求文档标准重写：架构实现文档（原链接）+ HTML 设计稿（新链接）；用户确认首页做 agent 收件箱，键盘调研结论写入，细节四点待确认 |
 | 2026-11-26 | 新增 REQ-012 原生 iOS 远程 App（正文为 Artifact），承接 REQ-010 路线 A；REQ-010 分类说明同步 |
 | 2026-11-13 | REQ-005 Phase 2 实现（§4）：侧栏 Agents 区、⇧⌘J、状态栏计数、tab chip 字形、控制协议 `agentState` / `agentTask`；REQ-011 恢复 Agents 区。仍 🟡，视觉待用户验收 |
