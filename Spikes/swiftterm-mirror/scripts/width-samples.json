@@ -1,0 +1,1192 @@
+[
+{
+"group": "cjk",
+"label": "U+0061",
+"text": "a"
+},
+{
+"group": "cjk",
+"label": "U+4E2D",
+"text": "中"
+},
+{
+"group": "cjk",
+"label": "U+6587 U+5B57",
+"text": "文字"
+},
+{
+"group": "cjk",
+"label": "U+D55C",
+"text": "한"
+},
+{
+"group": "cjk",
+"label": "U+304B",
+"text": "か"
+},
+{
+"group": "cjk",
+"label": "U+30AB",
+"text": "カ"
+},
+{
+"group": "cjk",
+"label": "U+20000",
+"text": "𠀀"
+},
+{
+"group": "cjk",
+"label": "U+3231",
+"text": "㈱"
+},
+{
+"group": "cjk",
+"label": "U+33A1",
+"text": "㎡"
+},
+{
+"group": "cjk-punct",
+"label": "U+FF0C",
+"text": "，"
+},
+{
+"group": "cjk-punct",
+"label": "U+3002",
+"text": "。"
+},
+{
+"group": "cjk-punct",
+"label": "U+FF01",
+"text": "！"
+},
+{
+"group": "cjk-punct",
+"label": "U+FF1F",
+"text": "？"
+},
+{
+"group": "cjk-punct",
+"label": "U+3001",
+"text": "、"
+},
+{
+"group": "cjk-punct",
+"label": "U+FF1B",
+"text": "；"
+},
+{
+"group": "cjk-punct",
+"label": "U+FF1A",
+"text": "："
+},
+{
+"group": "cjk-punct",
+"label": "U+FF08",
+"text": "（"
+},
+{
+"group": "cjk-punct",
+"label": "U+FF09",
+"text": "）"
+},
+{
+"group": "cjk-punct",
+"label": "U+300A",
+"text": "《"
+},
+{
+"group": "cjk-punct",
+"label": "U+300B",
+"text": "》"
+},
+{
+"group": "cjk-punct",
+"label": "U+3010",
+"text": "【"
+},
+{
+"group": "cjk-punct",
+"label": "U+3011",
+"text": "】"
+},
+{
+"group": "cjk-punct",
+"label": "U+300C",
+"text": "「"
+},
+{
+"group": "cjk-punct",
+"label": "U+300D",
+"text": "」"
+},
+{
+"group": "cjk-punct",
+"label": "U+300E",
+"text": "『"
+},
+{
+"group": "cjk-punct",
+"label": "U+300F",
+"text": "』"
+},
+{
+"group": "cjk-punct",
+"label": "U+301C",
+"text": "〜"
+},
+{
+"group": "cjk-punct",
+"label": "U+30FB",
+"text": "・"
+},
+{
+"group": "quote-dash",
+"label": "U+201C",
+"text": "“"
+},
+{
+"group": "quote-dash",
+"label": "U+201D",
+"text": "”"
+},
+{
+"group": "quote-dash",
+"label": "U+2018",
+"text": "‘"
+},
+{
+"group": "quote-dash",
+"label": "U+2019",
+"text": "’"
+},
+{
+"group": "quote-dash",
+"label": "U+2026",
+"text": "…"
+},
+{
+"group": "quote-dash",
+"label": "U+2014",
+"text": "—"
+},
+{
+"group": "quote-dash",
+"label": "U+2013",
+"text": "–"
+},
+{
+"group": "fullwidth",
+"label": "U+FF21",
+"text": "Ａ"
+},
+{
+"group": "fullwidth",
+"label": "U+FF3A",
+"text": "Ｚ"
+},
+{
+"group": "fullwidth",
+"label": "U+FF11",
+"text": "１"
+},
+{
+"group": "fullwidth",
+"label": "U+FF20",
+"text": "＠"
+},
+{
+"group": "fullwidth",
+"label": "U+FFE5",
+"text": "￥"
+},
+{
+"group": "fullwidth",
+"label": "U+FF5C",
+"text": "｜"
+},
+{
+"group": "fullwidth",
+"label": "U+FF71",
+"text": "ｱ"
+},
+{
+"group": "ambiguous",
+"label": "U+00B7",
+"text": "·"
+},
+{
+"group": "ambiguous",
+"label": "U+203B",
+"text": "※"
+},
+{
+"group": "ambiguous",
+"label": "U+25CB",
+"text": "○"
+},
+{
+"group": "ambiguous",
+"label": "U+25CF",
+"text": "●"
+},
+{
+"group": "ambiguous",
+"label": "U+25CE",
+"text": "◎"
+},
+{
+"group": "ambiguous",
+"label": "U+25C7",
+"text": "◇"
+},
+{
+"group": "ambiguous",
+"label": "U+25C6",
+"text": "◆"
+},
+{
+"group": "ambiguous",
+"label": "U+25A1",
+"text": "□"
+},
+{
+"group": "ambiguous",
+"label": "U+25A0",
+"text": "■"
+},
+{
+"group": "ambiguous",
+"label": "U+25B3",
+"text": "△"
+},
+{
+"group": "ambiguous",
+"label": "U+25B2",
+"text": "▲"
+},
+{
+"group": "ambiguous",
+"label": "U+25BD",
+"text": "▽"
+},
+{
+"group": "ambiguous",
+"label": "U+25BC",
+"text": "▼"
+},
+{
+"group": "ambiguous",
+"label": "U+25B6",
+"text": "▶"
+},
+{
+"group": "ambiguous",
+"label": "U+25B7",
+"text": "▷"
+},
+{
+"group": "ambiguous",
+"label": "U+25BA",
+"text": "►"
+},
+{
+"group": "ambiguous",
+"label": "U+25C0",
+"text": "◀"
+},
+{
+"group": "ambiguous",
+"label": "U+25C1",
+"text": "◁"
+},
+{
+"group": "ambiguous",
+"label": "U+2605",
+"text": "★"
+},
+{
+"group": "ambiguous",
+"label": "U+2606",
+"text": "☆"
+},
+{
+"group": "ambiguous",
+"label": "U+266A",
+"text": "♪"
+},
+{
+"group": "ambiguous",
+"label": "U+221A",
+"text": "√"
+},
+{
+"group": "ambiguous",
+"label": "U+00D7",
+"text": "×"
+},
+{
+"group": "ambiguous",
+"label": "U+00F7",
+"text": "÷"
+},
+{
+"group": "ambiguous",
+"label": "U+00B1",
+"text": "±"
+},
+{
+"group": "ambiguous",
+"label": "U+00B0",
+"text": "°"
+},
+{
+"group": "ambiguous",
+"label": "U+00A7",
+"text": "§"
+},
+{
+"group": "ambiguous",
+"label": "U+00B6",
+"text": "¶"
+},
+{
+"group": "ambiguous",
+"label": "U+03A9",
+"text": "Ω"
+},
+{
+"group": "ambiguous",
+"label": "U+03B1",
+"text": "α"
+},
+{
+"group": "ambiguous",
+"label": "U+03B2",
+"text": "β"
+},
+{
+"group": "ambiguous",
+"label": "U+042F",
+"text": "Я"
+},
+{
+"group": "ambiguous",
+"label": "U+2460",
+"text": "①"
+},
+{
+"group": "ambiguous",
+"label": "U+2461",
+"text": "②"
+},
+{
+"group": "ambiguous",
+"label": "U+2160",
+"text": "Ⅰ"
+},
+{
+"group": "ambiguous",
+"label": "U+2170",
+"text": "ⅰ"
+},
+{
+"group": "ambiguous",
+"label": "U+216B",
+"text": "Ⅻ"
+},
+{
+"group": "ambiguous",
+"label": "U+2192",
+"text": "→"
+},
+{
+"group": "ambiguous",
+"label": "U+2190",
+"text": "←"
+},
+{
+"group": "ambiguous",
+"label": "U+2191",
+"text": "↑"
+},
+{
+"group": "ambiguous",
+"label": "U+2193",
+"text": "↓"
+},
+{
+"group": "ambiguous",
+"label": "U+2194",
+"text": "↔"
+},
+{
+"group": "ambiguous",
+"label": "U+21D2",
+"text": "⇒"
+},
+{
+"group": "ambiguous",
+"label": "U+21D4",
+"text": "⇔"
+},
+{
+"group": "ambiguous",
+"label": "U+221E",
+"text": "∞"
+},
+{
+"group": "ambiguous",
+"label": "U+2248",
+"text": "≈"
+},
+{
+"group": "ambiguous",
+"label": "U+2260",
+"text": "≠"
+},
+{
+"group": "ambiguous",
+"label": "U+2264",
+"text": "≤"
+},
+{
+"group": "ambiguous",
+"label": "U+2265",
+"text": "≥"
+},
+{
+"group": "ambiguous",
+"label": "U+2211",
+"text": "∑"
+},
+{
+"group": "ambiguous",
+"label": "U+220F",
+"text": "∏"
+},
+{
+"group": "ambiguous",
+"label": "U+2208",
+"text": "∈"
+},
+{
+"group": "ambiguous",
+"label": "U+2235",
+"text": "∵"
+},
+{
+"group": "ambiguous",
+"label": "U+2234",
+"text": "∴"
+},
+{
+"group": "ambiguous",
+"label": "U+2103",
+"text": "℃"
+},
+{
+"group": "ambiguous",
+"label": "U+2116",
+"text": "№"
+},
+{
+"group": "ambiguous",
+"label": "U+2122",
+"text": "™"
+},
+{
+"group": "box",
+"label": "U+2500",
+"text": "─"
+},
+{
+"group": "box",
+"label": "U+2502",
+"text": "│"
+},
+{
+"group": "box",
+"label": "U+250C",
+"text": "┌"
+},
+{
+"group": "box",
+"label": "U+2510",
+"text": "┐"
+},
+{
+"group": "box",
+"label": "U+2514",
+"text": "└"
+},
+{
+"group": "box",
+"label": "U+2518",
+"text": "┘"
+},
+{
+"group": "box",
+"label": "U+251C",
+"text": "├"
+},
+{
+"group": "box",
+"label": "U+2524",
+"text": "┤"
+},
+{
+"group": "box",
+"label": "U+252C",
+"text": "┬"
+},
+{
+"group": "box",
+"label": "U+2534",
+"text": "┴"
+},
+{
+"group": "box",
+"label": "U+253C",
+"text": "┼"
+},
+{
+"group": "box",
+"label": "U+2550",
+"text": "═"
+},
+{
+"group": "box",
+"label": "U+2551",
+"text": "║"
+},
+{
+"group": "box",
+"label": "U+2554",
+"text": "╔"
+},
+{
+"group": "box",
+"label": "U+2557",
+"text": "╗"
+},
+{
+"group": "box",
+"label": "U+255A",
+"text": "╚"
+},
+{
+"group": "box",
+"label": "U+255D",
+"text": "╝"
+},
+{
+"group": "box",
+"label": "U+2560",
+"text": "╠"
+},
+{
+"group": "box",
+"label": "U+2563",
+"text": "╣"
+},
+{
+"group": "box",
+"label": "U+2566",
+"text": "╦"
+},
+{
+"group": "box",
+"label": "U+2569",
+"text": "╩"
+},
+{
+"group": "box",
+"label": "U+256C",
+"text": "╬"
+},
+{
+"group": "box",
+"label": "U+2501",
+"text": "━"
+},
+{
+"group": "box",
+"label": "U+2503",
+"text": "┃"
+},
+{
+"group": "box",
+"label": "U+250F",
+"text": "┏"
+},
+{
+"group": "box",
+"label": "U+2513",
+"text": "┓"
+},
+{
+"group": "box",
+"label": "U+2517",
+"text": "┗"
+},
+{
+"group": "box",
+"label": "U+251B",
+"text": "┛"
+},
+{
+"group": "box",
+"label": "U+256D",
+"text": "╭"
+},
+{
+"group": "box",
+"label": "U+256E",
+"text": "╮"
+},
+{
+"group": "box",
+"label": "U+2570",
+"text": "╰"
+},
+{
+"group": "box",
+"label": "U+256F",
+"text": "╯"
+},
+{
+"group": "box",
+"label": "U+2571",
+"text": "╱"
+},
+{
+"group": "box",
+"label": "U+2572",
+"text": "╲"
+},
+{
+"group": "box",
+"label": "U+2573",
+"text": "╳"
+},
+{
+"group": "block",
+"label": "U+2588",
+"text": "█"
+},
+{
+"group": "block",
+"label": "U+2580",
+"text": "▀"
+},
+{
+"group": "block",
+"label": "U+2584",
+"text": "▄"
+},
+{
+"group": "block",
+"label": "U+258C",
+"text": "▌"
+},
+{
+"group": "block",
+"label": "U+2590",
+"text": "▐"
+},
+{
+"group": "block",
+"label": "U+2591",
+"text": "░"
+},
+{
+"group": "block",
+"label": "U+2592",
+"text": "▒"
+},
+{
+"group": "block",
+"label": "U+2593",
+"text": "▓"
+},
+{
+"group": "block",
+"label": "U+258F",
+"text": "▏"
+},
+{
+"group": "block",
+"label": "U+2595",
+"text": "▕"
+},
+{
+"group": "block",
+"label": "U+2594",
+"text": "▔"
+},
+{
+"group": "block",
+"label": "U+2581",
+"text": "▁"
+},
+{
+"group": "block",
+"label": "U+2596",
+"text": "▖"
+},
+{
+"group": "block",
+"label": "U+2597",
+"text": "▗"
+},
+{
+"group": "block",
+"label": "U+2598",
+"text": "▘"
+},
+{
+"group": "block",
+"label": "U+259D",
+"text": "▝"
+},
+{
+"group": "block",
+"label": "U+259B",
+"text": "▛"
+},
+{
+"group": "block",
+"label": "U+259C",
+"text": "▜"
+},
+{
+"group": "block",
+"label": "U+2599",
+"text": "▙"
+},
+{
+"group": "block",
+"label": "U+259F",
+"text": "▟"
+},
+{
+"group": "claude-ui",
+"label": "U+23FA",
+"text": "⏺"
+},
+{
+"group": "claude-ui",
+"label": "U+23BF",
+"text": "⎿"
+},
+{
+"group": "claude-ui",
+"label": "U+273B",
+"text": "✻"
+},
+{
+"group": "claude-ui",
+"label": "U+273D",
+"text": "✽"
+},
+{
+"group": "claude-ui",
+"label": "U+2736",
+"text": "✶"
+},
+{
+"group": "claude-ui",
+"label": "U+2733",
+"text": "✳"
+},
+{
+"group": "claude-ui",
+"label": "U+2722",
+"text": "✢"
+},
+{
+"group": "claude-ui",
+"label": "U+276F",
+"text": "❯"
+},
+{
+"group": "claude-ui",
+"label": "U+203A",
+"text": "›"
+},
+{
+"group": "claude-ui",
+"label": "U+23F5",
+"text": "⏵"
+},
+{
+"group": "claude-ui",
+"label": "U+23F8",
+"text": "⏸"
+},
+{
+"group": "claude-ui",
+"label": "U+21AF",
+"text": "↯"
+},
+{
+"group": "claude-ui",
+"label": "U+29C9",
+"text": "⧉"
+},
+{
+"group": "claude-ui",
+"label": "U+2713",
+"text": "✓"
+},
+{
+"group": "claude-ui",
+"label": "U+2714",
+"text": "✔"
+},
+{
+"group": "claude-ui",
+"label": "U+2717",
+"text": "✗"
+},
+{
+"group": "claude-ui",
+"label": "U+2718",
+"text": "✘"
+},
+{
+"group": "claude-ui",
+"label": "U+26A0",
+"text": "⚠"
+},
+{
+"group": "claude-ui",
+"label": "U+2610",
+"text": "☐"
+},
+{
+"group": "claude-ui",
+"label": "U+2612",
+"text": "☒"
+},
+{
+"group": "claude-ui",
+"label": "U+2B22",
+"text": "⬢"
+},
+{
+"group": "claude-ui",
+"label": "U+25EF",
+"text": "◯"
+},
+{
+"group": "claude-ui",
+"label": "U+23CE",
+"text": "⏎"
+},
+{
+"group": "claude-ui",
+"label": "U+2318",
+"text": "⌘"
+},
+{
+"group": "claude-ui",
+"label": "U+2325",
+"text": "⌥"
+},
+{
+"group": "claude-ui",
+"label": "U+21E7",
+"text": "⇧"
+},
+{
+"group": "claude-ui",
+"label": "U+2303",
+"text": "⌃"
+},
+{
+"group": "claude-ui",
+"label": "U+21E5",
+"text": "⇥"
+},
+{
+"group": "claude-ui",
+"label": "U+238B",
+"text": "⎋"
+},
+{
+"group": "emoji",
+"label": "U+1F600",
+"text": "😀"
+},
+{
+"group": "emoji",
+"label": "U+1F44D",
+"text": "👍"
+},
+{
+"group": "emoji",
+"label": "U+1F680",
+"text": "🚀"
+},
+{
+"group": "emoji",
+"label": "U+2705",
+"text": "✅"
+},
+{
+"group": "emoji",
+"label": "U+274C",
+"text": "❌"
+},
+{
+"group": "emoji",
+"label": "U+2B50",
+"text": "⭐"
+},
+{
+"group": "emoji",
+"label": "U+1F525",
+"text": "🔥"
+},
+{
+"group": "emoji",
+"label": "U+1FAE8",
+"text": "🫨"
+},
+{
+"group": "emoji",
+"label": "U+1FABF",
+"text": "🪿"
+},
+{
+"group": "emoji-vs16",
+"label": "❤ alone",
+"text": "❤"
+},
+{
+"group": "emoji-vs16",
+"label": "❤️ VS16",
+"text": "❤️"
+},
+{
+"group": "emoji-vs16",
+"label": "☀ alone",
+"text": "☀"
+},
+{
+"group": "emoji-vs16",
+"label": "☀️ VS16",
+"text": "☀️"
+},
+{
+"group": "emoji-vs16",
+"label": "⚠️ VS16",
+"text": "⚠️"
+},
+{
+"group": "emoji-vs16",
+"label": "✔️ VS16",
+"text": "✔️"
+},
+{
+"group": "emoji-vs16",
+"label": "™️ VS16",
+"text": "™️"
+},
+{
+"group": "emoji-vs16",
+"label": "↔️ VS16",
+"text": "↔️"
+},
+{
+"group": "emoji-vs16",
+"label": "✈️ VS16",
+"text": "✈️"
+},
+{
+"group": "emoji-vs16",
+"label": "🌡 alone",
+"text": "🌡"
+},
+{
+"group": "emoji-vs16",
+"label": "🌡️ VS16",
+"text": "🌡️"
+},
+{
+"group": "emoji-vs16",
+"label": "☺️ VS16",
+"text": "☺️"
+},
+{
+"group": "emoji-vs15",
+"label": "😀︎ VS15",
+"text": "😀︎"
+},
+{
+"group": "emoji-vs15",
+"label": "❤︎ VS15",
+"text": "❤︎"
+},
+{
+"group": "emoji-vs15",
+"label": "⚠︎ VS15",
+"text": "⚠︎"
+},
+{
+"group": "emoji-skin",
+"label": "👍🏽",
+"text": "👍🏽"
+},
+{
+"group": "emoji-skin",
+"label": "👋🏿",
+"text": "👋🏿"
+},
+{
+"group": "emoji-skin",
+"label": "🏽 alone",
+"text": "🏽"
+},
+{
+"group": "emoji-zwj",
+"label": "👨‍👩‍👧 family",
+"text": "👨‍👩‍👧"
+},
+{
+"group": "emoji-zwj",
+"label": "🧑‍💻",
+"text": "🧑‍💻"
+},
+{
+"group": "emoji-zwj",
+"label": "👩🏽‍💻",
+"text": "👩🏽‍💻"
+},
+{
+"group": "emoji-zwj",
+"label": "🏳️‍🌈",
+"text": "🏳️‍🌈"
+},
+{
+"group": "emoji-zwj",
+"label": "❤️‍🔥",
+"text": "❤️‍🔥"
+},
+{
+"group": "emoji-flag-keycap",
+"label": "🇨🇳",
+"text": "🇨🇳"
+},
+{
+"group": "emoji-flag-keycap",
+"label": "🇺🇸",
+"text": "🇺🇸"
+},
+{
+"group": "emoji-flag-keycap",
+"label": "🇨 single RI",
+"text": "🇨"
+},
+{
+"group": "emoji-flag-keycap",
+"label": "#️⃣",
+"text": "#️⃣"
+},
+{
+"group": "emoji-flag-keycap",
+"label": "1️⃣",
+"text": "1️⃣"
+},
+{
+"group": "emoji-flag-keycap",
+"label": "1⃣ no VS",
+"text": "1⃣"
+},
+{
+"group": "combining",
+"label": "e+U+0301",
+"text": "é"
+},
+{
+"group": "combining",
+"label": "a+U+0308",
+"text": "ä"
+},
+{
+"group": "combining",
+"label": "中+U+0301",
+"text": "中́"
+},
+{
+"group": "combining",
+"label": "한 jamo LVT",
+"text": "한"
+},
+{
+"group": "combining",
+"label": "क्षि devanagari",
+"text": "क्षि"
+},
+{
+"group": "combining",
+"label": "กำ thai",
+"text": "กำ"
+},
+{
+"group": "combining",
+"label": "a+ZWSP+b",
+"text": "a​b"
+},
+{
+"group": "combining",
+"label": "a+ZWJ+b",
+"text": "a‍b"
+},
+{
+"group": "combining",
+"label": "a+SHY+b",
+"text": "a­b"
+},
+{
+"group": "combining",
+"label": "a+BOM+b",
+"text": "a﻿b"
+},
+{
+"group": "combining",
+"label": "a+U+20DD",
+"text": "a⃝"
+},
+{
+"group": "misc",
+"label": "PUA U+E0B0",
+"text": ""
+},
+{
+"group": "misc",
+"label": "PUA U+F121",
+"text": ""
+},
+{
+"group": "misc",
+"label": "NBSP",
+"text": "a b"
+},
+{
+"group": "misc",
+"label": "ideographic space",
+"text": "　"
+},
+{
+"group": "mixed",
+"label": "中文 mixed",
+"text": "Claude Code：已完成 3/5 项 ✅（耗时 12.3s）"
+},
+{
+"group": "mixed",
+"label": "table row",
+"text": "│ 名称 │ 状态 │"
+}
+]
