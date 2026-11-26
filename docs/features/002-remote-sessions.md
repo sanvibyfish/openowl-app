@@ -2,6 +2,8 @@
 
 > 状态：✅ 已实现（2026-10-28）| 需求与设计：`docs/requirements/REQ-010-remote-session.md`
 >
+> **2026-11-26 用户决定：`openowl` CLI 停止投入，不再加功能，原生 iOS App 能接替后下线**（见 REQ-010 更新记录）。
+>
 > openOwl 的每个 pane 都可以从任意一个 shell 里接管：看画面、接着敲、断开会话继续跑。
 > 手机端不需要装我们的 App —— 用你已有的远程通道（UU 远程的「远程终端」、或 SSH）就够。
 
