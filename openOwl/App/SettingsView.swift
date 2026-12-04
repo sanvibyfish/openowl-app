@@ -84,10 +84,16 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     @AppStorage(SettingsSection.storageKey) private var section: SettingsSection = .appearance
 
+    /// Remote access is hidden while `RemoteAccess.isEnabled` is off, even if
+    /// an earlier build left it as the stored page.
+    private var shownSection: SettingsSection {
+        section == .remoteAccess && !RemoteAccess.isEnabled ? .appearance : section
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(SettingsSection.allCases) { item in
+                ForEach(SettingsSection.allCases.filter { $0 != .remoteAccess || RemoteAccess.isEnabled }) { item in
                     Button {
                         section = item
                     } label: {
@@ -98,7 +104,7 @@ struct SettingsView: View {
                             .frame(height: 30)
                             .background(
                                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(section == item ? AppPalette.selected : .clear)
+                                    .fill(shownSection == item ? AppPalette.selected : .clear)
                             )
                             .contentShape(Rectangle())
                     }
@@ -112,7 +118,7 @@ struct SettingsView: View {
             Divider()
 
             Group {
-                switch section {
+                switch shownSection {
                 case .appearance:   AppearanceSettingsPage()
                 case .terminal:     TerminalSettingsPage()
                 case .remoteAccess: RemoteAccessSettingsPage()

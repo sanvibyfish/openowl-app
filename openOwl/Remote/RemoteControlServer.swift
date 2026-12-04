@@ -2,6 +2,14 @@ import AppKit
 import Darwin
 import Foundation
 
+/// Release switch for remote sessions (REQ-010). Off for 1.2.0: the control
+/// server doesn't start, panes don't get the `openowl` env vars, and the
+/// Settings page, sidebar row and palette command are hidden. The code stays
+/// for the iOS app (REQ-012).
+enum RemoteAccess {
+    static let isEnabled = false
+}
+
 /// Unix-socket control server that lets a remote client (SSH terminal, UU Remote
 /// "remote terminal", future native app) list panes, mirror a pane's screen and
 /// type into it. See docs/requirements/REQ-010-remote-session.md.

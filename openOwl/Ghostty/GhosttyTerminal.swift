@@ -369,14 +369,16 @@ class TerminalNSView: NSView, NSMenuItemValidation {
             key: "GHOSTTY_SHELL_FEATURES",
             value: "cursor,sudo,title"
         )
-        // `openowl` run inside a pane talks to the app that owns the pane, even
-        // when a dev build and the installed app are both running.
-        setEnvironmentVariable(
-            key: "OPENOWL_CONTROL_SOCKET",
-            value: RemoteControlServer.socketPath
-        )
-        // Lets `openowl` recognise the pane it runs in and never attach to it.
-        setEnvironmentVariable(key: "OPENOWL_PANE_ID", value: paneID.uuidString)
+        if RemoteAccess.isEnabled {
+            // `openowl` run inside a pane talks to the app that owns the pane, even
+            // when a dev build and the installed app are both running.
+            setEnvironmentVariable(
+                key: "OPENOWL_CONTROL_SOCKET",
+                value: RemoteControlServer.socketPath
+            )
+            // Lets `openowl` recognise the pane it runs in and never attach to it.
+            setEnvironmentVariable(key: "OPENOWL_PANE_ID", value: paneID.uuidString)
+        }
 
         for item in surfaceConfiguration.environmentVariables {
             guard let separator = item.firstIndex(of: "=") else { continue }

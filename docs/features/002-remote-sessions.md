@@ -4,6 +4,8 @@
 >
 > **2026-11-26 用户决定：`openowl` CLI 停止投入，不再加功能，原生 iOS App 能接替后下线**（见 REQ-010 更新记录）。
 >
+> **2026-12-04 用户决定：1.2.0 隐藏远程会话。** 开关 `RemoteAccess.isEnabled = false`（`openOwl/Remote/RemoteControlServer.swift`）：控制 socket 不启动，pane 不导出 `OPENOWL_CONTROL_SOCKET` / `OPENOWL_PANE_ID`，Settings › Remote access 页、侧栏 Remote access 行、命令面板 Remote Access Settings 都不出现。代码和测试保留，给原生 iOS App（`docs/requirements/REQ-012-ios-remote-app.md`）复用。下面的用法在开关打开前都不可用。
+>
 > openOwl 的每个 pane 都可以从任意一个 shell 里接管：看画面、接着敲、断开会话继续跑。
 > 手机端不需要装我们的 App —— 用你已有的远程通道（UU 远程的「远程终端」、或 SSH）就够。
 

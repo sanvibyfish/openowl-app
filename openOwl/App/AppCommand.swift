@@ -254,6 +254,7 @@ struct AppCommand: Identifiable {
         ),
         AppCommand(
             .remoteAccess, "Remote Access Settings", image: "iphone",
+            isEnabled: { _ in RemoteAccess.isEnabled },
             perform: { context in
                 UserDefaults.standard.set(SettingsSection.remoteAccess.rawValue, forKey: SettingsSection.storageKey)
                 context.openSettings()

@@ -38,7 +38,7 @@ REQ-011 T6。一份命令注册表 `AppCommand.all` 同时生成菜单栏的 Ter
 | Markdown Preview（面板：Toggle Markdown Preview） | View | ⇧⌘V | Markdown 文件 tab 在前（不是 diff），文本已读入，不是大文件模式；见 [FEAT-004](004-file-explorer.md) §3.9 |
 | Jump to Agent Needing You | View | ⇧⌘J | 有 agent pane 在等你（REQ-005）；跳到等得最久的那个（Space → tab → pane，终端在前）。没人等时禁用，⇧⌘J 照常交给终端 |
 | Create Worktree | 仅面板 | — | 活动 Space 是项目或其 worktree，根项目已有分支前缀且没有正在创建的 worktree；建在根项目上 |
-| Remote Access Settings | 仅面板 | — | 总是；打开 Settings 并停在 Remote access 页 |
+| Remote Access Settings | 仅面板 | — | `RemoteAccess.isEnabled`（1.2.0 关闭，不出现）；打开 Settings 并停在 Remote access 页 |
 | Settings | 仅面板 | ⌘,（Settings 窗口自带） | 总是 |
 
 “终端有焦点”= 终端在卡片前面且 first responder 是 `TerminalNSView`（菜单）。在命令面板里只要求终端在前——面板关闭时会把键盘还给原来的位置，命令是用户明确选的，不存在“抢文本框快捷键”的问题。

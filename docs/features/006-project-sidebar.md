@@ -21,7 +21,7 @@
 7. **右键菜单**: 仓库标题 Create Worktree / Copy Path / Reveal in Finder / Remove Project（只从列表移除，不删磁盘文件；连同它的 worktree 一起，这些 Space 里的终端 tab 全部关闭）；主 checkout 行 Copy Path / Reveal in Finder；worktree 行 Rename Branch… / Copy Path / Reveal in Finder / Archive Worktree（成功后关闭该 worktree 的终端 tab）；Home 行没有菜单
 8. **远程接管**: 某个 Space 里任一 pane 被远程 `openowl` 客户端接管（`GhosttyAppManager.remoteOwners`）时，该行名字后显示青色手机图标
 9. **Agents 区**（REQ-005，2026-11-13 起）: Spaces 列表下方、Settings 上方。每个跑着 Claude Code / Codex 的 pane 一行：状态字形（工作中 = accent 旋转弧，等你 = 呼吸的琥珀点，做完 = 绿勾，空闲 = 灰空心圈）、agent 名、“仓库 · 分支”（Home 的 pane 显示 “Home”）、下一行任务说明（agent 标题里的话题 / 任务，没有就不显示）、右侧在当前状态的时长（`now` / `4m` / `2h` / `3d`，15s 刷新）。排序：等你 → 工作中 → 做完 → 空闲，同状态内等得久的在前。点一行 = 切到那个 pane 的 Space、tab 和 pane，终端到前面。有 agent 在等时标题右侧显示琥珀色 “Needs you · ⇧⌘J” chip，点它等同 ⇧⌘J（跳到等得最久的）。没有 agent 时显示 “No agents. Claude Code and Codex panes show up here.”。行少时区块按内容高度；行多时最多占侧栏高度的 40%，超出部分在区内滚动（“Agents” 标题和 chip 不随之滚动），Spaces 列表占剩下的高度、自己滚动。状态怎么判断、什么时候行会消失见 [REQ-005](../requirements/REQ-005-terminal-notifications.md) §4
-10. **底部**: “Settings” 打开设置窗口；“Remote access” 打开设置并定位到 Remote access 页，右侧显示 `Ready` 或 `N attached`（青色）
+10. **底部**: “Settings” 打开设置窗口；“Remote access” 打开设置并定位到 Remote access 页，右侧显示 `Ready` 或 `N attached`（青色）。1.2.0 起 `RemoteAccess.isEnabled` 关闭，这一行不显示（见 [FEAT-002](002-remote-sessions.md)）
 11. **顶部**: 红绿灯、owl 标志 + “openOwl”、搜索按钮（Quick Open，同 ⌘P）、收起侧栏按钮
 12. **收起 / 展开**: 顶部按钮、View › Toggle Sidebar（⌃⌘S）；收起后主列顶部行给红绿灯留位，并显示“展开侧栏”按钮。动画 `AppMotion.sidebar`
 13. **调宽**: 拖侧栏右边缘，220–360pt

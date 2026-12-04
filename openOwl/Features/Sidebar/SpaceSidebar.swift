@@ -337,13 +337,15 @@ struct SpaceSidebar: View {
             } trailing: {
                 EmptyView()
             }
-            SidebarFooterRow(systemImage: "iphone", title: "Remote access") {
-                settingsSection = .remoteAccess
-                openSettings()
-            } trailing: {
-                Text(attached == 0 ? "Ready" : "\(attached) attached")
-                    .font(.system(size: 12))
-                    .foregroundStyle(attached == 0 ? AppPalette.textFaint : AppPalette.remote)
+            if RemoteAccess.isEnabled {
+                SidebarFooterRow(systemImage: "iphone", title: "Remote access") {
+                    settingsSection = .remoteAccess
+                    openSettings()
+                } trailing: {
+                    Text(attached == 0 ? "Ready" : "\(attached) attached")
+                        .font(.system(size: 12))
+                        .foregroundStyle(attached == 0 ? AppPalette.textFaint : AppPalette.remote)
+                }
             }
         }
         .padding(8)
