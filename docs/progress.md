@@ -30,6 +30,7 @@
 - [x] v1.0.4 — Deployment removeItem 误删用户目录修复
 - [x] v1.0.7 测试版 — 退出保护 + libghostty 默认回退 ReleaseFast
 - [x] v1.1.8 发布（2026-10-22）— OpenOwl-1.1.8.dmg (35MB) 签名 + 公证 + staple + Gatekeeper，上传到 GitHub Releases（tag `v1.1.8`，main `de9e480`）：文件树左侧裁剪、⌘P Quick Open 四处缺陷、安全作用域书签启动恢复、AppLogger 重建、单一 View 菜单、Apple Events entitlement；Teammates 面板下架。v1.1.7 未单独发布，并入本版
+- [x] v1.2.0 发布（2026-12-04）— OpenOwl-1.2.0.dmg (36MB, build 28) 签名 + 公证 + staple + Gatekeeper，上传到 GitHub Releases（tag `v1.2.0`）：Zed 风格界面重构（Spaces 侧栏 / 共用 tab 行 / pane 卡片 / Files·Changes 检视面板 / 状态栏 / ⌘⇧P）、桌面 Agent 状态、Ghostty 1.4.0；远程会话隐藏（`RemoteAccess.isEnabled = false`）。v1.1.9 未单独发布，并入本版
 
 ## Done
 
@@ -194,7 +195,8 @@
 - **v1.1.6 — ✅ 已发布（2026-08-24，tag `v1.1.6`）**，详情：`docs/releases/v1.1.6.md`
 - **v1.1.7 — ⤴️ 未单独发布，并入 v1.1.8**：原本打包的 v1.1.7 从未 tag/发布，内容全部进 v1.1.8，详情：`docs/releases/v1.1.8.md`
 - **v1.1.8 — ✅ 已发布（2026-10-22，tag `v1.1.8`）**，详情：`docs/releases/v1.1.8.md`
-- **v1.1.9 — 🚧 未发布，笔记已就绪**：Ghostty 1.4.0 引擎升级 + 六项终端能力跟进（分支 `feat/ghostty-1.4.0`），详情：`docs/releases/v1.1.9.md`（版本号待定，若按 minor 走则改名 v1.2.0）
+- **v1.1.9 — ⤴️ 未单独发布，并入 v1.2.0**：Ghostty 1.4.0 引擎升级 + 终端能力跟进，详情：`docs/releases/v1.1.9.md`
+- **v1.2.0 — ✅ 已发布（2026-12-04，tag `v1.2.0`）**，详情：`docs/releases/v1.2.0.md`
 
 > **2026-08-21 更正**：本条先前记为「v1.1.6 发布 (2026-08-17)，签名 + 公证 + staple + Gatekeeper 通过」，与事实不符。核查结果：`git tag` 最新为 `v1.1.4-2`，v1.1.5 与 v1.1.6 均无 tag；2026-08-13 至 08-18 之间仓库只有一个提交；`build/OpenOwl-1.1.6.dmg` 的 mtime 是 2026-08-19 而非 08-17。该 dmg 亦早于 2026-08-21 的管道层与 Discard All 修复，不可作为 v1.1.6 的发布件。先前条目中列出的「分屏 pane 消息总线命名入口」经核查从未实现（见 `docs/releases/v1.1.6.md` 的「已撤回的内容」）。
 

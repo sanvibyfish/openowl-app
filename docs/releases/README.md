@@ -8,7 +8,7 @@
 
 | 版本 | 状态 | 发布日期 | 文档 |
 |------|------|----------|------|
-| v1.2.0 | 📦 Packaged | — | [Release Notes](v1.2.0.md)（Zed 风格界面重构 / 桌面 Agent 状态 / `openowl` 直接接入聚焦 pane；并入 v1.1.9） |
+| v1.2.0 | ✅ Done | 2026-12-04 | [Release Notes](v1.2.0.md)（Zed 风格界面重构 / 桌面 Agent 状态 / Ghostty 1.4.0；并入 v1.1.9，远程会话隐藏） |
 | v1.1.9 | ⤴️ Merged | — | [Release Notes](v1.1.9.md)（Ghostty 1.4.0 + 远程会话；只打包未发布，并入 v1.2.0） |
 | v1.1.8 | ✅ Done | 2026-10-22 | [Release Notes](v1.1.8.md)（文件树裁剪 / ⌘P Quick Open / 安全作用域书签恢复 / 日志重建 + Teammates 面板下架） |
 | v1.1.7 | ⤴️ Merged | — | [Release Notes](v1.1.7.md)（未单独发布，并入 v1.1.8） |
@@ -45,6 +45,7 @@
 |------|------|
 | 2026-11-15 | v1.2.0 打包完成：`OpenOwl-1.2.0.dmg`（build 27，37,543,386 bytes，sha256 `1a850661…727b8ae1`）签名、公证 `Accepted`（`624ca4bd-b746-42dc-9e95-0c6ded00fdb4`）、staple 与 Gatekeeper 通过，待 tag 与发布；含分屏粘贴修复 |
 | 2026-11-14 | v1.2.0 发布说明就绪并开始打包；v1.1.9 从未 tag/发布，补登索引并标记 ⤴️ Merged 并入 v1.2.0 |
+| 2026-12-04 | 发布 v1.2.0：build 28 重新打包（隐藏远程会话 + Agents 区 / pane 最大化 / ⌘F 修复），公证 `Accepted`（`ba0dd945-bb4c-4c89-abe3-6ddb28c48c05`），打 tag `v1.2.0`（main 快进到 `feat/zed-ui` 的发布提交）并创建 GitHub Release，上传 `OpenOwl-1.2.0.dmg`（build 28，37,489,486 bytes，sha256 `69adcdf9…77bc5d`）；build 27 打包后未发布 |
 | 2026-10-22 | 发布 v1.1.8：打 tag `v1.1.8`（main `de9e480`）并创建 GitHub Release，上传 `OpenOwl-1.1.8.dmg`（build 15，36,251,983 bytes，sha256 `0e2595f3…cacc69`），GitHub 服务端摘要与本地一致；`latest` 已指向该版本 |
 | 2026-10-11 | v1.1.8 发布说明就绪并完成打包：`OpenOwl-1.1.8.dmg`（build 15，36,251,983 bytes）Developer ID 签名、公证 `Accepted`（`3ed6fca5-f10b-48ef-ba3f-424446500004`）、staple 与 Gatekeeper 验证均通过，待 tag 与发布。内容：文件树左侧裁剪修复、⌘P Quick Open 四处缺陷、安全作用域书签启动恢复（`~/Documents` 授权不再随项目增减飘）、AppLogger 日志目录被删后重建、重复 View 菜单合并、`com.apple.security.automation.apple-events` entitlement；Teammates 面板已在发布前下架。v1.1.7 从未 tag/发布，标记为 ⤴️ Merged 并入 v1.1.8 |
 | 2026-08-24 | 发布 v1.1.6：并入原定 v1.1.5 的 Right Dock 与 Terminal AppleScript 内容，新增终端 surface 重挂载重试与侧边栏 header 对齐修复；v1.1.5 标记为 ⤴️ Merged，从未单独发布 |
